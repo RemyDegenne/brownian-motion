@@ -9,6 +9,15 @@ module
 public import BrownianMotion.Gaussian.BrownianMotion
 
 import Mathlib.Analysis.Calculus.LHopital
+import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
+import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Probability.Distributions.Gaussian.Real
+import Mathlib.Probability.HasLaw
 import Mathlib.Analysis.PSeries
 import Mathlib.Probability.BorelCantelli
 
@@ -26,6 +35,90 @@ $\limsup_{t → ∞} \frac{B_t}{\sqrt{2 \log \log t}} = 1$.
 open Filter MeasureTheory ProbabilityTheory Real
 open scoped ENNReal NNReal
 
+namespace GaussianTail
+
+open Set Asymptotics
+open scoped Topology
+
+private noncomputable def kernel (x : ℝ) := Real.exp (-1 / 2 * x ^ 2)
+
+private theorem kernel_integrable : Integrable kernel := by
+  unfold kernel
+  simpa only [neg_div] using integrable_exp_neg_mul_sq (by norm_num : (0 : ℝ) < 1 / 2)
+
+private theorem tail_deriv (x : ℝ) :
+    HasDerivAt (fun z : ℝ ↦ ∫ y in Ioi z, kernel y) (-kernel x) x := by
+  have hcont : Continuous kernel := by unfold kernel; fun_prop
+  have heq (z : ℝ) : (∫ y in Ioi z, kernel y) =
+      (∫ y in Ioi 0, kernel y) - ∫ y in (0 : ℝ)..z, kernel y := by
+    have h := intervalIntegral.integral_interval_add_Ioi
+      (kernel_integrable.integrableOn (s := Ioi 0)) (kernel_integrable.integrableOn (s := Ioi z))
+    linarith
+  rw [show (fun z : ℝ ↦ ∫ y in Ioi z, kernel y) = _ from funext heq]
+  exact (intervalIntegral.integral_hasDerivAt_right (hcont.intervalIntegrable 0 x)
+    hcont.stronglyMeasurable.stronglyMeasurableAtFilter hcont.continuousAt).const_sub _
+
+private theorem kernel_deriv (x : ℝ) : HasDerivAt kernel (-x * kernel x) x := by
+  unfold kernel
+  convert (((hasDerivAt_id x).pow 2).const_mul (-1 / 2 : ℝ)).exp using 1
+  all_goals dsimp
+  ring
+
+private theorem raw_tail_equiv : IsEquivalent atTop
+    (fun x : ℝ ↦ ∫ y in Ioi x, Real.exp (-1 / 2 * y ^ 2))
+    (fun x : ℝ ↦ 1 / x * Real.exp (-1 / 2 * x ^ 2)) := by
+  change IsEquivalent atTop (fun x : ℝ ↦ ∫ y in Ioi x, kernel y)
+    (fun x : ℝ ↦ 1 / x * kernel x)
+  have hk (x : ℝ) : 0 < kernel x := Real.exp_pos _
+  have hi : Tendsto (fun x : ℝ ↦ x⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_zero
+  apply (isEquivalent_iff_tendsto_one ?_).2
+  -- The quotient of the derivatives is (1 + x⁻²)⁻¹.
+  · apply HasDerivAt.lhopital_zero_atTop_on_Ioi (a := 0)
+      (f' := fun x ↦ -kernel x) (g' := fun x ↦ -(1 + (x⁻¹) ^ 2) * kernel x)
+    · exact fun x _ ↦ tail_deriv x
+    · intro x hx
+      change 0 < x at hx
+      have h := ((hasDerivAt_id x).inv hx.ne').mul (kernel_deriv x)
+      change HasDerivAt (fun z : ℝ ↦ z⁻¹ * kernel z)
+        (-1 / x ^ 2 * kernel x + x⁻¹ * (-x * kernel x)) x at h
+      simpa only [one_div, show -(1 + (x⁻¹) ^ 2) * kernel x =
+          -1 / x ^ 2 * kernel x + x⁻¹ * (-x * kernel x) by
+        field_simp [hx.ne']
+        ring] using h
+    · intro x hx
+      exact mul_ne_zero (neg_ne_zero.mpr (by positivity)) (hk x).ne'
+    · exact tendsto_integral_Ioi_zero tendsto_id
+    · apply squeeze_zero' _ _ hi
+      · filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+        exact mul_nonneg (by positivity) (hk x).le
+      · filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+        have hle : kernel x ≤ 1 := Real.exp_le_one_iff.mpr (by nlinarith [sq_nonneg x])
+        simpa [one_div] using mul_le_mul_of_nonneg_left hle (inv_nonneg.mpr hx.le)
+    · have ht := (tendsto_const_nhds (x := (1 : ℝ))).add (hi.pow 2)
+      have ht' := ht.inv₀ (by norm_num)
+      apply (show Tendsto (fun x : ℝ ↦ (1 + (x⁻¹) ^ 2)⁻¹) atTop (𝓝 1) by simpa using ht').congr
+      intro x
+      simp only [neg_mul, neg_div_neg_eq, div_mul_cancel_right₀ (hk x).ne']
+  · filter_upwards [eventually_gt_atTop (0 : ℝ)] with x hx
+    exact mul_ne_zero (div_ne_zero one_ne_zero hx.ne') (hk x).ne'
+
+private theorem real_tail_eq_integral {Ω : Type*} [MeasurableSpace Ω] {P : Measure Ω} {X : Ω → ℝ}
+    (hX : HasLaw X (gaussianReal 0 1) P) (x : ℝ) :
+    P.real {ω | x ≤ X ω} =
+      (1 / Real.sqrt (2 * Real.pi)) * ∫ y in Ioi x, Real.exp (-1 / 2 * y ^ 2) := by
+  rw [hX.measureReal_eq (p := fun y => x ≤ y) measurableSet_Ici]
+  change ((gaussianReal 0 1) (Ici x)).toReal = _
+  rw [gaussianReal_apply_eq_integral 0 one_ne_zero, ENNReal.toReal_ofReal
+    (integral_nonneg (gaussianPDFReal_nonneg _ _)), integral_Ici_eq_integral_Ioi]
+  rw [← integral_const_mul]
+  apply setIntegral_congr_fun measurableSet_Ioi
+  intro y _
+  simp only [gaussianPDFReal, NNReal.coe_one, mul_one, sub_zero, one_div]
+  congr 2
+  ring
+
+end GaussianTail
+
 namespace ProbabilityTheory
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
@@ -36,10 +129,13 @@ lemma IsBrownianReal.reflection (hX : IsBrownianReal X P) {t : ℝ≥0} {c : ℝ
     P.real {ω | c ≤ ⨆ s ≤ t, (X s ω).toEReal} = 2 * P.real {ω | c ≤ X t ω} :=
   sorry -- needs strong Markov property
 
+/-- The standard normal upper tail is asymptotic to its density divided by the threshold. -/
 lemma IsStandardGaussian.tail (hX : HasLaw X (gaussianReal 0 1) P) :
     Asymptotics.IsEquivalent atTop (fun x ↦ P.real {ω | x ≤ X ω})
-    (fun x ↦ 1 / x * exp (-1/2 * x ^ 2)) :=
-  sorry -- exponential asymptotics of standard Gaussian CDF
+    (fun x ↦ 1 / √(2 * π) * (1 / x * exp (-1/2 * x ^ 2))) := by
+  simp_rw [GaussianTail.real_tail_eq_integral hX]
+  exact (Asymptotics.IsEquivalent.refl (u := fun _ : ℝ ↦ 1 / √(2 * π))).mul
+    GaussianTail.raw_tail_equiv
 
 private lemma IsBrownianReal.ae_limsup_div_sqrt_log_log_le_one (hX : IsBrownianReal X P) :
     ∀ᵐ ω ∂P, limsup (fun t ↦ ((X t ω) / √(2 * t * log (log t))).toEReal) atTop ≤ 1 := by
@@ -134,7 +230,9 @@ private lemma IsBrownianReal.ae_limsup_div_sqrt_log_log_le_one (hX : IsBrownianR
   apply summable_of_isBigO_nat <| summable_nat_rpow_inv.2 hc
   -- apply Gaussian tail estimate
   have h := (IsStandardGaussian.tail (hX.hasLaw_eval 1)).comp_tendsto hg_tt
-  apply Asymptotics.IsEquivalent.trans_isBigO h _
+  have hO := Asymptotics.isBigO_const_mul_self (1 / √(2 * π))
+    (fun x : ℝ ↦ 1 / x * exp (-1/2 * x ^ 2)) atTop
+  apply (h.isBigO.trans (hO.comp_tendsto hg_tt)).trans
   -- reduce to concrete bound
   apply Asymptotics.IsBigO.of_bound <| 1 * ((log c) ^ (c : ℝ))⁻¹
   filter_upwards [hg_tt.eventually_ge_atTop 1, eventually_ge_atTop 1] with n hg1 hn
@@ -281,12 +379,12 @@ private lemma IsBrownianReal.ae_one_le_limsup_div_sqrt_log_log (hX : IsBrownianR
     · measurability
   -- apply limit comparison test
   rw [Asymptotics.IsEquivalent.summable_iff_nat
-      (g := fun n ↦ (1 / (g n)) * ((1 / n) * (1 / log c)))]; swap
+      (g := fun n ↦ 1 / √(2 * π) * ((1 / (g n)) * ((1 / n) * (1 / log c))))]; swap
   · -- show asymptotic equivalence
     apply ((IsStandardGaussian.tail <| hX.hasLaw_eval 1).comp_tendsto _).trans_eventuallyEq
     · unfold g
       simp_rw [Function.comp_def]
-      filter_upwards [eventually_ge_atTop 1] with n hn; congr 1
+      filter_upwards [eventually_ge_atTop 1] with n hn; congr 1; congr 1
       rw [log_pow, sq_sqrt (by bound)]
       field_simp
       rw [exp_neg, exp_log (by positivity)]
@@ -297,6 +395,7 @@ private lemma IsBrownianReal.ae_one_le_limsup_div_sqrt_log_log (hX : IsBrownianR
       apply tendsto_pow_atTop_atTop_of_one_lt hc1
   -- show non-summability of elementary series
   -- get rid of constant
+  rw [summable_mul_left_iff (by positivity)]
   simp_rw [← mul_assoc]
   rw [summable_mul_right_iff (by positivity)]
   -- apply Cauchy condensation test
