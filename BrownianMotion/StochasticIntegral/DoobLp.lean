@@ -1,12 +1,16 @@
 /-
 Copyright (c) 2025 Rémy Degenne. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Rémy Degenne, Thomas Zhu
+Authors: Rémy Degenne, Thomas Zhu, Raphael Coelho
 -/
 module
 
 public import BrownianMotion.Auxiliary.Martingale
 public import BrownianMotion.StochasticIntegral.Cadlag
+public import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+public import Mathlib.Analysis.SpecialFunctions.Pow.Integral
+public import Mathlib.MeasureTheory.Integral.Layercake
+public import Mathlib.MeasureTheory.Integral.MeanInequalities
 public import Mathlib.Probability.Martingale.OptionalStopping
 
 /-! # Doob's Lᵖ inequality
@@ -24,6 +28,142 @@ variable {ι Ω E : Type*} [LinearOrder ι]
   [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} {X : ι → Ω → E} {𝓕 : Filtration ι mΩ}
   {Y : ι → Ω → ℝ} [IsFiniteMeasure P]
+
+section LpMaximal
+
+open Set intervalIntegral
+
+variable {M Z : Ω → ℝ≥0∞}
+
+/-- The inequality `ε * P.real S ≤ ∫ ω in S, f ω ∂P` for a nonnegative integrable `f`, rewritten
+in `ℝ≥0∞`. -/
+lemma coe_mul_measure_le_setLIntegral_ofReal {f : Ω → ℝ} {S : Set Ω} {ε : ℝ≥0}
+    (hf : Integrable f P) (hf0 : 0 ≤ f) (h : ε * P.real S ≤ ∫ ω in S, f ω ∂P) :
+    ε * P S ≤ ∫⁻ ω in S, ENNReal.ofReal (f ω) ∂P := by
+  rw [← ofReal_integral_eq_lintegral_ofReal hf.restrict (.of_forall hf0)]
+  calc
+    (ε : ℝ≥0∞) * P S = .ofReal (ε * P.real S) := by
+        rw [ENNReal.ofReal_mul ε.coe_nonneg, ENNReal.ofReal_coe_nnreal, Measure.real,
+          ENNReal.ofReal_toReal (measure_ne_top _ _)]
+    _ ≤ _ := ENNReal.ofReal_le_ofReal h
+
+/-- The case of `lintegral_rpow_le_of_meas_le_lintegral` where `M` is bounded. -/
+private lemma lintegral_rpow_le_of_meas_le_lintegral_of_le {K : ℝ≥0} (hMK : ∀ ω, M ω ≤ K)
+    (hM : Measurable M) (hZ : AEMeasurable Z P)
+    (h : ∀ ε : ℝ≥0, ε * P {ω | ε ≤ M ω} ≤ ∫⁻ ω in {ω | ε ≤ M ω}, Z ω ∂P)
+    {p : ℝ} (hp : 1 < p) :
+    ∫⁻ ω, M ω ^ p ∂P ≤ ENNReal.ofReal ((p / (p - 1)) ^ p) * ∫⁻ ω, Z ω ^ p ∂P := by
+  have hp0 : 0 < p := zero_lt_one.trans hp
+  have hp1 : 0 < p - 1 := sub_pos.2 hp
+  let f ω := (M ω).toReal
+  have hf : Measurable f := hM.ennreal_toReal
+  have hMf ω : M ω = .ofReal (f ω) :=
+    (ENNReal.ofReal_toReal ((hMK ω).trans_lt ENNReal.coe_lt_top).ne).symm
+  have hset (t : ℝ) : {ω | t ≤ f ω} = {ω | ENNReal.ofReal t ≤ M ω} := by
+    ext ω
+    exact (ENNReal.ofReal_le_iff_le_toReal ((hMK ω).trans_lt ENNReal.coe_lt_top).ne).symm
+  have hpow (q : ℝ) (hq : 0 ≤ q) ω : M ω ^ q = .ofReal (f ω ^ q) := by
+    rw [hMf ω, ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg hq]
+  have hA : ∫⁻ ω, M ω ^ p ∂P = ENNReal.ofReal p *
+      ∫⁻ t in Ioi 0, P {ω | t ≤ f ω} * ENNReal.ofReal (t ^ (p - 1)) := by
+    simp_rw [hpow p hp0.le]
+    exact lintegral_rpow_eq_lintegral_meas_le_mul P (.of_forall fun _ ↦ ENNReal.toReal_nonneg)
+      hf.aemeasurable hp0
+  have hfin : ∫⁻ ω, M ω ^ p ∂P < ∞ :=
+    calc
+      ∫⁻ ω, M ω ^ p ∂P ≤ ∫⁻ _, (K : ℝ≥0∞) ^ p ∂P :=
+          lintegral_mono fun ω ↦ ENNReal.rpow_le_rpow (hMK ω) hp0.le
+      _ < ∞ := by
+        rw [lintegral_const]
+        exact ENNReal.mul_lt_top (ENNReal.rpow_lt_top_of_nonneg hp0.le ENNReal.coe_ne_top)
+          (measure_lt_top _ _)
+  have hB : ∫⁻ ω, M ω ^ p ∂P ≤
+      ENNReal.ofReal (p / (p - 1)) * ∫⁻ ω, Z ω * M ω ^ (p - 1) ∂P := by
+    have hmain (t : ℝ) (ht : 0 < t) : P {ω | t ≤ f ω} * ENNReal.ofReal (t ^ (p - 1)) ≤
+        P.withDensity Z {ω | t ≤ f ω} * ENNReal.ofReal (t ^ (p - 2)) := by
+      have : t ^ (p - 1) = t ^ (p - 2) * t := by
+        rw [← Real.rpow_add_one ht.ne']; ring_nf
+      rw [this, ENNReal.ofReal_mul (by positivity), withDensity_apply _
+        (measurableSet_le measurable_const hf), hset]
+      calc
+        _ = (ENNReal.ofReal t * P {ω | ENNReal.ofReal t ≤ M ω}) *
+            ENNReal.ofReal (t ^ (p - 2)) := by ring
+        _ ≤ _ := mul_le_mul_left (h t.toNNReal) _
+    have hint (x : ℝ) : ∫ t in 0..x, t ^ (p - 2) = x ^ (p - 1) / (p - 1) := by
+      rw [integral_rpow (Or.inl (by linarith))]
+      simp [show p - 2 + 1 = p - 1 by ring, Real.zero_rpow hp1.ne']
+    calc
+      ∫⁻ ω, M ω ^ p ∂P
+      _ = ENNReal.ofReal p * ∫⁻ t in Ioi 0, P {ω | t ≤ f ω} * ENNReal.ofReal (t ^ (p - 1)) := hA
+      _ ≤ ENNReal.ofReal p *
+          ∫⁻ t in Ioi 0, P.withDensity Z {ω | t ≤ f ω} * ENNReal.ofReal (t ^ (p - 2)) :=
+        mul_le_mul_right (setLIntegral_mono' measurableSet_Ioi hmain) _
+      _ = ENNReal.ofReal p *
+          ∫⁻ ω, ENNReal.ofReal (∫ t in 0..f ω, t ^ (p - 2)) ∂P.withDensity Z := by
+        rw [lintegral_comp_eq_lintegral_meas_le_mul _ (.of_forall fun _ ↦ ENNReal.toReal_nonneg)
+          hf.aemeasurable (fun t _ ↦ intervalIntegral.intervalIntegrable_rpow' (by linarith))
+          ((ae_restrict_iff' measurableSet_Ioi).2
+            (.of_forall fun t ht ↦ Real.rpow_nonneg ht.le _))]
+      _ = ∫⁻ ω, ENNReal.ofReal (p / (p - 1)) * (Z ω * M ω ^ (p - 1)) ∂P := by
+        simp_rw [hint]
+        rw [lintegral_withDensity_eq_lintegral_mul₀ hZ
+          (((hf.pow_const _).div_const _).ennreal_ofReal).aemeasurable,
+          ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+        refine lintegral_congr fun ω ↦ ?_
+        have : ENNReal.ofReal p * ENNReal.ofReal (f ω ^ (p - 1) / (p - 1)) =
+            ENNReal.ofReal (p / (p - 1)) * ENNReal.ofReal (f ω ^ (p - 1)) := by
+          rw [← ENNReal.ofReal_mul hp0.le, ← ENNReal.ofReal_mul (div_nonneg hp0.le hp1.le)]
+          congr 1
+          ring
+        rw [hpow _ hp1.le, Pi.mul_apply, mul_left_comm, this]
+        ring
+      _ = _ := lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+  have hq : p.HolderConjugate (p / (p - 1)) := .conjExponent hp
+  have hH : ∫⁻ ω, Z ω * M ω ^ (p - 1) ∂P ≤
+      (∫⁻ ω, Z ω ^ p ∂P) ^ (1 / p) * (∫⁻ ω, M ω ^ p ∂P) ^ (1 / (p / (p - 1))) := by
+    refine (ENNReal.lintegral_mul_le_Lp_mul_Lq P hq hZ (hM.pow_const _).aemeasurable).trans_eq ?_
+    simp_rw [← ENNReal.rpow_mul, show (p - 1) * (p / (p - 1)) = p by field_simp]
+  set A := ∫⁻ ω, M ω ^ p ∂P
+  set B := ∫⁻ ω, Z ω ^ p ∂P
+  rcases eq_or_ne A 0 with hA0 | hA0
+  · simp [hA0]
+  have hAq : A ^ (1 / (p / (p - 1))) ≠ 0 :=
+    (ENNReal.rpow_pos (pos_iff_ne_zero.2 hA0) hfin.ne).ne'
+  have hsplit : A ^ (1 / p) * A ^ (1 / (p / (p - 1))) = A := by
+    rw [← ENNReal.rpow_add_of_nonneg _ _ (by positivity) (by positivity),
+      show 1 / p + 1 / (p / (p - 1)) = 1 by simpa [one_div] using hq.inv_add_inv_eq_one,
+      ENNReal.rpow_one]
+  rw [← ENNReal.rpow_le_rpow_iff (one_div_pos.2 hp0),
+    ENNReal.mul_rpow_of_nonneg _ _ (by positivity),
+    ENNReal.ofReal_rpow_of_nonneg (by positivity) (by positivity),
+    ← Real.rpow_mul (by positivity), mul_one_div_cancel hp0.ne', Real.rpow_one]
+  refine (ENNReal.mul_le_mul_iff_left hAq
+    (ENNReal.rpow_ne_top_of_nonneg (by positivity) hfin.ne)).1 ?_
+  calc
+    A ^ (1 / p) * A ^ (1 / (p / (p - 1))) = A := hsplit
+    _ ≤ _ := hB.trans (mul_le_mul_right hH _)
+    _ = _ := by ring
+
+/-- If `ε * P {ε ≤ M} ≤ ∫⁻ ω in {ε ≤ M}, Z ω ∂P` for every `ε`, as in Doob's maximal inequality,
+then `∫⁻ M ^ p ≤ (p / (p - 1)) ^ p * ∫⁻ Z ^ p` for `1 < p`. -/
+lemma lintegral_rpow_le_of_meas_le_lintegral (hM : Measurable M) (hZ : AEMeasurable Z P)
+    (h : ∀ ε : ℝ≥0, ε * P {ω | ε ≤ M ω} ≤ ∫⁻ ω in {ω | ε ≤ M ω}, Z ω ∂P)
+    {p : ℝ} (hp : 1 < p) :
+    ∫⁻ ω, M ω ^ p ∂P ≤ ENNReal.ofReal ((p / (p - 1)) ^ p) * ∫⁻ ω, Z ω ^ p ∂P := by
+  have hp0 : 0 < p := zero_lt_one.trans hp
+  have hM' (n : ℕ) : Measurable fun ω ↦ min (M ω) n := hM.min measurable_const
+  have hlim (ω : Ω) : M ω ^ p = ⨆ n : ℕ, min (M ω) n ^ p := by
+    rw [← ENNReal.iSup_rpow_of_pos hp0, ← inf_iSup_eq, ENNReal.iSup_natCast, inf_top_eq]
+  simp_rw [hlim]
+  rw [lintegral_iSup (fun n ↦ (hM' n).pow_const p) fun m n hmn ω ↦
+    ENNReal.rpow_le_rpow (min_le_min_left _ (by exact_mod_cast hmn)) hp0.le]
+  refine iSup_le fun n ↦ lintegral_rpow_le_of_meas_le_lintegral_of_le (K := n)
+    (fun ω ↦ by simp) (hM' n) hZ (fun ε ↦ ?_) hp
+  by_cases hε : (ε : ℝ≥0∞) ≤ n
+  · simpa [le_min_iff, hε] using h ε
+  · simp [le_min_iff, hε]
+
+end LpMaximal
 
 section Countable
 
@@ -322,6 +462,18 @@ lemma maximal_ineq_norm_countable (hmar : Martingale X 𝓕 P) (ε : ℝ≥0) (n
       ∫ ω in {ω | (ε : ℝ) ≤ ⨆ i : Set.Iic n, ‖X i ω‖}, ‖X n ω‖ ∂P :=
   maximal_ineq_countable hmar.submartingale_norm (fun _ _ ↦ norm_nonneg _) ε n
 
+/-- **Doob's `Lᵖ` inequality** for a nonnegative submartingale indexed by a countable set. -/
+lemma lintegral_iSup_rpow_le_of_countable (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (n : ι)
+    {p : ℝ} (hp : 1 < p) :
+    ∫⁻ ω, (⨆ i ≤ n, ENNReal.ofReal (Y i ω)) ^ p ∂P ≤
+      ENNReal.ofReal ((p / (p - 1)) ^ p) * ∫⁻ ω, ENNReal.ofReal (Y n ω) ^ p ∂P := by
+  have hmeas (i : ι) : Measurable (Y i) :=
+    (hsub.stronglyMeasurable i).measurable.mono (𝓕.le _) le_rfl
+  exact lintegral_rpow_le_of_meas_le_lintegral
+    (.iSup fun i ↦ .iSup_Prop _ (hmeas i).ennreal_ofReal) (hmeas n).ennreal_ofReal.aemeasurable
+    (fun ε ↦ coe_mul_measure_le_setLIntegral_ofReal (hsub.integrable n) (hnonneg n)
+      (maximal_ineq_countable_ennreal hsub hnonneg ε n)) hp
+
 end Countable
 
 @[simp]
@@ -362,6 +514,18 @@ lemma measurable_iSup_of_rightContinuous {β : Type*} {f : ι → Ω → β}
     have hS : Dense S := hT_dense.mono (by grind)
     obtain ⟨k, hk⟩ := hS.exists_mem_open isOpen_Ioo this
     exact Set.mem_biUnion hk.1 (hu.2 hk.2)
+
+/-- The running supremum of a right-continuous process, in `ℝ≥0∞`, is measurable. -/
+lemma measurable_iSup_Iic_ofReal (hY : ∀ i, Measurable (Y i))
+    (hY_cont : ∀ ω, IsRightContinuous (Y · ω)) (n : ι) :
+    Measurable fun ω ↦ ⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω) := by
+  have : (fun ω ↦ ⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω)) =
+      ⨆ i : Set.Iic n, fun ω ↦ ENNReal.ofReal (Y i ω) := by ext; simp
+  rw [this]
+  refine measurable_iSup_of_rightContinuous (fun ω ↦ ?_) fun t ↦ (hY t).ennreal_ofReal
+  refine fun a ↦ ((hY_cont ω).continuous_comp ENNReal.continuous_ofReal a).comp ?_ ?_
+  · exact continuous_subtype_val.continuousWithinAt
+  · exact fun x ↦ by simp
 
 lemma maximal_ineq_ennreal (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (ε : ℝ≥0) (n : ι)
     (hY_cont : ∀ ω, IsRightContinuous (Y · ω)) :
@@ -420,14 +584,7 @@ lemma _root_.MeasureTheory.Submartingale.rightCont_iSup_ofReal_ne_top (hsub : Su
   let supY (ω : Ω) := ⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω)
   have hmeasY (i : ι) : Measurable (Y i) :=
     (hsub.stronglyMeasurable i).measurable.mono (𝓕.le _) (le_refl _)
-  have hmY : Measurable supY := by
-    have : supY = ⨆ i : Set.Iic n, (fun ω => ENNReal.ofReal (Y i ω)) := by ext; simp [supY]
-    rw [this]
-    refine measurable_iSup_of_rightContinuous (fun ω => ?_) fun t => ?_
-    · refine fun a => ((hY_cont ω).continuous_comp ENNReal.continuous_ofReal a).comp ?_ ?_
-      · exact continuous_subtype_val.continuousWithinAt
-      · exact fun x => by simp
-    · exact Measurable.ennreal_ofReal (hmeasY t)
+  have hmY : Measurable supY := measurable_iSup_Iic_ofReal hmeasY hY_cont n
   change P {ω | ¬supY ω ≠ ∞} = 0
   push Not
   convert Antitone.measure_iInter (s := fun ε : ℝ≥0 ↦ {ω | (ε : ℝ≥0∞) ≤ supY ω}) ?_ ?_ ?_
@@ -501,16 +658,55 @@ lemma maximal_ineq_norm (hmar : Martingale X 𝓕 P) (ε : ℝ) (n : ι)
   refine maximal_ineq hmar.submartingale_norm (fun _ _ ↦ norm_nonneg _) ε n fun ω => ?_
   exact (hX_cont ω).continuous_comp continuous_norm
 
+/-- **Doob's `Lᵖ` inequality** for a nonnegative right-continuous submartingale. -/
+lemma lintegral_iSup_Iic_rpow_le (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (n : ι)
+    (hY_cont : ∀ ω, IsRightContinuous (Y · ω)) {p : ℝ} (hp : 1 < p) :
+    ∫⁻ ω, (⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω)) ^ p ∂P ≤
+      ENNReal.ofReal ((p / (p - 1)) ^ p) * ∫⁻ ω, ENNReal.ofReal (Y n ω) ^ p ∂P := by
+  have hmeas (i : ι) : Measurable (Y i) :=
+    (hsub.stronglyMeasurable i).measurable.mono (𝓕.le _) le_rfl
+  exact lintegral_rpow_le_of_meas_le_lintegral (measurable_iSup_Iic_ofReal hmeas hY_cont n)
+    (hmeas n).ennreal_ofReal.aemeasurable
+    (fun ε ↦ coe_mul_measure_le_setLIntegral_ofReal (hsub.integrable n) (hnonneg n)
+      (maximal_ineq_ennreal hsub hnonneg ε n hY_cont)) hp
+
 theorem integral_iSup_le_norm_rpow_le (hmar : Martingale X 𝓕 P) (T : ι)
     (hX_cont : ∀ ω, IsRightContinuous (X · ω)) {p : ℝ} (hp : 1 < p) :
     ∫⁻ ω, (⨆ t ≤ T, ‖X t ω‖ₑ) ^ p ∂P ≤
       (.ofReal ((p / (p - 1)) ^ p : ℝ)) * ∫⁻ ω, ‖X T ω‖ₑ ^ p ∂P := by
-  sorry
+  have h (ω : Ω) : ⨆ t ≤ T, ‖X t ω‖ₑ = ⨆ i : Set.Iic T, ‖X i ω‖ₑ := iSup_subtype'
+  simpa [h, ofReal_norm] using
+    lintegral_iSup_Iic_rpow_le hmar.submartingale_norm (fun _ _ ↦ norm_nonneg _) T
+      (fun ω ↦ (hX_cont ω).continuous_comp continuous_norm) hp
 
 theorem integral_iSup_norm_rpow_le (hmar : Martingale X 𝓕 P)
     (hX_cont : ∀ ω, IsRightContinuous (X · ω)) {p : ℝ} (hp : 1 < p) :
     ∫⁻ ω, (⨆ t, ‖X t ω‖ₑ) ^ p ∂P ≤
       (.ofReal ((p / (p - 1)) ^ p : ℝ)) * ⨆ t, ∫⁻ ω, ‖X t ω‖ₑ ^ p ∂P := by
-  sorry
+  have hp0 : 0 < p := zero_lt_one.trans hp
+  rcases isEmpty_or_nonempty ι with hι | hι
+  · simp [ENNReal.zero_rpow_of_pos hp0]
+  obtain ⟨T, hT, hTtop⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  have hsub := hmar.submartingale_norm
+  have hcont (ω : Ω) : IsRightContinuous (‖X · ω‖) := (hX_cont ω).continuous_comp continuous_norm
+  have hM (n : ℕ) : Measurable fun ω ↦ ⨆ i : Set.Iic (T n), ‖X i ω‖ₑ := by
+    simpa [ofReal_norm] using measurable_iSup_Iic_ofReal
+      (fun t ↦ (hsub.stronglyMeasurable t).measurable.mono (𝓕.le _) le_rfl) hcont (T n)
+  have hsup (ω : Ω) : ⨆ t, ‖X t ω‖ₑ = ⨆ n, ⨆ i : Set.Iic (T n), ‖X i ω‖ₑ :=
+    le_antisymm (iSup_le fun t ↦ by
+      obtain ⟨n, hn⟩ := (hTtop.eventually_ge_atTop t).exists
+      exact le_iSup_of_le n (le_iSup (fun i : Set.Iic (T n) ↦ ‖X i ω‖ₑ) ⟨t, hn⟩))
+      (iSup_le fun n ↦ iSup_le fun i ↦ le_iSup (fun t ↦ ‖X t ω‖ₑ) i)
+  have hlim (ω : Ω) :
+      (⨆ t, ‖X t ω‖ₑ) ^ p = ⨆ n, (⨆ i : Set.Iic (T n), ‖X i ω‖ₑ) ^ p := by
+    rw [hsup]
+    exact ENNReal.iSup_rpow_of_pos hp0 _
+  simp_rw [hlim]
+  rw [lintegral_iSup (fun n ↦ (hM n).pow_const p) fun m n hmn ω ↦
+    ENNReal.rpow_le_rpow (iSup_le fun i ↦ le_iSup_of_le ⟨i, i.2.trans (hT hmn)⟩ le_rfl) hp0.le]
+  refine iSup_le fun n ↦ (?_ : _ ≤ _).trans
+    (mul_le_mul_right (le_iSup (fun t ↦ ∫⁻ ω, ‖X t ω‖ₑ ^ p ∂P) (T n)) _)
+  simpa [ofReal_norm] using lintegral_iSup_Iic_rpow_le hsub (fun _ _ ↦ norm_nonneg _) (T n)
+    hcont hp
 
 end ProbabilityTheory
