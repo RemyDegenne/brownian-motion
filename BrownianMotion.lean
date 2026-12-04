@@ -13,6 +13,7 @@ public import BrownianMotion.Auxiliary.Filtration
 public import BrownianMotion.Auxiliary.FiniteInf
 public import BrownianMotion.Auxiliary.HasGaussianLaw
 public import BrownianMotion.Auxiliary.HasLaw
+public import BrownianMotion.Auxiliary.IndepIncrements
 public import BrownianMotion.Auxiliary.IsStoppingTime
 public import BrownianMotion.Auxiliary.Jensen
 public import BrownianMotion.Auxiliary.LeftLimWithin
@@ -49,6 +50,7 @@ public import BrownianMotion.Gaussian.CovMatrix
 public import BrownianMotion.Gaussian.Gaussian
 public import BrownianMotion.Gaussian.GaussianProcess
 public import BrownianMotion.Gaussian.IteratedLogarithm
+public import BrownianMotion.Gaussian.Martingale
 public import BrownianMotion.Gaussian.Moment
 public import BrownianMotion.Gaussian.MultivariateGaussian
 public import BrownianMotion.Gaussian.ProjectiveLimit
