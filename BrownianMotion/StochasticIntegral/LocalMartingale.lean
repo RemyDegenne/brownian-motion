@@ -9,6 +9,7 @@ public import BrownianMotion.Auxiliary.IsStoppingTime
 public import BrownianMotion.Auxiliary.Martingale
 public import BrownianMotion.StochasticIntegral.Locally
 public import BrownianMotion.StochasticIntegral.OptionalSampling
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 
 /-! # Local (sub)martingales
 
@@ -17,7 +18,7 @@ public import BrownianMotion.StochasticIntegral.OptionalSampling
 @[expose] public section
 
 open MeasureTheory Filter TopologicalSpace Function
-open scoped ENNReal
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -44,6 +45,35 @@ lemma Submartingale.IsLocalSubmartingale [LE E]
     (hX : Submartingale X 𝓕 P) (hC : ∀ ω, IsCadlag (X · ω)) :
     IsLocalSubmartingale X 𝓕 P :=
   .of_prop ⟨hX, hC⟩
+
+/-- An adapted local martingale that is bounded up to every time `T`, uniformly in `ω`, is a
+martingale. -/
+lemma IsLocalMartingale.martingale_of_forall_norm_le [CompleteSpace E] [IsFiniteMeasure P]
+    (hX : IsLocalMartingale X 𝓕 P) (hXa : StronglyAdapted 𝓕 X)
+    (hb : ∀ T, ∃ C, ∀ t ≤ T, ∀ ω, ‖X t ω‖ ≤ C) : Martingale X 𝓕 P := by
+  obtain ⟨τ, hτ, hloc⟩ := hX
+  set Y : ℕ → ι → Ω → E := fun n ↦ stoppedProcess (fun t ↦ {ω | ⊥ < τ n ω}.indicator (X t)) (τ n)
+  have hY n : Martingale (Y n) 𝓕 P := (hloc n).1
+  have hlim (t : ι) : ∀ᵐ ω ∂P, Tendsto (fun n ↦ Y n t ω) atTop (𝓝 (X t ω)) := by
+    filter_upwards [hτ.tendsto_top] with ω hω
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [hω.eventually (Ioi_mem_nhds (WithTop.coe_lt_top t))] with n hn
+    simp [Y, stoppedProcess_eq_of_le hn.le, bot_le.trans_lt hn]
+  have hint (t : ι) : Integrable (X t) P :=
+    let ⟨C, hC⟩ := hb t
+    (integrable_const C).mono' ((hXa t).mono (𝓕.le t)).aestronglyMeasurable
+      (.of_forall (hC t le_rfl))
+  refine ⟨hXa, fun i j hij ↦ EventuallyEq.symm ?_⟩
+  refine ae_eq_condExp_of_forall_setIntegral_eq (𝓕.le i) (hint j)
+    (fun _ _ _ ↦ (hint i).integrableOn) (fun s hs _ ↦ ?_) (hXa i).aestronglyMeasurable
+  have hconv (t : ι) : Tendsto (fun n ↦ ∫ ω in s, Y n t ω ∂P) atTop (𝓝 (∫ ω in s, X t ω ∂P)) := by
+    obtain ⟨C, hC⟩ := hb t
+    refine tendsto_integral_of_dominated_convergence (fun _ ↦ C)
+      (fun n ↦ ((hY n).integrable t).aestronglyMeasurable.restrict) (integrable_const C)
+      (fun n ↦ .of_forall fun ω ↦ ?_) (ae_restrict_of_ae (hlim t))
+    exact (norm_indicator_le_norm_self _ _).trans
+      (hC _ (WithTop.untopA_le (min_le_left _ _)) ω)
+  exact tendsto_nhds_unique (by simpa only [(hY _).setIntegral_eq hij hs] using hconv i) (hconv j)
 
 variable [SecondCountableTopology ι]
 
