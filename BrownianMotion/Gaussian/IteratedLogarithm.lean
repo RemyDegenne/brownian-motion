@@ -7,6 +7,7 @@ Authors: Joris van Winden
 module
 
 public import BrownianMotion.Gaussian.BrownianMotion
+public import BrownianMotion.Gaussian.ReflectionPrinciple
 
 import Mathlib.Analysis.Calculus.LHopital
 import Mathlib.Analysis.PSeries
@@ -33,8 +34,38 @@ variable {X}
 
 lemma IsBrownianReal.reflection (hX : IsBrownianReal X P) {t : ℝ≥0} {c : ℝ}
     (ht : 0 < t) (hc : 0 ≤ c) :
-    P.real {ω | c ≤ ⨆ s ≤ t, (X s ω).toEReal} = 2 * P.real {ω | c ≤ X t ω} :=
-  sorry -- needs strong Markov property
+    P.real {ω | c ≤ ⨆ s ≤ t, (X s ω).toEReal} = 2 * P.real {ω | c ≤ X t ω} := by
+  have := hX.toIsPreBrownianReal.isGaussianProcess.isProbabilityMeasure
+  suffices P {ω | c ≤ ⨆ s ≤ t, (X s ω).toEReal} = 2 * P {ω | c ≤ X t ω} by
+    simpa [measureReal_def, ENNReal.toReal_mul] using congrArg ENNReal.toReal this
+  rcases hc.eq_or_lt with rfl | hc
+  · have h₁ : {ω | (0 : ℝ).toEReal ≤ ⨆ s ≤ t, (X s ω).toEReal} =ᵐ[P] Set.univ :=
+      eventuallyEqSet_iff.2 <| by
+        filter_upwards [hX.eval_zero_ae_eq_zero] with ω hω
+        exact iff_of_true (le_iSup₂_of_le 0 zero_le (by rw [hω])) (Set.mem_univ ω)
+    have := nullSingletonClass_gaussianReal (μ := 0) ht.ne'
+    have h₂ := gaussianReal_Iio_neg_eq_Ioi t 0
+    rw [neg_zero] at h₂
+    have h₃ : gaussianReal 0 t (Set.Ici 0) + gaussianReal 0 t (Set.Ici 0) = 1 :=
+      calc
+        _ = gaussianReal 0 t (Set.Ici 0) + gaussianReal 0 t (Set.Iio 0) := by
+          rw [h₂, measure_congr Ioi_ae_eq_Ici]
+        _ = 1 := by rw [← Set.compl_Ici, measure_add_measure_compl measurableSet_Ici, measure_univ]
+    have h₄ : P {ω | 0 ≤ X t ω} = gaussianReal 0 t (Set.Ici 0) :=
+      (hX.hasLaw_eval t).measure_eq (p := (0 ≤ ·)) measurableSet_Ici
+    rw [measure_congr h₁, measure_univ, ← h₃, two_mul, h₄]
+  · have h : {ω | c ≤ ⨆ s ≤ t, (X s ω).toEReal} =ᵐ[P] {ω | ∃ s ≤ t, c ≤ X s ω} :=
+      eventuallyEqSet_iff.2 <| by
+        filter_upwards [hX.cont] with ω hω
+        refine ⟨fun h ↦ ?_, fun ⟨s, hs, h⟩ ↦ (EReal.coe_le_coe_iff.2 h).trans
+          (le_iSup₂ (f := fun s (_ : s ≤ t) ↦ (X s ω).toEReal) s hs)⟩
+        obtain ⟨s, hs, hmax⟩ := (isCompact_Icc (a := (0 : ℝ≥0)) (b := t)).exists_isMaxOn
+          ⟨0, ⟨le_rfl, zero_le⟩⟩ hω.continuousOn
+        have : ⨆ s ≤ t, (X s ω).toEReal = (X s ω).toEReal := le_antisymm
+          (iSup₂_le fun u hu ↦ EReal.coe_le_coe_iff.2 (isMaxOn_iff.1 hmax u ⟨zero_le, hu⟩))
+          (le_iSup₂ (f := fun s (_ : s ≤ t) ↦ (X s ω).toEReal) s hs.2)
+        exact ⟨s, hs.2, EReal.coe_le_coe_iff.1 (this ▸ h)⟩
+    rw [measure_congr h, hX.reflection_principle ht hc]
 
 lemma IsStandardGaussian.tail (hX : HasLaw X (gaussianReal 0 1) P) :
     Asymptotics.IsEquivalent atTop (fun x ↦ P.real {ω | x ≤ X ω})
