@@ -1091,7 +1091,7 @@ lemma locally_jump_le_iff {C : ℝ} (hC : 0 ≤ C) {X : ι → Ω → E} :
   exact ⟨fun h ω t ↦ h t ω, fun h t ω ↦ h ω t⟩
 
 lemma IsLocalMartingale.isLocallySquareIntegrable_of_jump_le
-    [NoMaxOrder ι] [PolishSpace ι] [CompleteSpace E]
+    [PolishSpace ι] [CompleteSpace E]
     (hX : IsLocalMartingale X 𝓕 P) {C : ℝ} (hC : 0 ≤ C)
     (h_jump : ∀ᵐ ω ∂P, ∀ t, ‖Δ (X · ω) t‖ ≤ C) :
     IsLocallySquareIntegrable X 𝓕 P := by
@@ -1105,7 +1105,7 @@ lemma IsLocalMartingale.isLocallySquareIntegrable_of_jump_le
   exact hX.1.isLocallySquareIntegrable_of_jump_le hX.2 hX_jump
 
 lemma IsLocalMartingale.isLocallySquareIntegrable_of_continuous [DenselyOrdered ι]
-    [NoMaxOrder ι] [PolishSpace ι] [CompleteSpace E]
+    [PolishSpace ι] [CompleteSpace E]
     (hX : IsLocalMartingale X 𝓕 P) (h_cont : ∀ᵐ ω ∂P, Continuous (X · ω)) :
     IsLocallySquareIntegrable X 𝓕 P := by
   borelize ι E

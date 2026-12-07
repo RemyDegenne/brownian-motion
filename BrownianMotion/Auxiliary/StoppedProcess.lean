@@ -135,3 +135,116 @@ namespace stoppedValue
 end stoppedValue
 
 end MeasureTheory
+
+namespace MeasureTheory
+
+/-! ### Stopping a process and killing it where the stopping time is `⊥`
+
+The process `stopIndicator τ X = 1_{τ > ⊥} X^τ` is the stopped process in the definition of
+`ProbabilityTheory.Locally`. -/
+
+variable {ι Ω E : Type*} {mΩ : MeasurableSpace Ω} [LinearOrder ι] [OrderBot ι]
+  {τ : Ω → WithTop ι} {X Y : ι → Ω → E}
+
+section Zero
+
+variable [Zero E]
+
+/-- The process `1_{τ > ⊥} X^τ`: the process `X` stopped at `τ` and set to `0` where `τ = ⊥`. -/
+noncomputable def stopIndicator (τ : Ω → WithTop ι) (X : ι → Ω → E) : ι → Ω → E :=
+  stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ
+
+/-- The stopped process in the definition of `ProbabilityTheory.Locally` is `stopIndicator`. -/
+lemma stoppedProcess_indicator_eq_stopIndicator (τ : Ω → WithTop ι) (X : ι → Ω → E) :
+    stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ = stopIndicator τ X := rfl
+
+lemma stopIndicator_apply (τ : Ω → WithTop ι) (X : ι → Ω → E) (t : ι) (ω : Ω) :
+    stopIndicator τ X t ω = if ⊥ < τ ω then X (min (t : WithTop ι) (τ ω)).untopA ω else 0 := by
+  simp [stopIndicator, stoppedProcess, Set.indicator_apply]
+
+/-- The value of `1_{τ > ⊥} X^τ` at `(t, ω)` depends only on `τ ω` and on the values `X s ω` for
+`s ≤ t`. -/
+lemma stopIndicator_apply_congr {τ σ : Ω → WithTop ι} {X Y : ι → Ω → E} {t : ι} {ω : Ω}
+    (hτσ : τ ω = σ ω) (hXY : ∀ s ≤ t, X s ω = Y s ω) :
+    stopIndicator τ X t ω = stopIndicator σ Y t ω := by
+  simp only [stopIndicator, stoppedProcess, Set.indicator_apply, Set.mem_ofPred_eq, hτσ]
+  split_ifs
+  · exact hXY _ (WithTop.untopA_le (min_le_left _ _))
+  · rfl
+
+lemma stopIndicator_apply_of_lt {τ : Ω → WithTop ι} {X : ι → Ω → E} {t : ι} {ω : Ω}
+    (ht : (t : WithTop ι) < τ ω) : stopIndicator τ X t ω = X t ω := by
+  rw [stopIndicator, stoppedProcess_eq_of_le ht.le,
+    Set.indicator_of_mem (bot_le.trans_lt ht : ⊥ < τ ω)]
+
+@[simp]
+lemma stopIndicator_top (X : ι → Ω → E) : stopIndicator (fun _ ↦ ⊤) X = X := by
+  ext t ω
+  exact stopIndicator_apply_of_lt (WithTop.coe_lt_top t)
+
+lemma stopIndicator_stopIndicator (σ τ : Ω → WithTop ι) (X : ι → Ω → E) :
+    stopIndicator σ (stopIndicator τ X) = stopIndicator (σ ⊓ τ) X := by
+  simp_rw [stopIndicator, ← stoppedProcess_indicator_comm', stoppedProcess_stoppedProcess,
+    Set.indicator_indicator]
+  congr with i ω
+  simp [Set.indicator_apply]
+
+lemma stopIndicator_bot_apply (τ : Ω → WithTop ι) (X : ι → Ω → E) (ω : Ω) :
+    stopIndicator τ X ⊥ ω = if ⊥ < τ ω then X ⊥ ω else 0 := by
+  rw [stopIndicator_apply]
+  split_ifs
+  · rw [min_eq_left (by simp)]
+    rfl
+  · rfl
+
+lemma stopIndicator_bot (τ : Ω → WithTop ι) (X : ι → Ω → E) :
+    stopIndicator τ X ⊥ = {ω | ⊥ < τ ω}.indicator (X ⊥) := by
+  ext ω
+  simp [stopIndicator_bot_apply, Set.indicator_apply]
+
+/-- Stopping commutes with the multiplication by the indicator of a set. -/
+lemma stopIndicator_indicator (G : Set Ω) :
+    stopIndicator τ (fun t ↦ G.indicator (X t)) = fun t ↦ G.indicator (stopIndicator τ X t) := by
+  ext t ω
+  by_cases hω : ω ∈ G <;> simp [stopIndicator_apply, hω]
+
+/-- The process constant in time equal to `X ⊥`, stopped, is constant equal to the stopped process
+at `⊥`. -/
+lemma stopIndicator_const_bot :
+    stopIndicator τ (fun _ ↦ X ⊥) = fun _ ↦ stopIndicator τ X ⊥ := by
+  ext t ω
+  rw [stopIndicator_apply, stopIndicator_bot_apply]
+
+end Zero
+
+lemma stopIndicator_add [AddZeroClass E] :
+    stopIndicator τ (X + Y) = stopIndicator τ X + stopIndicator τ Y :=
+  stoppedProcess_indicator_add
+
+lemma stopIndicator_sub [AddGroup E] :
+    stopIndicator τ (X - Y) = stopIndicator τ X - stopIndicator τ Y :=
+  stoppedProcess_indicator_sub
+
+section ENorm
+
+variable [TopologicalSpace E] [ESeminormedAddMonoid E]
+
+lemma enorm_stopIndicator_le_iSup (t : ι) (ω : Ω) :
+    ‖stopIndicator τ X t ω‖ₑ ≤ ⨆ s, ‖X s ω‖ₑ := by
+  rw [stopIndicator_apply]
+  split_ifs
+  · exact le_iSup (fun s ↦ ‖X s ω‖ₑ) _
+  · simp
+
+lemma enorm_stopIndicator_le_biSup {c : ι} {ω : Ω} (hτ : τ ω ≤ c) (t : ι) :
+    ‖stopIndicator τ X t ω‖ₑ ≤ ⨆ s ≤ c, ‖X s ω‖ₑ := by
+  rw [stopIndicator_apply]
+  split_ifs
+  · refine le_iSup₂ (f := fun s _ ↦ ‖X s ω‖ₑ) _ ?_
+    rw [WithTop.untopA_le_iff (ne_top_of_le_ne_top WithTop.coe_ne_top (min_le_left _ _))]
+    exact (min_le_right _ _).trans hτ
+  · simp
+
+end ENorm
+
+end MeasureTheory

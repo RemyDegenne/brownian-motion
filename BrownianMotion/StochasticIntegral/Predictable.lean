@@ -31,7 +31,9 @@ This file complements `Mathlib.Probability.Process.Predictable`, which defines t
 * `StronglyAdapted.isStronglyPredictable_of_leftContinuous`: a left-continuous adapted process is
   predictable, if the index set is a densely ordered separable linear order.
 * `IsStronglyPredictable.stoppedProcess`: a predictable process stopped at a stopping time is
-  predictable.
+  predictable, for any linearly ordered index set with a bottom element: the map
+  `(t, ω) ↦ (t ⊓ τ ω, ω)` is measurable for the predictable σ-algebra
+  (`IsStoppingTime.measurable_predictable_stopped`).
 * `Filtration.isSetSemiring_predictableRectangles`: the predictable rectangles form a semiring of
   sets.
 * `Filtration.isPiSystem_predictable_generators`: the generators of the predictable σ-algebra form
@@ -136,6 +138,62 @@ lemma IsStronglyPredictable.indicator_of_bot {E : Type*} [TopologicalSpace E] [Z
   rw [IsStronglyPredictable, h_eq]
   exact StronglyMeasurable.indicator hX (measurableSet_predictable_univ_prod hs)
 
+/-- A process constant in time with an `𝓕 ⊥`-measurable value is predictable. -/
+lemma isStronglyPredictable_const_bot {E : Type*} [TopologicalSpace E] {f : Ω → E}
+    (hf : StronglyMeasurable[𝓕 ⊥] f) :
+    IsStronglyPredictable 𝓕 fun (_ : ι) ↦ f := by
+  have h_meas : Measurable[𝓕.predictable, 𝓕 ⊥] (Prod.snd : ι × Ω → Ω) := fun s hs ↦ by
+    rw [← Set.univ_prod]
+    exact measurableSet_predictable_univ_prod hs
+  exact hf.comp_measurable h_meas
+
+/-- For a stopping time `τ`, the map `(t, ω) ↦ (t ⊓ τ ω, ω)` is measurable for the predictable
+σ-algebra. The preimages of the generators `{⊥} ×ˢ A` and `Ioi i ×ˢ A` of the predictable
+σ-algebra are `{⊥} ×ˢ A ∪ univ ×ˢ (A ∩ {τ = ⊥})` and `Ioi i ×ˢ (A ∩ {i < τ})`. -/
+lemma IsStoppingTime.measurable_predictable_stopped {τ : Ω → WithTop ι}
+    (hτ : IsStoppingTime 𝓕 τ) :
+    Measurable[𝓕.predictable, 𝓕.predictable]
+      fun p : ι × Ω ↦ ((min (p.1 : WithTop ι) (τ p.2)).untopA, p.2) := by
+  have h_bot (t : ι) (x : WithTop ι) :
+      (min (t : WithTop ι) x).untopA = ⊥ ↔ t = ⊥ ∨ x ≤ ((⊥ : ι) : WithTop ι) := by
+    cases x with
+    | top => simp
+    | coe a =>
+      rw [← WithTop.coe_min]
+      simp only [WithTop.untopA, WithTop.untopD_coe, WithTop.coe_le_coe, le_bot_iff, min_eq_bot]
+  have h_lt (i t : ι) (x : WithTop ι) :
+      i < (min (t : WithTop ι) x).untopA ↔ i < t ∧ (i : WithTop ι) < x := by
+    cases x with
+    | top => simp
+    | coe a =>
+      rw [← WithTop.coe_min]
+      simp only [WithTop.untopA, WithTop.untopD_coe, WithTop.coe_lt_coe, lt_min_iff]
+  refine @measurable_generateFrom _ _ 𝓕.predictable _ _ ?_
+  rintro s (⟨A, hA, rfl⟩ | ⟨i, A, hA, rfl⟩)
+  · have h_eq : (fun p : ι × Ω ↦ ((min (p.1 : WithTop ι) (τ p.2)).untopA, p.2)) ⁻¹' ({⊥} ×ˢ A)
+        = {⊥} ×ˢ A ∪ Set.univ ×ˢ (A ∩ {ω | τ ω ≤ ((⊥ : ι) : WithTop ι)}) := by
+      ext ⟨t, ω⟩
+      simp only [Set.mem_preimage, Set.mem_prod, Set.mem_singleton_iff, h_bot, Set.mem_union,
+        Set.mem_univ, Set.mem_inter_iff, Set.mem_ofPred_eq, true_and]
+      tauto
+    rw [h_eq]
+    exact (measurableSet_predictable_singleton_bot_prod hA).union
+      (measurableSet_predictable_univ_prod (hA.inter (hτ ⊥)))
+  · have h_eq : (fun p : ι × Ω ↦ ((min (p.1 : WithTop ι) (τ p.2)).untopA, p.2)) ⁻¹' (Set.Ioi i ×ˢ A)
+        = Set.Ioi i ×ˢ (A ∩ {ω | (i : WithTop ι) < τ ω}) := by
+      ext ⟨t, ω⟩
+      simp only [Set.mem_preimage, Set.mem_prod, Set.mem_Ioi, h_lt, Set.mem_inter_iff,
+        Set.mem_ofPred_eq]
+      tauto
+    rw [h_eq]
+    exact measurableSet_predictable_Ioi_prod (hA.inter (hτ.measurableSet_gt i))
+
+/-- A strongly predictable process stopped at a stopping time is strongly predictable. -/
+lemma IsStronglyPredictable.stoppedProcess {E : Type*} [TopologicalSpace E] {X : ι → Ω → E}
+    (hX : IsStronglyPredictable 𝓕 X) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
+    IsStronglyPredictable 𝓕 (stoppedProcess X τ) :=
+  hX.comp_measurable hτ.measurable_predictable_stopped
+
 variable {β : Type*} {mβ : MeasurableSpace β} [TopologicalSpace β] [PseudoMetrizableSpace β]
 variable {X : ι → Ω → β}
 
@@ -222,89 +280,6 @@ lemma StronglyAdapted.isStronglyPredictable_of_leftContinuous (h_adap : Strongly
       · exact le_of_lt (by aesop)
       · apply Finset.le_max' _ _ (by aesop)
     · apply hj _ (by aesop)
-
-section StoppedProcess
-
-omit [OrderBot ι] [SeparableSpace ι] [DenselyOrdered ι] in
-/-- The indicator of `{t | t ≤ c}` is left-continuous. -/
-private lemma continuousWithinAt_indicator_coe_le {E : Type*} [TopologicalSpace E] [Zero E]
-    (c : WithTop ι) (x : E) (a : ι) :
-    ContinuousWithinAt ({t : ι | (t : WithTop ι) ≤ c}.indicator fun _ ↦ x) (Iio a) a := by
-  by_cases ha : (a : WithTop ι) ≤ c
-  · refine (continuousWithinAt_const (b := x)).congr (fun t ht ↦ ?_) ?_
-    · have ht' : (t : WithTop ι) ≤ c := (WithTop.coe_le_coe.2 (mem_Iio.1 ht).le).trans ha
-      simp [ht']
-    · simp [ha]
-  · refine ContinuousAt.continuousWithinAt ?_
-    have h_open : IsOpen {t : ι | c < (t : WithTop ι)} :=
-      isOpen_lt continuous_const WithTop.continuous_coe
-    refine (continuousAt_const (y := (0 : E))).congr ?_
-    filter_upwards [h_open.mem_nhds (show c < (a : WithTop ι) from not_le.1 ha)] with t ht
-    simp [not_le.2 ht]
-
-omit [OrderBot ι] [SeparableSpace ι] [DenselyOrdered ι] in
-/-- The indicator of `{t | c < t}` is left-continuous. -/
-private lemma continuousWithinAt_indicator_lt_coe {E : Type*} [TopologicalSpace E] [Zero E]
-    (c : WithTop ι) (x : E) (a : ι) :
-    ContinuousWithinAt ({t : ι | c < (t : WithTop ι)}.indicator fun _ ↦ x) (Iio a) a := by
-  by_cases ha : c < (a : WithTop ι)
-  · refine ContinuousAt.continuousWithinAt ?_
-    have h_open : IsOpen {t : ι | c < (t : WithTop ι)} :=
-      isOpen_lt continuous_const WithTop.continuous_coe
-    refine (continuousAt_const (y := x)).congr ?_
-    filter_upwards [h_open.mem_nhds ha] with t ht
-    simp [ht]
-  · refine (continuousWithinAt_const (b := (0 : E))).congr (fun t ht ↦ ?_) ?_
-    · have ht' : ¬ c < (t : WithTop ι) :=
-        fun h ↦ ha (h.trans (WithTop.coe_lt_coe.2 (mem_Iio.1 ht)))
-      simp [ht']
-    · simp [ha]
-
-variable [MeasurableSpace ι] [BorelSpace ι] [PseudoMetrizableSpace ι] [SecondCountableTopology ι]
-  [AddMonoid β] [ContinuousAdd β] {τ : Ω → WithTop ι}
-
-omit [SeparableSpace ι] in
-/-- A strongly predictable process stopped at a stopping time is strongly predictable. -/
-lemma IsStronglyPredictable.stoppedProcess (hX : IsStronglyPredictable 𝓕 X)
-    (hτ : IsStoppingTime 𝓕 τ) :
-    IsStronglyPredictable 𝓕 (stoppedProcess X τ) := by
-  -- the set `{(t, ω) | t ≤ τ ω}` is predictable, since its indicator is adapted and left-continuous
-  have h_set : MeasurableSet[𝓕.predictable] {p : ι × Ω | (p.1 : WithTop ι) ≤ τ p.2} := by
-    let f : ι → Ω → ℝ := fun t ↦ {ω | (t : WithTop ι) ≤ τ ω}.indicator fun _ ↦ 1
-    have hf : IsStronglyPredictable 𝓕 f := by
-      refine StronglyAdapted.isStronglyPredictable_of_leftContinuous (fun t ↦ ?_) fun ω a ↦ ?_
-      · exact stronglyMeasurable_const.indicator (hτ.measurableSet_ge t)
-      · exact continuousWithinAt_indicator_coe_le (τ ω) (1 : ℝ) a
-    have h_eq : {p : ι × Ω | (p.1 : WithTop ι) ≤ τ p.2} = uncurry f ⁻¹' {1} := by
-      ext ⟨t, ω⟩
-      by_cases hp : (t : WithTop ι) ≤ τ ω <;> simp [f, hp]
-    rw [h_eq]
-    exact hf.measurable (measurableSet_singleton 1)
-  -- the process `1_{τ < t} X_τ` is adapted and left-continuous
-  let Z : ι → Ω → β := fun t ↦
-    {ω | τ ω < (t : WithTop ι)}.indicator (MeasureTheory.stoppedProcess X τ t)
-  have hZ : IsStronglyPredictable 𝓕 Z := by
-    refine StronglyAdapted.isStronglyPredictable_of_leftContinuous (fun t ↦ ?_) fun ω a ↦ ?_
-    · exact ((hX.isStronglyProgressive.stoppedProcess hτ).stronglyAdapted t).indicator
-        (hτ.measurableSet_lt t)
-    · refine (continuousWithinAt_indicator_lt_coe (τ ω) (X (τ ω).untopA ω) a).congr
-        (fun t _ ↦ ?_) ?_
-      · by_cases ht : τ ω < (t : WithTop ι)
-        · simp [Z, ht, stoppedProcess_eq_of_ge ht.le]
-        · simp [Z, ht]
-      · by_cases ht : τ ω < (a : WithTop ι)
-        · simp [Z, ht, stoppedProcess_eq_of_ge ht.le]
-        · simp [Z, ht]
-  have h_eq : uncurry (MeasureTheory.stoppedProcess X τ)
-      = {p : ι × Ω | (p.1 : WithTop ι) ≤ τ p.2}.indicator (uncurry X) + uncurry Z := by
-    ext ⟨t, ω⟩
-    by_cases hp : (t : WithTop ι) ≤ τ ω
-    · simp [Z, hp, not_lt.2 hp, stoppedProcess_eq_of_le hp]
-    · simp [Z, hp, not_le.1 hp]
-  rw [IsStronglyPredictable, h_eq]
-  exact (StronglyMeasurable.indicator hX h_set).add hZ
-
-end StoppedProcess
 
 end MeasureTheory
 

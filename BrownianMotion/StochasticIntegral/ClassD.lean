@@ -628,7 +628,7 @@ lemma ClassDL.locally_classD [SecondCountableTopology ι] [PseudoMetrizableSpace
 
 lemma locally_classD_of_locally_classDL {ι : Type*} [ConditionallyCompleteLinearOrderBot ι]
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι]
-    [NoMaxOrder ι] [MeasurableSpace ι] [BorelSpace ι] [PseudoMetrizableSpace ι]
+    [MeasurableSpace ι] [BorelSpace ι] [PseudoMetrizableSpace ι]
     {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} [IsFiniteMeasure P]
     (hX : Locally (ClassDL · 𝓕 P) 𝓕 X P) [𝓕.IsRightContinuous] :
     Locally (ClassD · 𝓕 P) 𝓕 X P :=
@@ -827,7 +827,7 @@ end LinearOrder
 section ConditionallyCompleteLinearOrderBot
 
 variable [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
-  [MeasurableSpace ι] [PolishSpace ι] [NoMaxOrder ι] [BorelSpace ι]
+  [MeasurableSpace ι] [PolishSpace ι] [BorelSpace ι]
   [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
 
 lemma hasLocallyIntegrableSup_of_locally_classDL [𝓕.IsComplete P] [𝓕.IsRightContinuous]
@@ -885,7 +885,6 @@ section Real
 
 variable {X : ι → Ω → ℝ} [𝓕.IsComplete P] [𝓕.IsRightContinuous] [Approximable 𝓕 P]
 
-omit [NoMaxOrder ι] in
 /-- A càdlàg real submartingale has locally integrable supremum. -/
 lemma _root_.MeasureTheory.Submartingale.hasLocallyIntegrableSup
     (hX : Submartingale X 𝓕 P) (hC : ∀ ω, IsCadlag (X · ω)) : HasLocallyIntegrableSup X 𝓕 P :=
@@ -908,5 +907,223 @@ theorem IsLocalSubmartingale.locally_classD_real (hX : IsLocalSubmartingale X �
 end Real
 
 end ConditionallyCompleteLinearOrderBot
+
+section IntegrableSup
+
+/-! ### Processes with integrable supremum, and uniformly integrable martingales -/
+
+section Preorder
+
+variable [Preorder ι] {𝓕 : Filtration ι mΩ}
+
+/-- A process whose supremum has a finite integral is integrable at each time. -/
+lemma integrable_of_lintegral_iSup_lt_top {A : ι → Ω → E}
+    (hA : StronglyAdapted 𝓕 A)
+    (h : ∫⁻ ω, ⨆ t, ‖A t ω‖ₑ ∂P < ∞) (t : ι) : Integrable (A t) P :=
+  ⟨((hA t).mono (𝓕.le t)).aestronglyMeasurable,
+    (lintegral_mono fun ω ↦ le_iSup (fun t ↦ ‖A t ω‖ₑ) t).trans_lt h⟩
+
+end Preorder
+
+variable [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [MeasurableSpace ι] [PolishSpace ι] {𝓕 : Filtration ι mΩ}
+
+/-- In a Doob-Meyer decomposition `X = M + A` of a submartingale of class D, `E[sup_t |A_t|]` is
+finite. -/
+lemma lintegral_iSup_lt_top_of_classD [IsFiniteMeasure P] {X M A : ι → Ω → ℝ} (hD : ClassD X 𝓕 P)
+    (hXMA : X = M + A) (hM : Martingale M 𝓕 P) (hAm : ∀ ω, Monotone (A · ω)) (hA0 : A ⊥ = 0) :
+    ∫⁻ ω, ⨆ t, ‖A t ω‖ₑ ∂P < ∞ := by
+  have hX_int (t : ι) : Integrable (X t) P :=
+    memLp_one_iff_integrable.1 (hD.uniformIntegrable'.memLp t)
+  have hA : StronglyAdapted 𝓕 A := by
+    rw [show A = X - M by rw [hXMA]; abel]
+    exact hD.isStronglyProgressive.stronglyAdapted.sub hM.stronglyAdapted
+  obtain ⟨T, hT_mono, hT⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  have hA_nonneg (t : ι) (ω : Ω) : 0 ≤ A t ω := by
+    simpa [hA0] using hAm ω (bot_le : ⊥ ≤ t)
+  have h_enorm_le {s t : ι} (hst : s ≤ t) (ω : Ω) : ‖A s ω‖ₑ ≤ ‖A t ω‖ₑ := by
+    rw [Real.enorm_of_nonneg (hA_nonneg s ω), Real.enorm_of_nonneg (hA_nonneg t ω)]
+    exact ENNReal.ofReal_le_ofReal (hAm ω hst)
+  have h_sup (ω : Ω) : ⨆ t, ‖A t ω‖ₑ = ⨆ n, ‖A (T n) ω‖ₑ := by
+    refine le_antisymm (iSup_le fun t ↦ ?_) (iSup_le fun n ↦ le_iSup (fun t ↦ ‖A t ω‖ₑ) _)
+    obtain ⟨n, hn⟩ := (hT.eventually_ge_atTop t).exists
+    exact le_iSup_of_le n (h_enorm_le hn ω)
+  -- `E[A_t] = E[X_t] - E[X_⊥]`
+  have h_int (t : ι) : ∫⁻ ω, ‖A t ω‖ₑ ∂P ≤ ∫⁻ ω, ‖X t ω‖ₑ ∂P + ∫⁻ ω, ‖X ⊥ ω‖ₑ ∂P := by
+    have hA_eq : A t = X t - M t := by rw [hXMA]; simp
+    have hA_int : Integrable (A t) P := hA_eq ▸ (hX_int t).sub (hM.integrable t)
+    have hM_bot : M ⊥ = X ⊥ := by rw [hXMA, Pi.add_apply, hA0, add_zero]
+    have h_eq : ∫ ω, A t ω ∂P = ∫ ω, X t ω ∂P - ∫ ω, X ⊥ ω ∂P := by
+      have h_mart := hM.setIntegral_eq (bot_le : ⊥ ≤ t) MeasurableSet.univ
+      simp only [Measure.restrict_univ] at h_mart
+      rw [hA_eq, integral_sub' (hX_int t) (hM.integrable t), ← h_mart, hM_bot]
+    calc ∫⁻ ω, ‖A t ω‖ₑ ∂P = ENNReal.ofReal (∫ ω, A t ω ∂P) := by
+          rw [ofReal_integral_eq_lintegral_ofReal hA_int (ae_of_all _ (hA_nonneg t))]
+          exact lintegral_congr fun ω ↦ Real.enorm_of_nonneg (hA_nonneg t ω)
+      _ ≤ ENNReal.ofReal (‖∫ ω, X t ω ∂P‖ + ‖∫ ω, X ⊥ ω ∂P‖) := by
+          refine ENNReal.ofReal_le_ofReal ?_
+          rw [h_eq, Real.norm_eq_abs, Real.norm_eq_abs]
+          linarith [le_abs_self (∫ ω, X t ω ∂P), neg_abs_le (∫ ω, X ⊥ ω ∂P)]
+      _ = ‖∫ ω, X t ω ∂P‖ₑ + ‖∫ ω, X ⊥ ω ∂P‖ₑ := by
+          rw [ENNReal.ofReal_add (norm_nonneg _) (norm_nonneg _), ofReal_norm, ofReal_norm]
+      _ ≤ _ := add_le_add (enorm_integral_le_lintegral_enorm _)
+          (enorm_integral_le_lintegral_enorm _)
+  -- a uniform bound on `E[|X_t|]`, from the uniform integrability of `X`
+  obtain ⟨-, C, hC⟩ := hD.uniformIntegrable'
+  have hC' (t : ι) : ∫⁻ ω, ‖X t ω‖ₑ ∂P ≤ C := by
+    rw [← eLpNorm_one_eq_lintegral_enorm (hX_int t).aestronglyMeasurable]
+    exact hC t
+  simp_rw [h_sup]
+  rw [lintegral_iSup (fun n ↦ ((hA (T n)).mono (𝓕.le _)).measurable.enorm)
+    fun n m hnm ω ↦ h_enorm_le (hT_mono hnm) ω]
+  refine (iSup_le fun n ↦ (h_int (T n)).trans (add_le_add (hC' _) (hC' _))).trans_lt ?_
+  exact ENNReal.add_lt_top.2 ⟨ENNReal.coe_lt_top, ENNReal.coe_lt_top⟩
+
+variable [BorelSpace ι] [𝓕.IsRightContinuous]
+
+/-- Under the usual conditions, the supremum of the norm of an adapted right-continuous process is
+measurable. -/
+lemma measurable_iSup_enorm (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsComplete P]
+    {X : ι → Ω → E} (hX : StronglyAdapted 𝓕 X)
+    (hXc : ∀ ω, IsRightContinuous (X · ω)) : Measurable fun ω ↦ ⨆ t, ‖X t ω‖ₑ := by
+  obtain ⟨T, -, hT⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  have h_eq : (fun ω ↦ ⨆ t, ‖X t ω‖ₑ) = fun ω ↦ ⨆ n, ⨆ s ≤ T n, ‖X s ω‖ₑ := by
+    ext ω
+    refine le_antisymm (iSup_le fun t ↦ ?_)
+      (iSup_le fun n ↦ iSup₂_le fun s _ ↦ le_iSup (fun t ↦ ‖X t ω‖ₑ) s)
+    obtain ⟨n, hn⟩ := (hT.eventually_ge_atTop t).exists
+    exact le_iSup_of_le n (le_iSup₂_of_le t hn le_rfl)
+  have h_sup := ((hX.isStronglyProgressive_of_rightContinuous hXc).hasStronglyMeasurableSupProcess
+    P).measurable
+  rw [h_eq]
+  exact Measurable.iSup fun n ↦ h_sup.comp (measurable_const.prodMk measurable_id)
+
+/-- Under the usual conditions, an adapted right-continuous process whose supremum has a finite
+integral has integrable supremum. -/
+lemma hasIntegrableSup_of_lintegral_iSup_lt_top (P : Measure Ω) [IsFiniteMeasure P]
+    [𝓕.IsComplete P] {X : ι → Ω → E} (hX : StronglyAdapted 𝓕 X)
+    (hXc : ∀ ω, IsRightContinuous (X · ω)) (h : ∫⁻ ω, ⨆ t, ‖X t ω‖ₑ ∂P < ∞) :
+    HasIntegrableSup X P := by
+  have h_sup := (hX.isStronglyProgressive_of_rightContinuous hXc).hasStronglyMeasurableSupProcess P
+  refine ⟨h_sup, fun t ↦ ⟨(h_sup.comp_measurable
+    (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
+  simp only [HasFiniteIntegral, enorm_eq_self]
+  exact (lintegral_mono fun ω ↦ iSup₂_le fun s _ ↦ le_iSup (fun s ↦ ‖X s ω‖ₑ) s).trans_lt h
+
+variable [IsFiniteMeasure P] [𝓕.IsComplete P]
+
+/-- An adapted right-continuous process whose supremum has a finite integral is of class D. -/
+lemma classD_of_lintegral_iSup_lt_top {A : ι → Ω → E}
+    (hA : StronglyAdapted 𝓕 A)
+    (hAc : ∀ ω, IsRightContinuous (A · ω)) (h : ∫⁻ ω, ⨆ t, ‖A t ω‖ₑ ∂P < ∞) :
+    ClassD A 𝓕 P := by
+  have hY : MemLp (fun ω ↦ ⨆ t, ‖A t ω‖ₑ) 1 P :=
+    memLp_one_iff_integrable.2 ⟨(measurable_iSup_enorm P hA hAc).aestronglyMeasurable,
+      by simpa [HasFiniteIntegral, enorm_eq_self] using h⟩
+  have hprog := hA.isStronglyProgressive_of_rightContinuous hAc
+  refine classD_of_uniformIntegrable_bounded_stoppingTime
+    (uniformIntegrable_of_dominated_enorm_singleton hY (fun τ ↦ ?_)
+      fun τ ↦ ae_of_all _ fun ω ↦ le_iSup (fun t ↦ ‖A t ω‖ₑ) _) hprog
+  obtain ⟨t, ht⟩ := τ.2.2
+  exact ((stronglyMeasurable_stoppedValue_of_le hprog τ.2.1 ht).mono (𝓕.le t)).aestronglyMeasurable
+
+/-- A process with locally integrable supremum minus its initial value has locally integrable
+supremum. -/
+lemma HasLocallyIntegrableSup.sub_bot {A : ι → Ω → E} (hAi : HasLocallyIntegrableSup A 𝓕 P)
+    (hA : StronglyAdapted 𝓕 A) (hAc : ∀ ω, IsRightContinuous (A · ω)) :
+    HasLocallyIntegrableSup (A - fun _ ↦ A ⊥) 𝓕 P := by
+  obtain ⟨τ, hτ, h⟩ := hAi
+  refine ⟨τ, hτ, fun n ↦ ?_⟩
+  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  rw [stopIndicator_sub, stopIndicator_const_bot]
+  set Y := stopIndicator (τ n) A with hY_def
+  have hY : StronglyAdapted 𝓕 Y := stronglyAdapted_stopIndicator hA hAc (hτ.isStoppingTime n)
+  have hYc : ∀ ω, IsRightContinuous (Y · ω) := isStable_rightContinuous A hAc (τ n)
+    (hτ.isStoppingTime n)
+  have hY0 : StronglyAdapted 𝓕 fun (_ : ι) ↦ Y ⊥ := fun t ↦ (hY ⊥).mono (𝓕.mono bot_le)
+  have h_sup := ((hY.sub hY0).isStronglyProgressive_of_rightContinuous
+    fun ω a ↦ (hYc ω a).sub continuousWithinAt_const).hasStronglyMeasurableSupProcess P
+  refine ⟨h_sup, fun t ↦ ⟨(h_sup.comp_measurable
+    (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
+  have h_fin : ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P < ∞ := by
+    have h_fin' := ((h n).2 t).2
+    simp only [HasFiniteIntegral, enorm_eq_self] at h_fin'
+    exact h_fin'
+  have h_le (ω : Ω) : ⨆ s ≤ t, ‖Y s ω - Y ⊥ ω‖ₑ ≤ 2 * ⨆ s ≤ t, ‖Y s ω‖ₑ := by
+    refine iSup₂_le fun s hs ↦ ?_
+    rw [two_mul]
+    exact enorm_sub_le.trans (add_le_add (le_iSup₂ (f := fun s _ ↦ ‖Y s ω‖ₑ) s hs)
+      (le_iSup₂ (f := fun s _ ↦ ‖Y s ω‖ₑ) ⊥ bot_le))
+  simp only [HasFiniteIntegral, enorm_eq_self, Pi.sub_apply]
+  calc ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω - Y ⊥ ω‖ₑ ∂P ≤ ∫⁻ ω, 2 * ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P := lintegral_mono h_le
+    _ = 2 * ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P := lintegral_const_mul' _ _ (by simp)
+    _ < ∞ := ENNReal.mul_lt_top (by simp) h_fin
+
+/-- An adapted right-continuous process is locally increasing with integrable supremum if and only
+if it is increasing with locally integrable supremum. -/
+lemma locally_monotone_lintegral_iff {A : ι → Ω → ℝ} (hA : StronglyAdapted 𝓕 A)
+    (hAc : ∀ ω, IsRightContinuous (A · ω)) :
+    Locally (fun A ↦ (∀ᵐ ω ∂P, Monotone (A · ω)) ∧ ∫⁻ ω, ⨆ t, ‖A t ω‖ₑ ∂P < ∞) 𝓕 A P ↔
+      (∀ᵐ ω ∂P, Monotone (A · ω)) ∧ HasLocallyIntegrableSup A 𝓕 P := by
+  constructor
+  · rintro ⟨τ, hτ, h⟩
+    refine ⟨?_, τ, hτ, fun n ↦ hasIntegrableSup_of_lintegral_iSup_lt_top P
+      (stronglyAdapted_stopIndicator hA hAc (hτ.isStoppingTime n))
+      (isStable_rightContinuous A hAc (τ n) (hτ.isStoppingTime n)) (h n).2⟩
+    filter_upwards [ae_all_iff.2 fun n ↦ (h n).1, hτ.tendsto_top] with ω h1 h2 s t hst
+    obtain ⟨n, hn⟩ := (h2.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
+    have h1n : stopIndicator (τ n) A s ω ≤ stopIndicator (τ n) A t ω := h1 n hst
+    rwa [stopIndicator_apply_of_lt ((WithTop.coe_le_coe.2 hst).trans_lt hn),
+      stopIndicator_apply_of_lt hn] at h1n
+  · rintro ⟨h_mono, τ, hτ, h⟩
+    rcases topOrderOrNoTopOrder ι with hι | hι
+    · -- `ι` has a greatest element: the supremum up to `⊤` is the supremum over all times
+      refine ⟨τ, hτ, fun n ↦ ⟨?_, ?_⟩⟩
+      · filter_upwards [h_mono] with ω hω using hω.stoppedProcess_indicator _ _
+      · have h_int := ((h n).2 ⊤).2
+        simp only [HasFiniteIntegral, enorm_eq_self] at h_int
+        refine (lintegral_mono fun ω ↦ iSup_le fun t ↦ ?_).trans_lt h_int
+        exact le_iSup₂_of_le t le_top le_rfl
+    have := NoTopOrder.to_noMaxOrder ι
+    -- we also stop at deterministic times `T n` tending to infinity
+    obtain ⟨T, hT_mono, hT⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+    have hT_loc : IsLocalizingSequence 𝓕 (fun n (_ : Ω) ↦ (T n : WithTop ι)) P :=
+      ⟨⟨fun n ↦ isStoppingTime_const 𝓕 (T n),
+        ae_of_all _ fun _ ↦ WithTop.tendsto_coe_atTop.comp hT⟩,
+        ae_of_all _ fun _ _ _ hnm ↦ WithTop.coe_le_coe.2 (hT_mono hnm)⟩
+    refine ⟨_, hτ.min hT_loc, fun n ↦ ⟨?_, ?_⟩⟩
+    · filter_upwards [h_mono] with ω hω using hω.stoppedProcess_indicator _ _
+    · -- the stopped process of `Locally`, at the time `min (τ n) (T n)`, is `stopIndicator`
+      change ∫⁻ ω, ⨆ t, ‖stopIndicator (fun ω ↦ min (τ n ω) (T n)) A t ω‖ₑ ∂P < ∞
+      have h_eq : stopIndicator (fun ω ↦ min (τ n ω) (T n)) A =
+          stopIndicator (fun ω ↦ min (τ n ω) (T n)) (stopIndicator (τ n) A) := by
+        rw [stopIndicator_stopIndicator, inf_eq_left.2 fun ω ↦ min_le_left _ _]
+      have h_int := ((h n).2 (T n)).2
+      simp only [HasFiniteIntegral, enorm_eq_self] at h_int
+      refine (lintegral_mono fun ω ↦ iSup_le fun t ↦ ?_).trans_lt h_int
+      rw [h_eq]
+      exact enorm_stopIndicator_le_biSup (min_le_right _ _) t
+
+variable [Approximable 𝓕 P]
+
+/-- A local martingale is locally a uniformly integrable martingale. The proof uses that a local
+submartingale is locally of class D (`IsLocalSubmartingale.locally_classD_real`). -/
+lemma IsLocalMartingale.locally_martingale_uniformIntegrable {M : ι → Ω → ℝ}
+    (hM : IsLocalMartingale M 𝓕 P) :
+    Locally (fun M ↦ Martingale M 𝓕 P ∧ UniformIntegrable M 1 P) 𝓕 M P := by
+  have hsub : IsLocalSubmartingale M 𝓕 P := hM.mono fun _ h ↦ ⟨h.1.submartingale, h.2⟩
+  have hD : Locally (ClassD · 𝓕 P) 𝓕 M P := hsub.locally_classD_real
+  exact ((isStable_martingale.locally_and_iff isStable_classD).2 ⟨hM, hD⟩).mono
+    fun _ h ↦ ⟨h.1.1, h.2.uniformIntegrable'⟩
+
+/-- A càdlàg process is locally a uniformly integrable martingale if and only if it is a local
+martingale. -/
+lemma locally_martingale_uniformIntegrable_iff {M : ι → Ω → ℝ} (hMc : ∀ ω, IsCadlag (M · ω)) :
+    Locally (fun M ↦ Martingale M 𝓕 P ∧ UniformIntegrable M 1 P) 𝓕 M P ↔
+      IsLocalMartingale M 𝓕 P :=
+  ⟨fun ⟨τ, hτ, h⟩ ↦ ⟨τ, hτ, fun n ↦ ⟨(h n).1, isStable_isCadlag M hMc (τ n)
+    (hτ.isStoppingTime n)⟩⟩, IsLocalMartingale.locally_martingale_uniformIntegrable⟩
+
+end IntegrableSup
 
 end ProbabilityTheory

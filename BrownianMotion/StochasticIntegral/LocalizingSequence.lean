@@ -92,7 +92,61 @@ lemma IsStable.exists_monotone_localSeq [Zero E] [FirstCountableTopology ι]
 
 section
 
-variable [SecondCountableTopology ι] [IsFiniteMeasure P] [NoMaxOrder ι] [Zero E]
+variable [SecondCountableTopology ι] [IsFiniteMeasure P]
+
+/-- Diagonal extraction of localizing sequences: if `τ` and each `σ n` are localizing sequences,
+there is a strictly increasing `nk` such that `τ n ⊓ σ n (nk n)` is a pre-localizing sequence.
+This is Mathlib's `IsLocalizingSequence.isPrelocalizingSequence_inf_extraction` without the
+hypothesis `NoMaxOrder ι`: if `ι` has a greatest element, `⊤` is isolated in `WithTop ι`. -/
+lemma IsLocalizingSequence.isPrelocalizingSequence_inf_extraction'
+    {τ : ℕ → Ω → WithTop ι} {σ : ℕ → ℕ → Ω → WithTop ι}
+    (hτ : IsLocalizingSequence 𝓕 τ P) (hσ : ∀ n, IsLocalizingSequence 𝓕 (σ n) P) :
+    ∃ nk : ℕ → ℕ, StrictMono nk ∧
+      IsPreLocalizingSequence 𝓕 (fun i ω ↦ (τ i ω) ⊓ (σ i (nk i) ω)) P := by
+  rcases topOrderOrNoTopOrder ι with hι | hι
+  swap
+  · have := NoTopOrder.to_noMaxOrder ι
+    exact hτ.isPrelocalizingSequence_inf_extraction hσ
+  -- `ι` has a greatest element: `⊤` is isolated in `WithTop ι`, and the sets `{σ n k < ⊤}`
+  -- decrease to a null set as `k → ∞`
+  have h_top {f : ℕ → WithTop ι} (hf : Tendsto f atTop (𝓝 ⊤)) : ∀ᶠ n in atTop, f n = ⊤ := by
+    filter_upwards [(WithTop.tendsto_nhds_top_iff f).1 hf ⊤] with n hn
+    by_contra h
+    obtain ⟨a, ha⟩ := WithTop.ne_top_iff_exists.1 h
+    rw [← ha, WithTop.coe_lt_coe] at hn
+    exact not_lt.2 le_top hn
+  have h_small (n : ℕ) : ∀ᶠ k in atTop, P {ω | σ n k ω < ⊤} ≤ (1 / 2) ^ n := by
+    have h_inf : ⨅ k, P {ω | σ n k ω < ⊤} = 0 := by
+      rw [← measure_iInter_of_ae_antitone ?_ ?_ ⟨0, measure_ne_top P _⟩,
+        measure_eq_zero_iff_ae_notMem]
+      · filter_upwards [(hσ n).tendsto_top] with ω hω hmem
+        obtain ⟨k, hk⟩ := (h_top hω).exists
+        exact (Set.mem_iInter.1 hmem k).ne hk
+      · filter_upwards [(hσ n).mono] with ω hω i j hij h
+        exact (hω hij).trans_lt h
+      · exact fun k ↦ (measurableSet_lt ((hσ n).isStoppingTime k).measurable'
+          measurable_const).nullMeasurableSet
+    obtain ⟨k, hk⟩ : ∃ k, P {ω | σ n k ω < ⊤} ≤ (1 / 2) ^ n := by
+      by_contra! h
+      have h_le : (1 / 2 : ℝ≥0∞) ^ n ≤ ⨅ k, P {ω | σ n k ω < ⊤} := le_iInf fun k ↦ (h k).le
+      rw [h_inf] at h_le
+      exact (by simp : ¬ (1 / 2 : ℝ≥0∞) ^ n ≤ 0) h_le
+    filter_upwards [eventually_ge_atTop k] with k' hk'
+    refine (measure_mono_ae ?_).trans hk
+    filter_upwards [(hσ n).mono] with ω hω h
+    exact (hω hk').trans_lt h
+  obtain ⟨nk, hnk, hnk_small⟩ := extraction_forall_of_eventually h_small
+  refine ⟨nk, hnk, fun n ↦ (hτ.isStoppingTime n).min ((hσ _).isStoppingTime _), ?_⟩
+  -- by Borel-Cantelli, almost surely `σ n (nk n) = ⊤` for `n` large enough
+  have h_sum : ∑' n, P {ω | σ n (nk n) ω < ⊤} ≠ ∞ :=
+    (lt_of_le_of_lt (Summable.tsum_mono CompleteLattice.summable CompleteLattice.summable hnk_small)
+      (tsum_geometric_lt_top.2 <| by simp)).ne
+  filter_upwards [ae_eventually_notMem h_sum, hτ.tendsto_top] with ω hω hωτ
+  refine hωτ.congr' (hω.mono fun n hn ↦ ?_)
+  simp only [not_lt_top_iff] at hn
+  simp [hn]
+
+variable [Zero E]
 
 /-- A stable property holding locally is idempotent. -/
 lemma IsStable.locally_locally_iff' [IsRightContinuous 𝓕] (hp : IsStable 𝓕 p) :
@@ -101,7 +155,7 @@ lemma IsStable.locally_locally_iff' [IsRightContinuous 𝓕] (hp : IsStable 𝓕
     fun n ↦ .of_prop <| hL.stoppedProcess_localSeq n⟩⟩
   choose τ hτ₁ hτ₂ using hL.stoppedProcess_localSeq
   obtain ⟨nk, hnk, hpre⟩ :=
-    hL.isLocalizingSequence_localSeq.isPrelocalizingSequence_inf_extraction hτ₁
+    hL.isLocalizingSequence_localSeq.isPrelocalizingSequence_inf_extraction' hτ₁
   refine hp.locally_of_isPreLocalizingSequence' hpre <| fun n ↦ ?_
   convert! hτ₂ n (nk n) using 1 with
   ext i ω

@@ -45,6 +45,43 @@ lemma Submartingale.IsLocalSubmartingale [LE E]
     IsLocalSubmartingale X 𝓕 P :=
   .of_prop ⟨hX, hC⟩
 
+/-- A local martingale minus its initial value is a local martingale. -/
+lemma IsLocalMartingale.sub_bot [CompleteSpace E] [IsFiniteMeasure P] {M : ι → Ω → E}
+    (hM : IsLocalMartingale M 𝓕 P) :
+    IsLocalMartingale (M - fun _ ↦ M ⊥) 𝓕 P := by
+  obtain ⟨τ, hτ, h⟩ := hM
+  refine ⟨τ, hτ, fun n ↦ ?_⟩
+  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  rw [stopIndicator_sub, stopIndicator_const_bot]
+  have h1 : Martingale (stopIndicator (τ n) M) 𝓕 P := (h n).1
+  exact ⟨h1.sub (martingale_const_fun 𝓕 P (h1.stronglyAdapted ⊥) (h1.integrable ⊥)),
+    fun ω ↦ ((h n).2 ω).sub IsCadlag.const⟩
+
+/-- For a complete filtration, a local martingale with values in a separable Banach space is
+indistinguishable from an adapted càdlàg process, which is a local martingale. -/
+lemma IsLocalMartingale.exists_modification [CompleteSpace E] [SecondCountableTopology E]
+    [𝓕.IsComplete P] {M : ι → Ω → E} (hM : IsLocalMartingale M 𝓕 P) :
+    ∃ N : ι → Ω → E, StronglyAdapted 𝓕 N ∧ (∀ ω, IsCadlag (N · ω)) ∧
+      IsLocalMartingale N 𝓕 P ∧ ∀ᵐ ω ∂P, ∀ t, M t ω = N t ω := by
+  have hMa : StronglyAdapted 𝓕 M :=
+    stronglyAdapted_of_locally (hM.mono fun _ h ↦ h.1.stronglyAdapted)
+  have hc : ∀ᵐ ω ∂P, IsCadlag (M · ω) := (hM.mono fun _ h ↦ h.2).isCadlag
+  have hG : MeasurableSet[𝓕 ⊥] {ω | IsCadlag (M · ω)} :=
+    Filtration.IsComplete.measurableSet_of_ae hc ⊥
+  refine ⟨fun t ↦ {ω | IsCadlag (M · ω)}.indicator (M t), hMa.indicator_of_bot hG,
+    fun ω ↦ ?_, ?_, ?_⟩
+  · by_cases hω : IsCadlag (M · ω)
+    · simpa [Set.indicator_of_mem (show ω ∈ {ω | IsCadlag (M · ω)} from hω)] using hω
+    · simp only [Set.indicator_of_notMem (show ω ∉ {ω | IsCadlag (M · ω)} from hω)]
+      exact IsCadlag.const
+  · obtain ⟨τ, hτ, h⟩ := hM
+    refine ⟨τ, hτ, fun n ↦ ?_⟩
+    simp only [stoppedProcess_indicator_eq_stopIndicator]
+    rw [stopIndicator_indicator]
+    exact ⟨(h n).1.indicator hG, isCadlag_indicator (h n).2 _⟩
+  · filter_upwards [hc] with ω hω t
+    exact (Set.indicator_of_mem (show ω ∈ {ω | IsCadlag (M · ω)} from hω) _).symm
+
 variable [SecondCountableTopology ι]
 
 lemma IsLocalMartingale.locally_isStronglyProgressive [MeasurableSpace ι] [BorelSpace ι]
@@ -69,6 +106,12 @@ lemma _root_.MeasureTheory.StronglyAdapted.stoppedProcess_indicator
   borelize ι
   exact (isStable_isStronglyProgressive X (hX.isStronglyProgressive_of_rightContinuous hC)
     τ hτ).stronglyAdapted
+
+omit [NormedSpace ℝ E] in
+lemma stronglyAdapted_stopIndicator (hX : StronglyAdapted 𝓕 X)
+    (hXc : ∀ ω, IsRightContinuous (X · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
+    StronglyAdapted 𝓕 (stopIndicator τ X) :=
+  hX.stoppedProcess_indicator hXc hτ
 
 variable [IsFiniteMeasure P] [Approximable 𝓕 P]
 

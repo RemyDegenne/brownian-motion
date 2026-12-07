@@ -17,6 +17,42 @@ public import BrownianMotion.StochasticIntegral.LocalizingSequence
 open MeasureTheory Filter
 open scoped ENNReal Topology
 
+namespace MeasureTheory
+
+namespace Filtration.IsComplete
+
+variable {ι Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [PartialOrder ι]
+  {𝓕 : Filtration ι mΩ}
+
+/-- For a complete filtration, a set of full measure is in `𝓕 i`. -/
+lemma measurableSet_of_ae [𝓕.IsComplete P] {G : Set Ω} (hG : ∀ᵐ ω ∂P, ω ∈ G) (i : ι) :
+    MeasurableSet[𝓕 i] G :=
+  (Filtration.IsComplete.measurableSet_of_null (ae_iff.1 hG) i).of_compl
+
+/-- For a complete filtration, a function almost surely equal to a `𝓕 t`-measurable function with
+values in a separable pseudo-metrizable space is `𝓕 t`-measurable. -/
+lemma stronglyMeasurable_of_ae_eq [TopologicalSpace E] [TopologicalSpace.PseudoMetrizableSpace E]
+    [SecondCountableTopology E] [𝓕.IsComplete P] {t : ι} {f g : Ω → E}
+    (hf : StronglyMeasurable[𝓕 t] f) (hfg : f =ᵐ[P] g) : StronglyMeasurable[𝓕 t] g := by
+  borelize E
+  have hfg' : f =ᵐ[P.trim (𝓕.le t)] g := by
+    rw [EventuallyEq, ae_iff] at hfg ⊢
+    rw [trim_measurableSet_eq _ (Filtration.IsComplete.measurableSet_of_null hfg t)]
+    exact hfg
+  exact (@Measurable.congr_ae Ω E (𝓕 t) _ _ _ f g hf.measurable hfg').stronglyMeasurable
+
+variable [OrderBot ι]
+
+/-- An adapted process multiplied by the indicator of a set in `𝓕 ⊥` is adapted. -/
+lemma _root_.MeasureTheory.StronglyAdapted.indicator_of_bot [TopologicalSpace E] [Zero E]
+    {X : ι → Ω → E} (hX : StronglyAdapted 𝓕 X) {G : Set Ω} (hG : MeasurableSet[𝓕 ⊥] G) :
+    StronglyAdapted 𝓕 fun t ↦ G.indicator (X t) :=
+  fun t ↦ (hX t).indicator (𝓕.mono bot_le _ hG)
+
+end Filtration.IsComplete
+
+end MeasureTheory
+
 namespace ProbabilityTheory
 
 variable {ι Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
@@ -297,7 +333,7 @@ end LinearOrder
 section ConditionallyCompleteLinearOrderBot
 
 variable [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
-  [SecondCountableTopology ι] [NoMaxOrder ι] [NormedAddCommGroup E]
+  [SecondCountableTopology ι] [NormedAddCommGroup E]
   [IsFiniteMeasure P]
   {𝓕 : Filtration ι mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous]
   {X : ι → Ω → E} {p : (ι → Ω → E) → Prop}
@@ -343,11 +379,163 @@ variable [TopologicalSpace ι] [SecondCountableTopology ι] [TopologicalSpace.Ps
 lemma isStable_isStronglyProgressive : IsStable 𝓕 (IsStronglyProgressive 𝓕 (β := E) ·) :=
   fun _ hX _ hτ ↦ (isStronglyProgressive_indicator hX hτ).stoppedProcess hτ
 
+end ProgMeasurable
+
+section StopIndicator
+
+/-! ### Stopped processes, separation and gluing -/
+
+variable [LinearOrder ι]
+
+section Indicator
+
+variable [TopologicalSpace ι]
+
+/-- A càdlàg process multiplied by the indicator of a set is càdlàg. -/
+lemma isCadlag_indicator [TopologicalSpace E] [Zero E] {X : ι → Ω → E}
+    (hXc : ∀ ω, IsCadlag (X · ω)) (G : Set Ω) (ω : Ω) : IsCadlag (fun t ↦ G.indicator (X t) ω) := by
+  by_cases hω : ω ∈ G
+  · simpa [hω] using hXc ω
+  · simp only [hω, not_false_eq_true, Set.indicator_of_notMem]
+    exact IsCadlag.const
+
+end Indicator
+
+variable [OrderBot ι] {𝓕 : Filtration ι mΩ}
+
 /-- The class of strongly predictable processes is stable. -/
-lemma isStable_isStronglyPredictable [DenselyOrdered ι] :
+lemma isStable_isStronglyPredictable [TopologicalSpace E] [Zero E] :
     IsStable 𝓕 (IsStronglyPredictable 𝓕 (E := E) ·) :=
   fun _ hX _ hτ ↦ (hX.indicator_of_bot (hτ.measurableSet_gt ⊥)).stoppedProcess hτ
 
-end ProgMeasurable
+variable [TopologicalSpace ι] [OrderTopology ι]
+
+lemma isCadlag_stopIndicator [TopologicalSpace E] [Zero E] {X : ι → Ω → E}
+    (hXc : ∀ ω, IsCadlag (X · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) (ω : Ω) :
+    IsCadlag (stopIndicator τ X · ω) :=
+  isStable_isCadlag (𝓕 := 𝓕) X hXc τ hτ ω
+
+/-- For a complete filtration, a process with values in a separable pseudo-metrizable space which
+is locally adapted is adapted. -/
+lemma stronglyAdapted_of_locally [TopologicalSpace E] [TopologicalSpace.PseudoMetrizableSpace E]
+    [SecondCountableTopology E] [Zero E] [𝓕.IsComplete P] {X : ι → Ω → E}
+    (h : Locally (StronglyAdapted 𝓕) 𝓕 X P) : StronglyAdapted 𝓕 X := by
+  obtain ⟨τ, hτ, hX⟩ := h
+  let G : Set Ω := {ω | Tendsto (τ · ω) atTop (𝓝 ⊤)}
+  have hG_ae : ∀ᵐ ω ∂P, ω ∈ G := hτ.tendsto_top
+  have hG : MeasurableSet[𝓕 ⊥] G := Filtration.IsComplete.measurableSet_of_ae hG_ae ⊥
+  intro t
+  refine Filtration.IsComplete.stronglyMeasurable_of_ae_eq (P := P) (f := G.indicator (X t)) ?_ ?_
+  · refine stronglyMeasurable_of_tendsto atTop
+      (f := fun n ↦ G.indicator (stopIndicator (τ n) X t))
+      (fun n ↦ (hX n t).indicator (𝓕.mono bot_le _ hG)) (tendsto_pi_nhds.2 fun ω ↦ ?_)
+    by_cases hω : ω ∈ G
+    · simp only [Set.indicator_of_mem hω]
+      refine tendsto_const_nhds.congr' ?_
+      filter_upwards [hω.eventually (lt_mem_nhds (WithTop.coe_lt_top t))] with n hn
+      exact (stopIndicator_apply_of_lt hn).symm
+    · simp only [Set.indicator_of_notMem hω]
+      exact tendsto_const_nhds
+  · filter_upwards [hG_ae] with ω hω using Set.indicator_of_mem hω _
+
+/-- A property `p` together with `X ⊥ = 0` almost surely holds locally if and only if `p` holds
+locally and `X ⊥ = 0` almost surely. -/
+lemma locally_ae_bot_eq_zero_and_iff [Zero E] {p : (ι → Ω → E) → Prop} {X : ι → Ω → E} :
+    Locally (fun Y ↦ (∀ᵐ ω ∂P, Y ⊥ ω = 0) ∧ p Y) 𝓕 X P ↔
+      (∀ᵐ ω ∂P, X ⊥ ω = 0) ∧ Locally p 𝓕 X P := by
+  refine ⟨fun ⟨τ, hτ, h⟩ ↦ ⟨?_, τ, hτ, fun n ↦ (h n).2⟩, fun ⟨h0, τ, hτ, h⟩ ↦
+    ⟨τ, hτ, fun n ↦ ⟨?_, h n⟩⟩⟩
+  · filter_upwards [ae_all_iff.2 fun n ↦ (h n).1, hτ.tendsto_top] with ω h1 h2
+    obtain ⟨n, hn⟩ := (h2.eventually (lt_mem_nhds (WithTop.coe_lt_top (⊥ : ι)))).exists
+    have h1n : stopIndicator (τ n) X ⊥ ω = 0 := h1 n
+    rwa [stopIndicator_bot_apply, ite_eq_left (bot_le.trans_lt hn)] at h1n
+  · filter_upwards [h0] with ω hω
+    simp only [stoppedProcess_indicator_eq_stopIndicator]
+    rw [stopIndicator_bot_apply, hω, ite_self]
+
+section Gluing
+
+variable {τ : ℕ → Ω → WithTop ι}
+
+/-- Separation: if `1_{τ n > ⊥} X^{τ n}` and `1_{τ n > ⊥} Y^{τ n}` are indistinguishable for all
+`n`, along a sequence of times which tends to `⊤` almost surely, then `X` and `Y` are
+indistinguishable. -/
+lemma indistinguishable_of_stopIndicator [Zero E] (hτ : ∀ᵐ ω ∂P, Tendsto (τ · ω) atTop (𝓝 ⊤))
+    {X Y : ι → Ω → E}
+    (h : ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) X t ω = stopIndicator (τ n) Y t ω) :
+    ∀ᵐ ω ∂P, ∀ t, X t ω = Y t ω := by
+  filter_upwards [ae_all_iff.2 h, hτ] with ω hω hω' t
+  obtain ⟨n, hn⟩ := (hω'.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
+  rw [← stopIndicator_apply_of_lt (X := X) hn, hω n t, stopIndicator_apply_of_lt hn]
+
+/-- Gluing: let `τ` be a sequence of times which tends to `⊤` almost surely, and let `X n` be
+adapted càdlàg processes such that `1_{τ n > ⊥} (X m)^{τ n}` is indistinguishable from `X n` for
+`n ≤ m`. Then there is an adapted càdlàg process `Y` such that `1_{τ n > ⊥} Y^{τ n}` is
+indistinguishable from `X n` for all `n`. -/
+lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
+    [TopologicalSpace.PseudoMetrizableSpace E] [Zero E] [𝓕.IsComplete P]
+    (hτ : ∀ᵐ ω ∂P, Tendsto (τ · ω) atTop (𝓝 ⊤)) {X : ℕ → ι → Ω → E}
+    (hX : ∀ n, StronglyAdapted 𝓕 (X n)) (hXc : ∀ n ω, IsCadlag (X n · ω))
+    (h_cons : ∀ n m, n ≤ m → ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω) :
+    ∃ Y : ι → Ω → E, StronglyAdapted 𝓕 Y ∧ (∀ ω, IsCadlag (Y · ω)) ∧
+      ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) Y t ω = X n t ω := by
+  -- the almost sure event on which we glue the processes `X n`
+  let G : Set Ω := {ω | Tendsto (τ · ω) atTop (𝓝 ⊤) ∧
+    ∀ n m, n ≤ m → ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω}
+  have hG_ae : ∀ᵐ ω ∂P, ω ∈ G := by
+    have h_cons' : ∀ᵐ ω ∂P, ∀ n m, n ≤ m → ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω := by
+      simp only [ae_all_iff, eventually_imp_distrib_left]
+      exact h_cons
+    filter_upwards [hτ, h_cons'] with ω h₁ h₂ using ⟨h₁, h₂⟩
+  have hG_meas (t : ι) : MeasurableSet[𝓕 t] G := Filtration.IsComplete.measurableSet_of_ae hG_ae t
+  have h_ex {ω : Ω} (hω : ω ∈ G) (t : ι) (n : ℕ) : ∃ m, n ≤ m ∧ (t : WithTop ι) < τ m ω :=
+    ((eventually_ge_atTop n).and (hω.1.eventually (lt_mem_nhds (WithTop.coe_lt_top t)))).exists
+  have h_eq {ω : Ω} (hω : ω ∈ G) {n m : ℕ} (hnm : n ≤ m) {t : ι}
+      (ht : (t : WithTop ι) < τ n ω) : X m t ω = X n t ω := by
+    rw [← hω.2 n m hnm t, stopIndicator_apply_of_lt ht]
+  -- the glued process: `Y t ω = X n t ω` for `ω ∈ G` and any `n` such that `t < τ n ω`
+  classical
+  let Y : ι → Ω → E := fun t ω ↦ if h : ω ∈ G then X (h_ex h t 0).choose t ω else 0
+  have hY_eq {ω : Ω} (hω : ω ∈ G) {n : ℕ} {t : ι} (ht : (t : WithTop ι) < τ n ω) :
+      Y t ω = X n t ω := by
+    have hk := (h_ex hω t 0).choose_spec.2
+    simp only [Y, hω, ↓reduceDIte]
+    rw [← h_eq hω (le_max_left _ n) hk, h_eq hω (le_max_right _ n) ht]
+  have hY_zero {ω : Ω} (hω : ω ∉ G) (t : ι) : Y t ω = 0 := by simp [Y, hω]
+  have hY : StronglyAdapted 𝓕 Y := fun t ↦ by
+    refine stronglyMeasurable_of_tendsto atTop (f := fun n ↦ G.indicator (X n t))
+      (fun n ↦ (hX n t).indicator (hG_meas t)) (tendsto_pi_nhds.2 fun ω ↦ ?_)
+    by_cases hω : ω ∈ G
+    · obtain ⟨n, -, hn⟩ := h_ex hω t 0
+      refine tendsto_atTop_of_eventually_const (i₀ := n) fun m hm ↦ ?_
+      rw [Set.indicator_of_mem hω, hY_eq hω hn, h_eq hω hm hn]
+    · simp only [Set.indicator_of_notMem hω, hY_zero hω]
+      exact tendsto_const_nhds
+  have hYc (ω : Ω) : IsCadlag (Y · ω) := by
+    by_cases hω : ω ∈ G
+    · have h_ev (s : ι) : ∃ n, ∀ᶠ t in 𝓝 s, Y t ω = X n t ω := by
+        obtain ⟨n, -, hn⟩ := h_ex hω s 0
+        have h_open : IsOpen {t : ι | (t : WithTop ι) < τ n ω} :=
+          isOpen_lt WithTop.continuous_coe continuous_const
+        exact ⟨n, Filter.mem_of_superset (h_open.mem_nhds hn) fun t ht ↦ hY_eq hω ht⟩
+      refine ⟨fun s ↦ ?_, fun s ↦ ?_⟩
+      · obtain ⟨n, hn⟩ := h_ev s
+        exact ((hXc n ω).isRightContinuous s).congr_of_eventuallyEq
+          (hn.filter_mono nhdsWithin_le_nhds) hn.self_of_nhds
+      · obtain ⟨n, hn⟩ := h_ev s
+        obtain ⟨l, hl⟩ := (hXc n ω).tendsto_nhdsLT s
+        exact ⟨l, hl.congr' ((hn.filter_mono nhdsWithin_le_nhds).mono fun _ ht ↦ ht.symm)⟩
+    · have h_zero : (Y · ω) = fun _ ↦ 0 := funext fun t ↦ hY_zero hω t
+      rw [h_zero]
+      exact IsCadlag.const
+  refine ⟨Y, hY, hYc, fun n ↦ ?_⟩
+  filter_upwards [hG_ae] with ω hω t
+  obtain ⟨m, hnm, hm⟩ := h_ex hω t n
+  rw [← hω.2 n m hnm t]
+  exact stopIndicator_apply_congr rfl fun s hs ↦ hY_eq hω ((WithTop.coe_le_coe.2 hs).trans_lt hm)
+
+end Gluing
+
+end StopIndicator
 
 end ProbabilityTheory
