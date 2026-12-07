@@ -548,7 +548,7 @@ theorem Martingale.ae_tendsto_of_ae_eq_condExp (hX : Martingale X 𝓕 P)
       · exact (ENNReal.div_le_div_right (lintegral_enorm_le_eLpNorm_one (f := Z - X (s k))) _).trans
           (h_div k)
   have h_sum : ∑' k, P (C k) ≠ ∞ := by
-    refine ne_top_of_le_ne_top ?_ (ENNReal.tsum_le_tsum hC)
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hC)
     rw [ENNReal.tsum_mul_left]
     exact ENNReal.mul_ne_top (by simp) (ENNReal.tsum_coe_ne_top_iff_summable.2
       (NNReal.summable_geometric (inv_lt_one_of_one_lt₀ one_lt_two)))

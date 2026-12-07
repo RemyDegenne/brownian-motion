@@ -499,7 +499,7 @@ private lemma exists_setIntegral_eq_map [HasRadonNikodymProp E] (L : F →L[ℝ]
   have : IsFiniteMeasure ν'.variation := by
     refine isFiniteMeasure_of_le (‖L‖₊ • ν.variation)
       (VectorMeasure.variation_le_of_forall_enorm_le fun s _ ↦ ?_)
-    rw [hν'_apply, Measure.smul_apply, ENNReal.smul_def, smul_eq_mul, ← enorm_eq_nnnorm]
+    rw [hν'_apply, smul_apply, ENNReal.smul_def, smul_eq_mul, ← enorm_eq_nnnorm]
     exact (L.le_opENorm _).trans (by gcongr; exact VectorMeasure.enorm_measure_le_variation ..)
   obtain ⟨f, hf, hfν⟩ := exists_withDensityᵥ_eq' μ ν'
     fun s hs ↦ by rw [hν'_apply, hν hs, map_zero]

@@ -455,7 +455,7 @@ lemma Submartingale.lintegral_ofReal_stoppedValue_le_of_countable_range
       (ae_of_all _ fun ω ↦ le_max_right _ _)]
     simp
   rw [key, key (fun ω ↦ ENNReal.ofReal (X k ω))]
-  refine ENNReal.tsum_le_tsum fun i ↦ ?_
+  refine tsum_le_tsum fun i ↦ ?_
   have hik : (i : ι) ≤ k := by
     obtain ⟨ω, hω⟩ := i.2
     exact WithTop.coe_le_coe.1 (hω ▸ hτk ω)
