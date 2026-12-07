@@ -91,14 +91,14 @@ lemma MeasureTheory.Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countab
 section DenseMesh
 
 /-- A choice of enumeration of the countable dense set used to construct finite meshes. -/
-noncomputable def denseEnum (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] : ℕ → ι :=
+noncomputable def denseEnum (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
+    [OrderTopology ι] [SecondCountableTopology ι] : ℕ → ι :=
   have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
   Subtype.val ∘ (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose
 
 /-- Every element of the dense set is attained by the enumeration. -/
-lemma exists_denseEnum_eq (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] {d : ι}
+lemma exists_denseEnum_eq (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
+    [OrderTopology ι] [SecondCountableTopology ι] {d : ι}
     (hd : d ∈ denseSet ι) :
     ∃ k, denseEnum ι k = d := by
   have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
