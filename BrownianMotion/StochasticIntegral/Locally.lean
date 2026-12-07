@@ -130,6 +130,25 @@ lemma Locally.ae (p : (ι → E) → ι → Prop)
   · rw [WithTop.lt_untopA_iff hτ_top] at hj
     exact hj.le
 
+/-- A property of almost all paths which holds locally holds, if the property at time `i` depends
+only on the path before some time `k > i`. This is the version of `Locally.ae` for a property of
+almost all paths, instead of all paths. -/
+lemma Locally.ae_of_ae (p : (ι → E) → ι → Prop)
+    (hp_congr : ∀ X Y i, (∃ k, i < k ∧ ∀ j < k, X j = Y j) → (p X i ↔ p Y i))
+    (hX : Locally (fun Y ↦ ∀ᵐ ω ∂P, ∀ i, p (Y · ω) i) 𝓕 X P) :
+    ∀ᵐ ω ∂P, ∀ i, p (X · ω) i := by
+  obtain ⟨τ, hτ, h⟩ := hX
+  filter_upwards [hτ.tendsto_top, ae_all_iff.2 h] with ω hω h i
+  obtain ⟨n, hn⟩ := (hω.eventually (lt_mem_nhds (WithTop.coe_lt_top i))).exists
+  have hpn : p (stopIndicator (τ n) X · ω) i := h n i
+  by_cases hτ_top : τ n ω = ⊤
+  · have h_eq : (stopIndicator (τ n) X · ω) = (X · ω) :=
+      funext fun t ↦ stopIndicator_apply_of_lt (by simp [hτ_top])
+    rwa [h_eq] at hpn
+  · refine (hp_congr _ _ i ⟨(τ n ω).untop hτ_top, ?_, fun j hj ↦ ?_⟩).1 hpn
+    · rwa [WithTop.lt_untop_iff]
+    · exact stopIndicator_apply_of_lt ((WithTop.lt_untop_iff hτ_top).1 hj)
+
 omit [TopologicalSpace ι] [OrderTopology ι] in
 lemma isStable_pathwise (p : (ι → E) → ι → Prop)
     (hp_zero : ∀ i, p 0 i) (hp_stop : ∀ X a, (∀ i, p X i) → ∀ i, a ≤ i → p (fun x ↦ X (min x a)) i)

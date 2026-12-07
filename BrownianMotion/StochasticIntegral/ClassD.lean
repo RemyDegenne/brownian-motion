@@ -1133,3 +1133,54 @@ lemma locally_martingale_uniformIntegrable_iff {M : ι → Ω → ℝ} (hMc : �
 end IntegrableSup
 
 end ProbabilityTheory
+
+/-! ### Integrable supremum of sums and scalar multiples -/
+
+namespace ProbabilityTheory.HasIntegrableSup
+
+variable {ι Ω : Type*} {mΩ : MeasurableSpace Ω} [ConditionallyCompleteLinearOrderBot ι]
+  [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
+  {𝓕 : Filtration ι mΩ} {P : Measure Ω} {E : Type*} [NormedAddCommGroup E] {X Y : ι → Ω → E}
+  [IsFiniteMeasure P] [𝓕.IsComplete P] [𝓕.IsRightContinuous]
+
+/-- The sum of two adapted right-continuous processes with integrable supremum has integrable
+supremum. -/
+protected lemma add (hX : HasIntegrableSup X P) (hY : HasIntegrableSup Y P)
+    (hXY : StronglyAdapted 𝓕 (X + Y)) (hXYc : ∀ ω, IsRightContinuous ((X + Y) · ω)) :
+    HasIntegrableSup (X + Y) P := by
+  have h_sup :=
+    (hXY.isStronglyProgressive_of_rightContinuous hXYc).hasStronglyMeasurableSupProcess P
+  refine ⟨h_sup, fun t ↦ ⟨(h_sup.comp_measurable
+    (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
+  have hXf := (hX.2 t).hasFiniteIntegral
+  have hYf := (hY.2 t).hasFiniteIntegral
+  simp only [HasFiniteIntegral, eNorm_eq_self] at hXf hYf ⊢
+  calc ∫⁻ ω, ⨆ s ≤ t, ‖(X + Y) s ω‖ₑ ∂P
+      ≤ ∫⁻ ω, (⨆ s ≤ t, ‖X s ω‖ₑ) + ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P :=
+        lintegral_mono fun ω ↦ iSup₂_le fun s hs ↦ (eNorm_add_le _ _).trans
+          (add_le_add (le_iSup₂ (f := fun s (_ : s ≤ t) ↦ ‖X s ω‖ₑ) s hs)
+            (le_iSup₂ (f := fun s (_ : s ≤ t) ↦ ‖Y s ω‖ₑ) s hs))
+    _ = (∫⁻ ω, ⨆ s ≤ t, ‖X s ω‖ₑ ∂P) + ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P :=
+        lintegral_add_left' (hX.2 t).1.aemeasurable _
+    _ < ∞ := ENNReal.add_lt_top.2 ⟨hXf, hYf⟩
+
+/-- A scalar multiple of an adapted right-continuous process with integrable supremum has
+integrable supremum. -/
+protected lemma const_smul [NormedSpace ℝ E] (c : ℝ) (hX : HasIntegrableSup X P)
+    (hXa : StronglyAdapted 𝓕 (c • X)) (hXc : ∀ ω, IsRightContinuous ((c • X) · ω)) :
+    HasIntegrableSup (c • X) P := by
+  have h_sup :=
+    (hXa.isStronglyProgressive_of_rightContinuous hXc).hasStronglyMeasurableSupProcess P
+  refine ⟨h_sup, fun t ↦ ⟨(h_sup.comp_measurable
+    (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
+  have hXf := (hX.2 t).hasFiniteIntegral
+  simp only [HasFiniteIntegral, eNorm_eq_self] at hXf ⊢
+  calc ∫⁻ ω, ⨆ s ≤ t, ‖(c • X) s ω‖ₑ ∂P ≤ ∫⁻ ω, ‖c‖ₑ * ⨆ s ≤ t, ‖X s ω‖ₑ ∂P :=
+        lintegral_mono fun ω ↦ iSup₂_le fun s hs ↦ by
+          rw [Pi.smul_apply, Pi.smul_apply, eNorm_smul]
+          gcongr
+          exact le_iSup₂ (f := fun s (_ : s ≤ t) ↦ ‖X s ω‖ₑ) s hs
+    _ = ‖c‖ₑ * ∫⁻ ω, ⨆ s ≤ t, ‖X s ω‖ₑ ∂P := lintegral_const_mul' _ _ eNorm_ne_top
+    _ < ∞ := ENNReal.mul_lt_top eNorm_lt_top hXf
+
+end ProbabilityTheory.HasIntegrableSup

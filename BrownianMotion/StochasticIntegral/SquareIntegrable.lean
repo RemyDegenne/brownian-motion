@@ -1121,3 +1121,48 @@ lemma IsLocalMartingale.isLocallySquareIntegrable_of_continuous [DenselyOrdered 
 end ConditionallyCompleteLinearOrderBot
 
 end ProbabilityTheory
+
+/-! ### The square of a real square-integrable martingale -/
+
+namespace ProbabilityTheory.IsSquareIntegrable
+
+variable {ι Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} {M : ι → Ω → ℝ}
+
+section LinearOrder
+
+variable [LinearOrder ι] [TopologicalSpace ι] {𝓕 : Filtration ι mΩ}
+
+/-- The square of a square-integrable martingale is integrable. -/
+lemma integrable_pow_two (hM : IsSquareIntegrable M 𝓕 P) (t : ι) :
+    Integrable (fun ω ↦ M t ω ^ 2) P := by
+  simpa only [Real.norm_eq_abs, sq_abs] using hM.integrable_sq t
+
+/-- The square of a square-integrable martingale is a submartingale. -/
+lemma submartingale_pow_two [IsFiniteMeasure P] (hM : IsSquareIntegrable M 𝓕 P) :
+    Submartingale (M ^ 2) 𝓕 P := by
+  have h := hM.submartingale_sq_norm
+  simp only [Real.norm_eq_abs, sq_abs] at h
+  exact h
+
+end LinearOrder
+
+variable [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] {𝓕 : Filtration ι mΩ} [IsFiniteMeasure P]
+  [𝓕.IsComplete P] [𝓕.IsRightContinuous]
+
+/-- The square of a square-integrable martingale is of class D: `sup_t M_t²` is integrable by
+Doob's `L²` inequality. -/
+lemma classD_pow_two (hM : IsSquareIntegrable M 𝓕 P) : ClassD (M ^ 2) 𝓕 P := by
+  refine classD_of_lintegral_iSup_lt_top
+    (fun t ↦ (continuous_pow 2).comp_stronglyMeasurable (hM.martingale.stronglyAdapted t))
+    (fun ω ↦ ((hM.cadlag ω).continuous_comp (continuous_pow 2)).isRightContinuous) ?_
+  -- Doob's `L²` inequality: `(∫ (sup_t |M_t|)²)^{1/2} ≤ 2 ‖M_∞‖₂ < ∞`
+  have h_fin : ∫⁻ ω, (⨆ t, ‖M t ω‖ₑ) ^ 2 ∂P < ∞ := by
+    have h := hM.integral_iSup_norm_rpow_rpow_inv_le_limitProcess.trans_lt
+      (ENNReal.mul_lt_top (by simp) hM.memLp_limitProcess.eLpNorm_lt_top)
+    exact (ENNReal.rpow_lt_top_iff_of_pos (by norm_num)).1 h
+  refine lt_of_le_of_lt (lintegral_mono fun ω ↦ iSup_le fun t ↦ ?_) h_fin
+  rw [Pi.pow_apply, Pi.pow_apply, eNorm_pow]
+  exact pow_le_pow_left₀ zero_le (le_iSup (fun t ↦ ‖M t ω‖ₑ) t) 2
+
+end ProbabilityTheory.IsSquareIntegrable

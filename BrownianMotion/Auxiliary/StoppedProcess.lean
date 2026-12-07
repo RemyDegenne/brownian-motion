@@ -215,6 +215,24 @@ lemma stopIndicator_const_bot :
   ext t ω
   rw [stopIndicator_apply, stopIndicator_bot_apply]
 
+/-- Stopping commutes with a pointwise map `g` such that `g 0 = 0`:
+`1_{τ > ⊥} (g ∘ X)^τ = g ∘ (1_{τ > ⊥} X^τ)`. -/
+lemma stopIndicator_comp {F : Type*} [Zero F] {g : E → F} (hg : g 0 = 0) :
+    stopIndicator τ (fun t ω ↦ g (X t ω)) = fun t ω ↦ g (stopIndicator τ X t ω) := by
+  ext t ω
+  simp only [stopIndicator_apply]
+  split_ifs <;> simp [hg]
+
+/-- Stopping commutes with a pointwise operation `f` such that `f 0 0 = 0`:
+`1_{τ > ⊥} f(X, Z)^τ = f(1_{τ > ⊥} X^τ, 1_{τ > ⊥} Z^τ)`. -/
+lemma stopIndicator_comp₂ {F G : Type*} [Zero F] [Zero G] {f : E → F → G} (hf : f 0 0 = 0)
+    (Z : ι → Ω → F) :
+    stopIndicator τ (fun t ω ↦ f (X t ω) (Z t ω)) =
+      fun t ω ↦ f (stopIndicator τ X t ω) (stopIndicator τ Z t ω) := by
+  ext t ω
+  simp only [stopIndicator_apply]
+  split_ifs <;> simp [hf]
+
 end Zero
 
 lemma stopIndicator_add [AddZeroClass E] :
