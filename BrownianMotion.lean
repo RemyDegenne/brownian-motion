@@ -28,7 +28,6 @@ public import BrownianMotion.Auxiliary.MeasureTheory
 public import BrownianMotion.Auxiliary.Metric
 public import BrownianMotion.Auxiliary.NNReal
 public import BrownianMotion.Auxiliary.Real
-public import BrownianMotion.Auxiliary.SeparableSpace
 public import BrownianMotion.Auxiliary.SetAlgebra
 public import BrownianMotion.Auxiliary.StandardBorel
 public import BrownianMotion.Auxiliary.StoppedProcess
@@ -38,6 +37,7 @@ public import BrownianMotion.Auxiliary.Topology
 public import BrownianMotion.Auxiliary.Upcrossing
 public import BrownianMotion.Auxiliary.WithLp
 public import BrownianMotion.Choquet.AnalyticSet
+public import BrownianMotion.Choquet.AnalyticSetPolish
 public import BrownianMotion.Choquet.Capacity
 public import BrownianMotion.Choquet.CompactSystem
 public import BrownianMotion.Choquet.Debut
