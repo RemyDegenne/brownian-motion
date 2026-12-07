@@ -223,7 +223,7 @@ theorem submodule_of_isClosed [IsReflexive 𝕜 E] (F : Submodule 𝕜 E) (hF : 
     by_contra hyF
     obtain ⟨ψ, hψF, hψy⟩ := F.exists_strongDual_forall_apply_eq_zero_of_notMem_topologicalClosure
       (hF.submodule_topologicalClosure_eq ▸ hyF)
-    have hψ : ψ.comp F.subtypeL = 0 := ContinuousLinearMap.ext fun z ↦ hψF z z.2
+    have hψ : ψ.comp F.subtypeL = 0 := ContinuousLinearMap.ext fun z ↦ hψF z z.property
     exact hψy (by rw [hyψ, hψ, map_zero])
   -- every continuous linear form on `F` is the restriction of a continuous linear form on `E`
   refine ⟨⟨y, hyF⟩, ContinuousLinearMap.ext fun ψ ↦ ?_⟩

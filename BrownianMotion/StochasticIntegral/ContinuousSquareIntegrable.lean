@@ -49,7 +49,7 @@ lemma continuous_coe {X : SquareIntegrable E P 𝓕} (hX : X ∈ continuousSquar
     (ω : Ω) :
     Continuous (X · ω) := by
   have : ∃ Y : ι → Ω → E,
-      (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.1 ≡ᵐ[P] Y := by
+      (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.val ≡ᵐ[P] Y := by
     obtain ⟨Y, hY1, hY2, hY3⟩ := hX
     exact ⟨Y, hY1, hY2, by grw [X.val_indist_coe, hY3]⟩
   rw [SquareIntegrable.out, dite_eq_left this]
@@ -127,8 +127,8 @@ lemma exists_subsequence_ae_tendsto_uniformly {M : ℕ → ι → Ω → E} {N :
         simp
       refine measurable_iSup_of_rightContinuous (fun ω ↦ ?_) (fun ω ↦ ?_)
       · exact (((hM (φ n)).choose_spec.1.sub hN.choose_spec.1).isRightContinuous ω).continuous_comp
-          continuous_enorm
-      · exact (continuous_enorm.comp_stronglyMeasurable ((hM (φ n)).choose_spec.1.sub
+          continuous_eNorm
+      · exact (continuous_eNorm.comp_stronglyMeasurable ((hM (φ n)).choose_spec.1.sub
           hN.choose_spec.1).martingale.stronglyMeasurable').measurable
     · filter_upwards [(hM (φ n)).choose_spec.2, hN.choose_spec.2] with ω h1 h2
       simp_rw [h1, h2]
@@ -178,7 +178,7 @@ instance [𝓕.IsComplete P] [Nonempty ι] :
   refine IsSeqClosed.isClosed fun M N hM1 hM2 ↦ ?_
   have :
       Tendsto (fun n ↦ eLpNorm (𝓕.limitProcess (M n) P - 𝓕.limitProcess N P) 2 P) atTop (𝓝 0) := by
-    simp_rw [tendsto_iff_enorm_sub_tendsto_zero, SquareIntegrable.enorm_def] at hM2
+    simp_rw [tendsto_iff_eNorm_sub_tendsto_zero, SquareIntegrable.enorm_def] at hM2
     refine hM2.congr fun n ↦ ?_
     rw [eLpNorm_congr_ae <| 𝓕.limitProcess_congr (SquareIntegrable.coe_sub (M n) N),
       eLpNorm_congr_ae (IsAESquareIntegrable.limitProcess_sub ?_ ?_)]

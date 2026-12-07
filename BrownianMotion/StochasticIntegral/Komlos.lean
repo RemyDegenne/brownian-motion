@@ -368,8 +368,8 @@ lemma TendstoUniformly_convexTail {x : ℕ → E} {xlim : E} (hx : Tendsto x atT
   have htail : Set.range (fun m ↦ x (n + m)) ⊆ Metric.ball xlim ε := by
     rintro _ ⟨m, rfl⟩
     simpa using hN (n + m) (le_trans hn (Nat.le_add_right n m))
-  have : dist xlim (y.1 n) < ε := by
-    simpa [dist_comm] using (convexHull_min htail (convex_ball xlim ε)) (y.2 n)
+  have : dist xlim (y.val n) < ε := by
+    simpa [dist_comm] using (convexHull_min htail (convex_ball xlim ε)) (y.property n)
   simpa only [gt_iff_lt] using this
 
 omit [CompleteSpace E] in
@@ -521,7 +521,8 @@ theorem komlos_L1 {f : ℕ → Ω → E} {P : Measure Ω}
     refine Convex.sum_mem (convex_convexHull ℝ _) (fun m _ ↦ (η n).nonneg m) (η n).total
       fun m hm ↦ subset_convexHull ℝ _ ⟨m - n, ?_⟩
     grind
-  have hgmem1 n : MemLp (g n) 1 P := memLp_finsetSum' _ fun m _ ↦ (hf.memLp m).const_smul _
+  have hgmem1 n : MemLp (g n) 1 P :=
+    memLp_finsetSum' _ fun m _ ↦ (hf.memLp one_ne_zero m).const_smul _
   have hTmem2 i n : MemLp (T i n) 2 P :=
     memLp_finsetSum' _ fun m _ ↦ (komlosTrunc_memLp i (hf.aestronglyMeasurable m)).const_smul _
   have hL2 i : Tendsto (fun n ↦ eLpNorm (T i n - G i) 2 P) atTop (𝓝 0) := hG i

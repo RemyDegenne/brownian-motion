@@ -75,7 +75,7 @@ measurable functions. -/
 @[implicit_reducible]
 def Measure.aeEqSetoid' (μ : Measure α) :
     Setoid { X : ι → α → β // AEStronglyAdapted X 𝓕 μ } :=
-  ⟨fun f g => f.1 ≡ᵐ[μ] g, fun {_} => .rfl, fun {_ _} => .symm,
+  ⟨fun f g => f.val ≡ᵐ[μ] g, fun {_} => .rfl, fun {_ _} => .symm,
     fun {_ _ _} => .trans⟩
 
 variable (α)
@@ -114,7 +114,7 @@ then we choose that one. -/
 def cast (X : α →ₚ[μ, 𝓕] β) : ι → α → β :=
   if h : ∃ (c : β), X = mk (fun _ _ ↦ c) .const then
     fun _ _ ↦ h.choose else
-    AEStronglyAdapted.mk _ (Quotient.out X : { f : ι → α → β // AEStronglyAdapted f 𝓕 μ }).2
+    AEStronglyAdapted.mk _ (Quotient.out X : { f : ι → α → β // AEStronglyAdapted f 𝓕 μ }).property
 
 /-- A measurable representative of an `AEEqProcess` [f] -/
 instance instCoeFun : CoeFun (α →ₚ[μ, 𝓕] β) fun _ => ι → α → β := ⟨cast⟩
@@ -160,7 +160,7 @@ lemma coeFn_mk (f : ι → α → β) (hf) : (mk f hf : α →ₚ[μ, 𝓕] β) 
 @[elab_as_elim]
 lemma induction_on (f : α →ₚ[μ, 𝓕] β) {p : (α →ₚ[μ, 𝓕] β) → Prop} (H : ∀ f hf, p (mk f hf)) :
     p f :=
-  Quotient.inductionOn' f <| Subtype.forall.2 H
+  Quotient.inductionOn f <| Subtype.forall.2 H
 
 @[elab_as_elim]
 lemma induction_on₂ {α' β' ι' : Type*} {mα' : MeasurableSpace α'} [TopologicalSpace β']
@@ -187,7 +187,7 @@ variable [TopologicalSpace β] [TopologicalSpace γ]
 return the equivalence class of `g ∘ f`, i.e., the almost everywhere equal function
 `[g ∘ f] : α →ₚ γ`. -/
 def comp (g : β → γ) (hg : Continuous g) (f : α →ₚ[μ, 𝓕] β) : α →ₚ[μ, 𝓕] γ :=
-  Quotient.liftOn' f (fun f => mk (fun t ↦ g ∘ (f.1 t)) (hg.comp_aestronglyAdapted f.2))
+  Quotient.liftOn' f (fun f => mk (fun t ↦ g ∘ (f.val t)) (hg.comp_aestronglyAdapted f.property))
     fun _ _ H => mk_eq_mk.2 <| H.fun_comp g
 
 @[simp]
@@ -215,7 +215,8 @@ lemma coeFn_comp (g : β → γ) (hg : Continuous g) (f : α →ₚ[μ, 𝓕] β
 
 /-- The class of `x ↦ (f x, g x)`. -/
 def pair (f : α →ₚ[μ, 𝓕] β) (g : α →ₚ[μ, 𝓕] γ) : α →ₚ[μ, 𝓕] β × γ :=
-  Quotient.liftOn₂' f g (fun f g => mk (fun t ω => (f.1 t ω, g.1 t ω)) (f.2.prodMk g.2))
+  Quotient.liftOn₂' f g
+    (fun f g => mk (fun t ω => (f.val t ω, g.val t ω)) (f.property.prodMk g.property))
     fun _f _g _f' _g' Hf Hg => mk_eq_mk.2 <| Hf.prodMk Hg
 
 @[simp]
@@ -265,7 +266,7 @@ lemma coeFn_comp₂ (g : β → γ → δ) (hg : Continuous (uncurry g)) (f₁ :
 /-- Interpret `f : α →ₚ[μ, 𝓕] β` as a germ at `ae μ` forgetting that `f` is almost everywhere
 strongly measurable. -/
 def toGerm (f : α →ₚ[μ, 𝓕] β) : Germ (ae μ) (ι → β) :=
-  Quotient.liftOn' f (fun f => (fun ω t ↦ f.1 t ω : Germ (ae μ) (ι → β)))
+  Quotient.liftOn' f (fun f => (fun ω t ↦ f.val t ω : Germ (ae μ) (ι → β)))
   fun _ _ H => Germ.coe_eq.2 H.ae_eq
 
 @[simp]

@@ -313,7 +313,6 @@ theorem maximal_ineq_countable (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ 
     · finiteness
   have : {ω | ε ≤ ⨆ i : Set.Iic n, Y i ω} =ᵐ[P] {ω | ε ≤ ⨆ i ≤ n, ENNReal.ofReal (Y i ω)} := by
     filter_upwards [hsub.iSup_ofReal_ne_top hnonneg n] with ω htop
-    ext
     rw [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_iff_le_toReal htop, this]
   rw [measureReal_congr this, setIntegral_congr_set this]
   exact maximal_ineq_countable_ennreal hsub hnonneg ε n
@@ -389,7 +388,7 @@ lemma maximal_ineq_ennreal (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (
         obtain ⟨j, hj⟩ := hni.1
         have hc : IsRightContinuous fun x : Set.Iic n ↦ ENNReal.ofReal (Y x ω) := by
           refine fun a => ((hY_cont ω).continuous_comp ENNReal.continuous_ofReal a).comp ?_ ?_
-          · exact continuous_subtype_val.continuousWithinAt
+          · exact continuous_subtypeVal.continuousWithinAt
           · exact fun x => by simp
         have := (hc i).preimage_mem_nhdsWithin (isOpen_Ioi.mem_nhds hi)
         simp only [mem_nhdsGT_iff_exists_mem_Ioc_Ioo_subset hj, Set.mem_Ioc] at this
@@ -403,14 +402,14 @@ lemma maximal_ineq_ennreal (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (
         exact ⟨⟨k, hk.1⟩, hu.2 hk.2⟩
   have h2 (ω : Ω) : ⨆ s : S, ENNReal.ofReal (Y s ω) =
     ⨆ s ≤ (⟨⟨n, le_rfl⟩, hn⟩ : S), ENNReal.ofReal (Y s ω) := by
-    have hle (s : S) : s ≤ (⟨⟨n, le_rfl⟩, hn⟩ : S) := s.1.2
+    have hle (s : S) : s ≤ (⟨⟨n, le_rfl⟩, hn⟩ : S) := s.val.property
     simp [hle]
   calc
   _ = ε * P.real {ω | ε ≤ ⨆ s : S, ENNReal.ofReal (Y s ω)} := by simp [h1]
   _ = ε * P.real {ω | ε ≤ ⨆ s ≤ (⟨⟨n, le_rfl⟩, hn⟩ : S), ENNReal.ofReal (Y s ω)} := by simp [h2]
   _ ≤ ∫ ω in {ω | (ε : ℝ≥0∞) ≤ ⨆ s ≤ (⟨⟨n, le_rfl⟩, hn⟩ : S), ENNReal.ofReal (Y s ω)},
     Y n ω ∂P := by
-    have : Monotone (fun x : S => x.1.1) := Subtype.mono_coe _
+    have : Monotone (fun x : S => x.val.val) := Subtype.val_monotone _
     exact maximal_ineq_countable_ennreal (hsub.indexComap this) (fun x => hnonneg _) ε _
   _ ≤ ∫ ω in {ω | (ε : ℝ≥0∞) ≤ ⨆ s : S, ENNReal.ofReal (Y s ω)}, Y n ω ∂P := by simp [h2]
   _ = _ := by simp [h1]
@@ -426,7 +425,7 @@ lemma _root_.MeasureTheory.Submartingale.rightCont_iSup_ofReal_ne_top (hsub : Su
     rw [this]
     refine measurable_iSup_of_rightContinuous (fun ω => ?_) fun t => ?_
     · refine fun a => ((hY_cont ω).continuous_comp ENNReal.continuous_ofReal a).comp ?_ ?_
-      · exact continuous_subtype_val.continuousWithinAt
+      · exact continuous_subtypeVal.continuousWithinAt
       · exact fun x => by simp
     · exact Measurable.ennreal_ofReal (hmeasY t)
   change P {ω | ¬supY ω ≠ ∞} = 0
@@ -480,7 +479,6 @@ lemma maximal_ineq_nonneg (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (�
   have : {ω | ε ≤ ⨆ i : Set.Iic n, Y i ω} =ᵐ[P]
     {ω | ε ≤ ⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω)} := by
     filter_upwards [hsub.rightCont_iSup_ofReal_ne_top hnonneg n hY_cont] with ω htop
-    ext
     rw [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_iff_le_toReal htop, this]
   rw [measureReal_congr this, setIntegral_congr_set this]
   exact maximal_ineq_ennreal hsub hnonneg ε n hY_cont
@@ -516,7 +514,7 @@ lemma measurable_biSup_Iic_of_rightContinuous {β : Type*} {f : ι → Ω → β
     rfl
   rw [h_eq]
   refine measurable_iSup_of_rightContinuous (fun ω a ↦ ?_) fun t ↦ hf t
-  exact (hf_cont ω a).comp continuous_subtype_val.continuousWithinAt fun x ↦ by simp
+  exact (hf_cont ω a).comp continuous_subtypeVal.continuousWithinAt fun x ↦ by simp
 
 /-- **Doob's `L^p` inequality** for a nonnegative right-continuous submartingale `Y`: the `L^p`
 norm of the supremum of `Y t` for `t ≤ T` is at most `p / (p - 1)` times the `L^p` norm of

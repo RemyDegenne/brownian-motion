@@ -30,11 +30,11 @@ abbrev StableCat (E : Type*) [Zero E] (𝓕 : Filtration ι mΩ) :=
 
 /-- Local is a functor from Stable to Stable. -/
 def Local (P : Measure Ω) (p : StableCat E 𝓕) : StableCat E 𝓕 :=
-  ⟨(Locally p.1 𝓕 · P), p.2.locally⟩
+  ⟨(Locally p.obj 𝓕 · P), p.property.locally⟩
 
 /-- The local functor is monotone. -/
 lemma LocalMono (P : Measure Ω) {p q : StableCat E 𝓕} (h : p ⟶ q) (u : ι → Ω → E) :
-    (Local P p).1 u ≤ (Local P q).1 u :=
+    (Local P p).obj u ≤ (Local P q).obj u :=
   Locally.mono <| fun v ↦ leOfHom <| h.hom v
 
 /-- The local functor. -/
@@ -51,7 +51,7 @@ def StableMonad [𝓕.IsRightContinuous] : Monad (StableCat E 𝓕) where
   toFunctor := LocalFunctor P
   η := { app _ := ObjectProperty.homMk fun _ ↦ homOfLE Locally.of_prop
          naturality _ _ _ := rfl }
-  μ := { app p := ObjectProperty.homMk fun _ ↦ homOfLE p.2.locally_locally_iff'.1
+  μ := { app p := ObjectProperty.homMk fun _ ↦ homOfLE p.property.locally_locally_iff'.1
          naturality _ _ _ := rfl }
 
 end ProbabilityTheory

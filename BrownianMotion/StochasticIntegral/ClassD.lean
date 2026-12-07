@@ -58,7 +58,7 @@ private lemma ProgMeasurable.stronglyMeasurable_stoppedValue_stoppedProcess
     (hX_prog : IsStronglyProgressive 𝓕 X) (hτ : IsStoppingTime 𝓕 τ)
     (σ : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}) :
     StronglyMeasurable (stoppedValue
-      (MeasureTheory.stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) σ.1) := by
+      (MeasureTheory.stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) σ.val) := by
   have hY_prog := ProbabilityTheory.isStable_isStronglyProgressive X hX_prog τ hτ
   have hY_sm := ProgMeasurable.stronglyMeasurable_uncurry_of_isCountablyGenerated_atTop hY_prog
   let idx_map : Ω → ι := fun ω ↦ (σ.val ω).untop (σ.property.2 ω)
@@ -108,7 +108,7 @@ lemma hasIntegrableSup_const [LinearOrder ι] [MeasurableSpace ι] [IsFiniteMeas
   intro t
   have h_sup : ⨆ s ≤ t, ‖c‖ₑ = ‖c‖ₑ := biSup_const (s := Set.Iic t) ⟨t, le_rfl⟩
   simp only [h_sup]
-  exact (integrable_const c).enorm
+  exact (integrable_const c).eNorm
 
 /-- A jointly measurable, nonnegative real process with monotone paths and integrable values has
 integrable supremum. -/
@@ -118,13 +118,13 @@ lemma hasIntegrableSup_of_monotone [LinearOrder ι] [MeasurableSpace ι] {X : ι
     HasIntegrableSup X P := by
   have h_sup (t : ι) (ω : Ω) : ⨆ s ≤ t, ‖X s ω‖ₑ = ‖X t ω‖ₑ := by
     refine le_antisymm (iSup₂_le fun s hs ↦ ?_) (le_iSup₂ (f := fun s _ ↦ ‖X s ω‖ₑ) t le_rfl)
-    rw [Real.enorm_of_nonneg (hX_nonneg s ω), Real.enorm_of_nonneg (hX_nonneg t ω)]
+    rw [Real.eNorm_of_nonneg (hX_nonneg s ω), Real.eNorm_of_nonneg (hX_nonneg t ω)]
     exact ENNReal.ofReal_le_ofReal (hX_mono ω hs)
   refine ⟨?_, fun t ↦ ?_⟩
   · simp only [HasStronglyMeasurableSupProcess, h_sup]
-    exact hX_meas.enorm.stronglyMeasurable
+    exact hX_meas.eNorm.stronglyMeasurable
   · simp only [h_sup]
-    exact (hX_int t).enorm
+    exact (hX_int t).eNorm
 
 /-- A stochastic process has locally integrable supremum if it satisfies locally the property that
 for all `t`, the random variable `ω ↦ sup_{s ≤ t} ‖X s ω‖` is integrable. -/
@@ -147,37 +147,39 @@ and the set $\{X_\tau \mid \tau \text{ is a finite stopping time}\}$ is uniforml
 structure ClassD (X : ι → Ω → E) (𝓕 : Filtration ι mΩ) (P : Measure Ω) : Prop where
   isStronglyProgressive : IsStronglyProgressive 𝓕 X
   uniformIntegrable : UniformIntegrable
-    (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}) ↦ stoppedValue X τ.1) 1 P
+    (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}) ↦ stoppedValue X τ.val) 1 P
 
 lemma ClassD.add {𝓕 : Filtration ι mΩ} {X Y : ι → Ω → E}
     (hX : ClassD X 𝓕 P) (hY : ClassD Y 𝓕 P) :
     ClassD (X + Y) 𝓕 P :=
-  ⟨hX.1.add hY.1, hX.2.add le_rfl hY.2⟩
+  ⟨hX.isStronglyProgressive.add hY.isStronglyProgressive,
+    hX.uniformIntegrable.add le_rfl hY.uniformIntegrable⟩
 
 lemma ClassD.neg {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} (hX : ClassD X 𝓕 P) :
     ClassD (-X) 𝓕 P :=
-  ⟨hX.1.neg, hX.2.neg⟩
+  ⟨hX.isStronglyProgressive.neg, hX.uniformIntegrable.neg⟩
 
 lemma ClassD.sub {𝓕 : Filtration ι mΩ} {X Y : ι → Ω → E}
     (hX : ClassD X 𝓕 P) (hY : ClassD Y 𝓕 P) :
     ClassD (X - Y) 𝓕 P :=
-  ⟨hX.1.sub hY.1, hX.2.sub le_rfl hY.2⟩
+  ⟨hX.isStronglyProgressive.sub hY.isStronglyProgressive,
+    hX.uniformIntegrable.sub le_rfl hY.uniformIntegrable⟩
 
 /-- A stochastic process $(X_t)$ is of class DL if it is adapted and for all $t$, the set
 $\{X_\tau \mid \tau \text{ is a stopping time with } \tau \le t\}$ is uniformly integrable. -/
 structure ClassDL (X : ι → Ω → E) (𝓕 : Filtration ι mΩ) (P : Measure Ω) : Prop where
   isStronglyProgressive : IsStronglyProgressive 𝓕 X
   uniformIntegrable (t : ι) : UniformIntegrable
-    (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ t}) ↦ stoppedValue X τ.1) 1 P
+    (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ t}) ↦ stoppedValue X τ.val) 1 P
 
 /-- Class D implies Class DL. -/
 lemma ClassD.classDL {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} (hX : ClassD X 𝓕 P) :
     ClassDL X 𝓕 P := by
   let f (t : ι) : {T | IsStoppingTime 𝓕 T ∧ ∀ (ω : Ω), T ω ≤ t} →
       {T | IsStoppingTime 𝓕 T ∧ ∀ (ω : Ω), T ω ≠ ⊤} :=
-    fun τ => ⟨τ, τ.2.1, fun ω => ne_of_lt
-      (lt_of_le_of_lt (τ.2.2 ω) (WithTop.coe_lt_top t))⟩
-  exact ⟨hX.1, fun t => hX.2.comp (f t)⟩
+    fun τ => ⟨τ, τ.property.1, fun ω => ne_of_lt
+      (lt_of_le_of_lt (τ.property.2 ω) (WithTop.coe_lt_top t))⟩
+  exact ⟨hX.isStronglyProgressive, fun t => hX.uniformIntegrable.comp (f t)⟩
 
 end Defs
 
@@ -198,7 +200,7 @@ variable [OrderBot ι] [MeasurableSpace ι]
 
 lemma ClassD.uniformIntegrable' (hX : ClassD X 𝓕 P) : UniformIntegrable X 1 P := by
   let S := {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}
-  have hstX_UI : UniformIntegrable (fun (T : S) ↦ stoppedValue X T) 1 P := hX.2
+  have hstX_UI : UniformIntegrable (fun (T : S) ↦ stoppedValue X T) 1 P := hX.uniformIntegrable
   let f (t : ι) : S := ⟨fun ω ↦ t, ⟨isStoppingTime_const 𝓕 t, by simp⟩⟩
   exact hstX_UI.comp f
 
@@ -206,7 +208,7 @@ variable [TopologicalSpace ι] [SecondCountableTopology ι] [OrderTopology ι]
 
 lemma classDL_iff_norm [BorelSpace ι] (hX : IsStronglyProgressive 𝓕 X) :
     ClassDL X 𝓕 P ↔ ClassDL (fun t ω ↦ ‖X t ω‖) 𝓕 P := by
-  refine ⟨fun h ↦ ⟨h.1.norm, ?_⟩, fun h ↦ ⟨hX, ?_⟩⟩
+  refine ⟨fun h ↦ ⟨h.isStronglyProgressive.norm, ?_⟩, fun h ↦ ⟨hX, ?_⟩⟩
   · simp_rw [stoppedValue_norm]
     intro t
     rw [← uniformIntegrable_iff_norm]
@@ -229,29 +231,29 @@ lemma classD_of_uniformIntegrable_bounded_stoppingTime
     ClassD X 𝓕 P := by
   have (T : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}) :
       ∃ N : ℕ → {T | IsStoppingTime 𝓕 T ∧ ∃ t : ι, ∀ ω, T ω ≤ t},
-      ∀ᵐ ω ∂P, Tendsto (fun n ↦ stoppedValue X (N n).1 ω) atTop (𝓝 (stoppedValue X T.1 ω)) := by
+      ∀ᵐ ω ∂P, Tendsto (fun n ↦ stoppedValue X (N n).val ω) atTop (𝓝 (stoppedValue X T.val ω)) := by
     obtain ⟨v, hv⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
-    refine ⟨fun n => ⟨(fun ω => v n) ⊓ T.1, ⟨IsStoppingTime.min ?_ T.2.1, ?_⟩⟩, ?_⟩
+    refine ⟨fun n => ⟨(fun ω => v n) ⊓ T.val, ⟨IsStoppingTime.min ?_ T.property.1, ?_⟩⟩, ?_⟩
     · exact (isStoppingTime_const 𝓕 (v n))
     · exact ⟨v n, fun ω => by simp⟩
     · filter_upwards with ω
       simp_all only [tendsto_atTop_atTop, tendsto_atTop_nhds]
       intro U hU _
-      obtain ⟨N, hN⟩ := hv.2 (T.1 ω).untopA
+      obtain ⟨N, hN⟩ := hv.2 (T.val ω).untopA
       refine ⟨N, fun n hn => ?_⟩
-      have : (T.1 ω).untopA = T.1 ω := by simp [WithTop.untopA_eq_untop (T.2.2 ω)]
-      rw [stoppedValue, Pi.inf_apply, ← this, ← WithTop.coe_min (v n) (T.1 ω).untopA,
+      have : (T.val ω).untopA = T.val ω := by simp [WithTop.untopA_eq_untop (T.property.2 ω)]
+      rw [stoppedValue, Pi.inf_apply, ← this, ← WithTop.coe_min (v n) (T.val ω).untopA,
         min_eq_right (hN n hn)]
       exact hU
   exact ⟨hm, (hX.uniformIntegrable_of_ae_tendsto _).comp
-    (fun T : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤} => ⟨stoppedValue X T.1, this T⟩)⟩
+    (fun T : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤} => ⟨stoppedValue X T.val, this T⟩)⟩
 
 lemma classD_iff_norm [BorelSpace ι] (hX : IsStronglyProgressive 𝓕 X) :
     ClassD X 𝓕 P ↔ ClassD (fun t ω ↦ ‖X t ω‖) 𝓕 P := by
   let V := {T | IsStoppingTime 𝓕 T ∧ ∃ t : ι, ∀ ω, T ω ≤ t}
   let S := {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}
-  let STbounded_neq_infinite (t : V) : S := ⟨t.1, ⟨t.2.1, fun ω ↦
-    let ⟨c, hc⟩ := t.2.2; ne_top_of_le_ne_top WithTop.coe_ne_top (hc ω)⟩⟩
+  let STbounded_neq_infinite (t : V) : S := ⟨t.val, ⟨t.property.1, fun ω ↦
+    let ⟨c, hc⟩ := t.property.2; ne_top_of_le_ne_top WithTop.coe_ne_top (hc ω)⟩⟩
   let Y := fun t ω ↦ ‖X t ω‖
   refine ⟨fun h ↦ classD_of_uniformIntegrable_bounded_stoppingTime ?_ hX.norm,
     fun h ↦ classD_of_uniformIntegrable_bounded_stoppingTime ?_ hX⟩
@@ -300,11 +302,12 @@ lemma _root_.MeasureTheory.Submartingale.classDL
   refine ⟨StronglyAdapted.isStronglyProgressive_of_rightContinuous hX1.1 hX2, fun t => ?_⟩
   -- the values of `X` at the stopping times `T ≤ t` are dominated by `P[‖X t‖ | 𝓕 T]`
   have := (hX1.2.2 t).norm.uniformIntegrable_condExp' (fun T :
-    {T | IsStoppingTime 𝓕 T ∧ ∀ (ω : Ω), T ω ≤ t} => IsStoppingTime.measurableSpace_le T.2.1)
+    {T | IsStoppingTime 𝓕 T ∧ ∀ (ω : Ω), T ω ≤ t} => IsStoppingTime.measurableSpace_le T.property.1)
   refine uniformIntegrable_of_dominated this (fun T => ?_) (fun T => ⟨T, ?_⟩)
   · exact ((stronglyMeasurable_stoppedValue_of_le (hX1.1.isStronglyProgressive_of_rightContinuous
-      hX2) T.2.1 T.2.2).mono (𝓕.le' t)).aestronglyMeasurable
-  · filter_upwards [hX1.norm_stoppedValue_ae_le_condExp hX2 hX3 T.2.1 (ae_of_all _ T.2.2)]
+      hX2) T.property.1 T.property.2).mono (𝓕.le' t)).aestronglyMeasurable
+  · filter_upwards [hX1.norm_stoppedValue_ae_le_condExp hX2 hX3 T.property.1
+      (ae_of_all _ T.property.2)]
       with ω hω
     exact hω.trans (Real.le_norm_self _)
 
@@ -317,7 +320,7 @@ lemma _root_.MeasureTheory.Submartingale.uniformIntegrable_bounded_stoppingTime
       ↦ stoppedValue X T) 1 P := by
   -- the value of `X` at a stopping time `T ≤ t` is dominated by `P[‖X t‖ | 𝓕 T]`
   have hcond := hX4.norm.condExp' (fun T : {T | IsStoppingTime 𝓕 T ∧ ∃ t : ι, ∀ ω, T ω ≤ t} =>
-      IsStoppingTime.measurableSpace_le T.2.1)
+      IsStoppingTime.measurableSpace_le T.property.1)
   refine uniformIntegrable_of_dominated hcond (fun ⟨T, hT, ⟨t, ht⟩⟩ => ?_)
     (fun ⟨T, hT, ⟨t, ht⟩⟩ => ⟨⟨t, ⟨T, hT, ⟨t, ht⟩⟩⟩, ?_⟩)
   · exact ((stronglyMeasurable_stoppedValue_of_le
@@ -374,12 +377,13 @@ lemma ClassDL.classD {ι : Type*} [Preorder ι] {X : ι → Ω → E} {𝓕 : Fi
     ClassD X 𝓕 P := by
   let A := {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}
   let B := {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ (⊤ : ι)}
-  let f : A → B := fun T => ⟨T, ⟨T.2.1, fun ω => ?_⟩⟩
-  · have : (fun T : A ↦ stoppedValue X T.1) = (fun T ↦ stoppedValue X T.1) ∘ f := by ext; simp [f]
-    refine ⟨hX.1, ?_⟩
+  let f : A → B := fun T => ⟨T, ⟨T.property.1, fun ω => ?_⟩⟩
+  · have : (fun T : A ↦ stoppedValue X T.val) = (fun T ↦ stoppedValue X T.val) ∘ f := by
+      ext; simp [f]
+    refine ⟨hX.isStronglyProgressive, ?_⟩
     rw [this]
-    exact UniformIntegrable.comp (hX.2 (⊤ : ι)) f
-  · have := T.2.2 ω
+    exact UniformIntegrable.comp (hX.uniformIntegrable (⊤ : ι)) f
+  · have := T.property.2 ω
     simp only [ne_eq, WithTop.ne_top_iff_exists] at this
     obtain ⟨a, ha⟩ := this
     exact ha ▸ WithTop.coe_le_coe.mpr (le_top (a := a))
@@ -406,13 +410,13 @@ omit [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] in
 private lemma stoppedValue_stoppedProcess_dominated_le (X : ι → Ω → E) (hτ : IsStoppingTime 𝓕 τ)
     (σ : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}) :
     ∃ ρ : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤},
-      ρ.1 ≤ σ.1 ∧
-      ∀ᵐ ω ∂P, ‖stoppedValue (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) σ.1 ω‖ ≤
-        ‖stoppedValue X ρ.1 ω‖ := by
-  let ρ_val := σ.1 ⊓ τ
-  have h_ρ_stop : IsStoppingTime 𝓕 ρ_val := IsStoppingTime.min σ.2.1 hτ
+      ρ.val ≤ σ.val ∧
+      ∀ᵐ ω ∂P, ‖stoppedValue (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) σ.val ω‖ ≤
+        ‖stoppedValue X ρ.val ω‖ := by
+  let ρ_val := σ.val ⊓ τ
+  have h_ρ_stop : IsStoppingTime 𝓕 ρ_val := IsStoppingTime.min σ.property.1 hτ
   have h_ρ_finite : ∀ ω, ρ_val ω ≠ ⊤ :=
-    fun ω ↦ ne_of_lt (lt_of_le_of_lt inf_le_left (lt_top_iff_ne_top.mpr (σ.2.2 ω)))
+    fun ω ↦ ne_of_lt (lt_of_le_of_lt inf_le_left (lt_top_iff_ne_top.mpr (σ.property.2 ω)))
   refine ⟨⟨ρ_val, h_ρ_stop, h_ρ_finite⟩, fun ω ↦ inf_le_left, ?_⟩
   filter_upwards with ω
   simp only [stoppedValue, stoppedProcess, Set.indicator, Set.mem_ofPred_eq, ρ_val]
@@ -447,7 +451,7 @@ lemma _root_.MeasureTheory.IsStronglyProgressive.hasStronglyMeasurableSupProcess
       ext ⟨t, ω⟩
       simp only [Set.mem_union, Set.mem_ofPred_eq, τ]
       rw [leastGT_lt_iff]
-      simp_rw [← toReal_enorm, ENNReal.toReal_lt_toReal ha_top enorm_ne_top]
+      simp_rw [← toReal_eNorm, ENNReal.toReal_lt_toReal ha_top eNorm_ne_top]
   rw [this]
   refine (measurableSet_lt ?_ (by fun_prop)).union ?_
   · exact (hτ a.toReal).measurable'.comp measurable_snd
@@ -477,7 +481,6 @@ lemma isStable_hasStronglyMeasurableSupProcess [SecondCountableTopology ι] :
       · exact le_rfl
       · refine WithTop.untopA_mono (by simp) ?_
         gcongr
-        exact mod_cast hst
     · refine iSup₂_le fun u hu ↦ ?_
       rw [WithTop.le_untopA_iff (by simp)] at hu
       · apply le_iSup₂_of_le (α := ℝ≥0∞) u ?_
@@ -496,7 +499,7 @@ lemma isStable_hasIntegrableSup [SecondCountableTopology ι] :
   refine fun t ↦ ⟨(isStable_hasStronglyMeasurableSupProcess X hX.1 τ hτ).comp_measurable
       (measurable_const.prodMk measurable_id) |>.aestronglyMeasurable, ?_⟩
   have h_bound := (hX.2 t).hasFiniteIntegral
-  simp_rw [hasFiniteIntegral_def, enorm_eq_self] at h_bound ⊢
+  simp_rw [hasFiniteIntegral_def, eNorm_eq_self] at h_bound ⊢
   refine lt_of_le_of_lt (lintegral_mono fun ω ↦ ?_) h_bound
   apply iSup₂_le
   intro s hs
@@ -529,13 +532,13 @@ lemma isStable_classDL [SecondCountableTopology ι] [PseudoMetrizableSpace ι] :
   refine fun X ⟨hX_prog, hUI_X⟩ τ hτ ↦ ⟨isStable_isStronglyProgressive X hX_prog τ hτ, fun t ↦ ?_⟩
   let embed : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ t} →
               {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤} :=
-    fun σ ↦ ⟨σ.1, σ.2.1, fun ω ↦ ne_top_of_le_ne_top WithTop.coe_ne_top (σ.2.2 ω)⟩
+    fun σ ↦ ⟨σ.val, σ.property.1, fun ω ↦ ne_top_of_le_ne_top WithTop.coe_ne_top (σ.property.2 ω)⟩
   refine uniformIntegrable_of_dominated (hUI_X t) (fun σ ↦ ?_) (fun σ ↦ ?_)
   · exact (ProgMeasurable.stronglyMeasurable_stoppedValue_stoppedProcess hX_prog hτ
       (embed σ)).aestronglyMeasurable
   · rcases stoppedValue_stoppedProcess_dominated_le X hτ (embed σ) with ⟨rho, h_le_sigma, h_dom⟩
     let rho_bounded : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ ↑t} :=
-      ⟨rho.1, rho.2.1, fun ω ↦ le_trans (h_le_sigma ω) (σ.2.2 ω)⟩
+      ⟨rho.val, rho.property.1, fun ω ↦ le_trans (h_le_sigma ω) (σ.property.2 ω)⟩
     exact ⟨rho_bounded, h_dom⟩
 
 omit [OrderBot ι] in
@@ -547,17 +550,18 @@ lemma _root_.MeasureTheory.Integrable.classDL [Nonempty ι] [SecondCountableTopo
   have hY : MemLp supX_t 1 P := memLp_one_iff_integrable.mpr (hX2 t)
   -- measurability of each stopped value
   have mX (τ : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ t}) :
-      AEStronglyMeasurable (stoppedValue X τ.1) P :=
-    ((stronglyMeasurable_stoppedValue_of_le hX1 τ.2.1 τ.2.2).mono (𝓕.le' t)).aestronglyMeasurable
+      AEStronglyMeasurable (stoppedValue X τ.val) P :=
+    ((stronglyMeasurable_stoppedValue_of_le hX1 τ.property.1 τ.property.2).mono
+      (𝓕.le' t)).aestronglyMeasurable
   -- pointwise domination by the supremum process
   have hDom (τ : {T | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ t}) (ω : Ω) :
-      ‖stoppedValue X τ.1 ω‖ₑ ≤ supX_t ω :=
-    calc ‖stoppedValue X τ.1 ω‖ₑ
-    _ = ‖X (τ.1 ω).untopA ω‖ₑ := by simp[stoppedValue]
+      ‖stoppedValue X τ.val ω‖ₑ ≤ supX_t ω :=
+    calc ‖stoppedValue X τ.val ω‖ₑ
+    _ = ‖X (τ.val ω).untopA ω‖ₑ := by simp[stoppedValue]
     _ ≤ supX_t ω := by
-      refine le_iSup_of_le (τ.1 ω).untopA (le_iSup_of_le ?_ le_rfl)
-      exact (WithTop.untopA_le_iff (ne_of_lt (lt_of_le_of_lt (τ.2.2 ω) (by simp)))).mpr
-        (τ.2.2 ω)
+      refine le_iSup_of_le (τ.val ω).untopA (le_iSup_of_le ?_ le_rfl)
+      exact (WithTop.untopA_le_iff (ne_of_lt (lt_of_le_of_lt (τ.property.2 ω) (by simp)))).mpr
+        (τ.property.2 ω)
   -- apply domination lemma with p = 1
   exact uniformIntegrable_of_dominated_enorm_singleton hY mX (fun τ ↦ ae_of_all _ (hDom τ))
 
@@ -599,32 +603,33 @@ lemma ClassDL.locally_classD [SecondCountableTopology ι] [PseudoMetrizableSpace
     exact fun _ _ h => WithTop.coe_le_coe.mpr (hv1 h)
   · refine IsStronglyProgressive.stoppedProcess (fun t => ?_) (by simp [isStoppingTime_const])
     by_cases hb : ⊥ < (v n : WithTop ι)
-    · simp [hb, hX.1 t]
+    · simp [hb, hX.isStronglyProgressive t]
     · simp [hb, stronglyMeasurable_const]
   · let A := {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≠ ⊤}
     let Y := fun T : A ↦ stoppedValue (stoppedProcess X (fun _ ↦ v n)) T
     refine uniformIntegrable_of_dominated (Y := Y) ?_ (fun T => ?_) (fun T => ?_)
     · let B := {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ v n}
-      let f : A → B := fun T => ⟨T.1 ⊓ (fun ω => ↑(v n)), ⟨T.2.1.min_const (v n), by simp⟩⟩
+      let f : A → B := fun T => ⟨T.val ⊓ (fun ω => ↑(v n)), ⟨T.property.1.min_const (v n), by simp⟩⟩
       have : Y = (fun T : B ↦ stoppedValue X T) ∘ f := by
         ext T
-        exact stoppedValue_stoppedProcess_apply (T.2.2 _)
+        exact stoppedValue_stoppedProcess_apply (T.property.2 _)
       rw [this]
-      exact UniformIntegrable.comp (hX.2 (v n)) f
+      exact UniformIntegrable.comp (hX.uniformIntegrable (v n)) f
     · by_cases hb : ⊥ < (v n : WithTop ι)
       · simp only [hb, Set.ofPred_true, Set.indicator_univ, ne_eq, Set.mem_ofPred_eq]
         refine AEStronglyMeasurable.congr ?_ (stoppedValue_stoppedProcess_ae_eq ?_).symm
         · refine (StronglyMeasurable.mono ?_ (𝓕.le' (v n))).aestronglyMeasurable
-          refine stronglyMeasurable_stoppedValue_of_le hX.1 ((T.2.1).min_const _) (fun ω => ?_)
+          refine stronglyMeasurable_stoppedValue_of_le hX.isStronglyProgressive
+              ((T.property.1).min_const _) (fun ω => ?_)
           grind
-        · exact ae_of_all P T.2.2
+        · exact ae_of_all P T.property.2
       · unfold stoppedValue
         simp only [hb, Set.ofPred_false, Set.indicator_empty, ne_eq, Set.mem_ofPred_eq,
           stoppedProcess_const]
         fun_prop
     · by_cases hb : ⊥ < (v n : WithTop ι)
-      · simpa [hb, Y] using ⟨T.1, T.2, ae_of_all P fun ω => rfl.le⟩
-      · simpa [hb, Y, stoppedValue] using ⟨T.1, T.2⟩
+      · simpa [hb, Y] using ⟨T.val, T.property, ae_of_all P fun ω => rfl.le⟩
+      · simpa [hb, Y, stoppedValue] using ⟨T.val, T.property⟩
 
 lemma locally_classD_of_locally_classDL {ι : Type*} [ConditionallyCompleteLinearOrderBot ι]
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι]
@@ -648,7 +653,7 @@ lemma sup_stoppedProcess_leastGE_le
   have bound1 (i : ι) (hi : i < τ ω) : ‖X i ω‖ ≤ K := by
     by_contra! h
     have := Exists.intro i (p := fun j => ⊥ ≤ j ∧ ‖X j ω‖ ∈ Set.Ici K) ⟨by simp, by grind⟩
-    simp_all only [leastGE, hittingAfter, bot_le, Set.mem_Ici, true_and, ↓reduceIte,
+    simp_all only [leastGE, Function.hittingAfter_def, bot_le, Set.mem_Ici, true_and, ↓reduceIte,
       WithTop.coe_lt_coe, τ]
     have := csInf_le (OrderBot.bddBelow {j | K ≤ ‖X j ω‖}) h.le
     grind
@@ -712,10 +717,10 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
   have hY1 : StronglyAdapted 𝓕 Y := hX2.stronglyAdapted.norm
   have hY2 : ∀ (ω : Ω), IsCadlag (Y · ω) := by
     refine fun ω ↦ ⟨?_, fun i ↦ ?_⟩
-    · exact (hX1 ω).1.continuous_comp continuous_norm
-    · obtain ⟨l, hl⟩ := (hX1 ω).2 i
+    · exact (hX1 ω).isRightContinuous.continuous_comp continuous_norm
+    · obtain ⟨l, hl⟩ := (hX1 ω).tendsto_nhdsLT i
       exact ⟨‖l‖, (continuous_norm.tendsto l).comp hl⟩
-  let τ : ℕ → Ω → WithTop ι := (fun n ↦ hittingAfter Y (Set.Ici n) ⊥)
+  let τ : ℕ → Ω → WithTop ι := fun n ↦ leastGE Y n
   have hτ : IsLocalizingSequence 𝓕 τ P := isLocalizingSequence_leastGE 𝓕 hY1 hY2
   refine ⟨τ, hτ, fun n ↦ ?_⟩
   have hX4 := fun (t : ι) (ω : Ω) ↦ sup_stoppedProcess_leastGE_le (X := X) t n (by simp) ω
@@ -723,8 +728,8 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
   let Xs : ι → Ω → E := (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))
   have hX1s : ∀ ω,  IsCadlag fun t ↦ Xs t ω := isStable_isCadlag X (hX1) (τ n) (hτ.isStoppingTime n)
   let rhs := fun (t : ι) (ω : Ω) ↦
-    ↑n + {ω | hittingAfter (fun t ω ↦ ‖X t ω‖) (Set.Ici ↑n) ⊥ ω ≤ ↑t}.indicator
-    (fun ω ↦ ‖stoppedValue X (hittingAfter (fun t ω ↦ ‖X t ω‖) (Set.Ici ↑n) ⊥) ω‖) ω
+    ↑n + {ω | leastGE (fun t ω ↦ ‖X t ω‖) (n : ℝ) ω ≤ ↑t}.indicator
+    (fun ω ↦ ‖stoppedValue X (leastGE (fun t ω ↦ ‖X t ω‖) (n : ℝ)) ω‖) ω
   constructor
   · refine IsStronglyProgressive.hasStronglyMeasurableSupProcess (𝓕 := 𝓕) P ?_
     exact isStable_isStronglyProgressive (ι := ι) (E := E) X hX2 (τ n) (hτ.isStoppingTime n)
@@ -733,7 +738,7 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
     let σ : Ω → WithTop ι := (τ n) ⊓ (fun _ ↦ t : Ω → WithTop ι)
     have hσ : IsStoppingTime 𝓕 σ := (hτ.isStoppingTime n).min (isStoppingTime_const 𝓕 t)
     have hσ_le : σ ≤ (fun _ ↦ t : Ω → WithTop ι) := inf_le_right
-    refine Integrable.mono_enorm (g := dom) ?_ ?_ ?_
+    refine Integrable.mono_eNorm (g := dom) ?_ ?_ ?_
     · change Integrable ((fun ω : Ω ↦ (n : ℝ)) + (fun ω ↦ ‖stoppedValue X (τ n ⊓ fun x ↦ ↑t) ω‖)) P
       exact (integrable_const (n : ℝ)).add (hX3 σ t hσ hσ_le).norm
     · apply StronglyMeasurable.aestronglyMeasurable
@@ -751,7 +756,7 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
           rintro _ ⟨u, rfl⟩
           simp only [stoppedProcess, Set.mem_image]
           refine ⟨((τ n ⊓ fun _ ↦ ↑u) ω).untopA, ⟨bot_le, ?_ ⟩, by rw [min_comm, Pi.inf_apply]⟩
-          · apply le_trans _ u.2
+          · apply le_trans _ u.property
             rw [WithTop.untopA_eq_untop, WithTop.untop_le_iff]
             · exact inf_le_right
             · exact ne_top_of_le_ne_top (WithTop.coe_ne_top) inf_le_right
@@ -805,11 +810,11 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
         rw [iSup_subtype']
         simp only [iSup_le_iff, Subtype.forall]
         intro s hs
-        rw [← enorm_norm, Real.enorm_of_nonneg]
+        rw [← eNorm_norm, Real.eNorm_of_nonneg]
         · exact ENNReal.ofReal_le_ofReal <| h_val_le_rhs s hs
         · exact norm_nonneg (stoppedProcess X (τ n) s ω)
       _ ≤ ENNReal.ofReal (dom ω) := ENNReal.ofReal_le_ofReal h_rhs_le_dom
-      _ ≤ ‖dom ω‖ₑ := by rw [← Real.enorm_of_nonneg <| h_LE ω]
+      _ ≤ ‖dom ω‖ₑ := by rw [← Real.eNorm_of_nonneg <| h_LE ω]
 
 /-- A càdlàg process of class DL has locally integrable supremum. -/
 lemma ClassDL.hasLocallyIntegrableSup {ι : Type*} [Nonempty ι]
@@ -819,8 +824,8 @@ lemma ClassDL.hasLocallyIntegrableSup {ι : Type*} [Nonempty ι]
     (hX1 : ∀ ω, IsCadlag (X · ω)) (hX2 : ClassDL X 𝓕 P) [𝓕.IsComplete P] [𝓕.IsRightContinuous]
     [IsFiniteMeasure P] :
     HasLocallyIntegrableSup X 𝓕 P :=
-  hasLocallyIntegrableSup_of_integrable_stoppedValue hX1 hX2.1 fun σ t hσ hσt ↦
-    memLp_one_iff_integrable.mp ((hX2.2 t).memLp ⟨σ, hσ, hσt⟩)
+  hasLocallyIntegrableSup_of_integrable_stoppedValue hX1 hX2.isStronglyProgressive fun σ t hσ hσt ↦
+    memLp_one_iff_integrable.mp ((hX2.uniformIntegrable t).memLp one_ne_zero ⟨σ, hσ, hσt⟩)
 
 end LinearOrder
 
@@ -934,7 +939,7 @@ lemma lintegral_iSup_lt_top_of_classD [IsFiniteMeasure P] {X M A : ι → Ω →
     (hXMA : X = M + A) (hM : Martingale M 𝓕 P) (hAm : ∀ ω, Monotone (A · ω)) (hA0 : A ⊥ = 0) :
     ∫⁻ ω, ⨆ t, ‖A t ω‖ₑ ∂P < ∞ := by
   have hX_int (t : ι) : Integrable (X t) P :=
-    memLp_one_iff_integrable.1 (hD.uniformIntegrable'.memLp t)
+    memLp_one_iff_integrable.1 (hD.uniformIntegrable'.memLp one_ne_zero t)
   have hA : StronglyAdapted 𝓕 A := by
     rw [show A = X - M by rw [hXMA]; abel]
     exact hD.isStronglyProgressive.stronglyAdapted.sub hM.stronglyAdapted
@@ -942,7 +947,7 @@ lemma lintegral_iSup_lt_top_of_classD [IsFiniteMeasure P] {X M A : ι → Ω →
   have hA_nonneg (t : ι) (ω : Ω) : 0 ≤ A t ω := by
     simpa [hA0] using hAm ω (bot_le : ⊥ ≤ t)
   have h_enorm_le {s t : ι} (hst : s ≤ t) (ω : Ω) : ‖A s ω‖ₑ ≤ ‖A t ω‖ₑ := by
-    rw [Real.enorm_of_nonneg (hA_nonneg s ω), Real.enorm_of_nonneg (hA_nonneg t ω)]
+    rw [Real.eNorm_of_nonneg (hA_nonneg s ω), Real.eNorm_of_nonneg (hA_nonneg t ω)]
     exact ENNReal.ofReal_le_ofReal (hAm ω hst)
   have h_sup (ω : Ω) : ⨆ t, ‖A t ω‖ₑ = ⨆ n, ‖A (T n) ω‖ₑ := by
     refine le_antisymm (iSup_le fun t ↦ ?_) (iSup_le fun n ↦ le_iSup (fun t ↦ ‖A t ω‖ₑ) _)
@@ -959,22 +964,22 @@ lemma lintegral_iSup_lt_top_of_classD [IsFiniteMeasure P] {X M A : ι → Ω →
       rw [hA_eq, integral_sub' (hX_int t) (hM.integrable t), ← h_mart, hM_bot]
     calc ∫⁻ ω, ‖A t ω‖ₑ ∂P = ENNReal.ofReal (∫ ω, A t ω ∂P) := by
           rw [ofReal_integral_eq_lintegral_ofReal hA_int (ae_of_all _ (hA_nonneg t))]
-          exact lintegral_congr fun ω ↦ Real.enorm_of_nonneg (hA_nonneg t ω)
+          exact lintegral_congr fun ω ↦ Real.eNorm_of_nonneg (hA_nonneg t ω)
       _ ≤ ENNReal.ofReal (‖∫ ω, X t ω ∂P‖ + ‖∫ ω, X ⊥ ω ∂P‖) := by
           refine ENNReal.ofReal_le_ofReal ?_
           rw [h_eq, Real.norm_eq_abs, Real.norm_eq_abs]
           linarith [le_abs_self (∫ ω, X t ω ∂P), neg_abs_le (∫ ω, X ⊥ ω ∂P)]
       _ = ‖∫ ω, X t ω ∂P‖ₑ + ‖∫ ω, X ⊥ ω ∂P‖ₑ := by
           rw [ENNReal.ofReal_add (norm_nonneg _) (norm_nonneg _), ofReal_norm, ofReal_norm]
-      _ ≤ _ := add_le_add (enorm_integral_le_lintegral_enorm _)
-          (enorm_integral_le_lintegral_enorm _)
+      _ ≤ _ := add_le_add (eNorm_integral_le_lintegral_eNorm _)
+          (eNorm_integral_le_lintegral_eNorm _)
   -- a uniform bound on `E[|X_t|]`, from the uniform integrability of `X`
-  obtain ⟨-, C, hC⟩ := hD.uniformIntegrable'
+  obtain ⟨C, hC⟩ := hD.uniformIntegrable'.exists_eLpNorm_le
   have hC' (t : ι) : ∫⁻ ω, ‖X t ω‖ₑ ∂P ≤ C := by
-    rw [← eLpNorm_one_eq_lintegral_enorm (hX_int t).aestronglyMeasurable]
+    rw [← eLpNorm_one_eq_lintegral_eNorm (hX_int t).aestronglyMeasurable]
     exact hC t
   simp_rw [h_sup]
-  rw [lintegral_iSup (fun n ↦ ((hA (T n)).mono (𝓕.le _)).measurable.enorm)
+  rw [lintegral_iSup (fun n ↦ ((hA (T n)).mono (𝓕.le _)).measurable.eNorm)
     fun n m hnm ω ↦ h_enorm_le (hT_mono hnm) ω]
   refine (iSup_le fun n ↦ (h_int (T n)).trans (add_le_add (hC' _) (hC' _))).trans_lt ?_
   exact ENNReal.add_lt_top.2 ⟨ENNReal.coe_lt_top, ENNReal.coe_lt_top⟩
@@ -1007,7 +1012,7 @@ lemma hasIntegrableSup_of_lintegral_iSup_lt_top (P : Measure Ω) [IsFiniteMeasur
   have h_sup := (hX.isStronglyProgressive_of_rightContinuous hXc).hasStronglyMeasurableSupProcess P
   refine ⟨h_sup, fun t ↦ ⟨(h_sup.comp_measurable
     (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
-  simp only [HasFiniteIntegral, enorm_eq_self]
+  simp only [HasFiniteIntegral, eNorm_eq_self]
   exact (lintegral_mono fun ω ↦ iSup₂_le fun s _ ↦ le_iSup (fun s ↦ ‖X s ω‖ₑ) s).trans_lt h
 
 variable [IsFiniteMeasure P] [𝓕.IsComplete P]
@@ -1019,13 +1024,14 @@ lemma classD_of_lintegral_iSup_lt_top {A : ι → Ω → E}
     ClassD A 𝓕 P := by
   have hY : MemLp (fun ω ↦ ⨆ t, ‖A t ω‖ₑ) 1 P :=
     memLp_one_iff_integrable.2 ⟨(measurable_iSup_enorm P hA hAc).aestronglyMeasurable,
-      by simpa [HasFiniteIntegral, enorm_eq_self] using h⟩
+      by simpa [HasFiniteIntegral, eNorm_eq_self] using h⟩
   have hprog := hA.isStronglyProgressive_of_rightContinuous hAc
   refine classD_of_uniformIntegrable_bounded_stoppingTime
     (uniformIntegrable_of_dominated_enorm_singleton hY (fun τ ↦ ?_)
       fun τ ↦ ae_of_all _ fun ω ↦ le_iSup (fun t ↦ ‖A t ω‖ₑ) _) hprog
-  obtain ⟨t, ht⟩ := τ.2.2
-  exact ((stronglyMeasurable_stoppedValue_of_le hprog τ.2.1 ht).mono (𝓕.le t)).aestronglyMeasurable
+  obtain ⟨t, ht⟩ := τ.property.2
+  exact ((stronglyMeasurable_stoppedValue_of_le hprog τ.property.1 ht).mono
+    (𝓕.le t)).aestronglyMeasurable
 
 /-- A process with locally integrable supremum minus its initial value has locally integrable
 supremum. -/
@@ -1047,14 +1053,14 @@ lemma HasLocallyIntegrableSup.sub_bot {A : ι → Ω → E} (hAi : HasLocallyInt
     (measurable_const.prodMk measurable_id)).aestronglyMeasurable, ?_⟩⟩
   have h_fin : ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P < ∞ := by
     have h_fin' := ((h n).2 t).2
-    simp only [HasFiniteIntegral, enorm_eq_self] at h_fin'
+    simp only [HasFiniteIntegral, eNorm_eq_self] at h_fin'
     exact h_fin'
   have h_le (ω : Ω) : ⨆ s ≤ t, ‖Y s ω - Y ⊥ ω‖ₑ ≤ 2 * ⨆ s ≤ t, ‖Y s ω‖ₑ := by
     refine iSup₂_le fun s hs ↦ ?_
     rw [two_mul]
-    exact enorm_sub_le.trans (add_le_add (le_iSup₂ (f := fun s _ ↦ ‖Y s ω‖ₑ) s hs)
+    exact eNorm_sub_le.trans (add_le_add (le_iSup₂ (f := fun s _ ↦ ‖Y s ω‖ₑ) s hs)
       (le_iSup₂ (f := fun s _ ↦ ‖Y s ω‖ₑ) ⊥ bot_le))
-  simp only [HasFiniteIntegral, enorm_eq_self, Pi.sub_apply]
+  simp only [HasFiniteIntegral, eNorm_eq_self, Pi.sub_apply]
   calc ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω - Y ⊥ ω‖ₑ ∂P ≤ ∫⁻ ω, 2 * ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P := lintegral_mono h_le
     _ = 2 * ∫⁻ ω, ⨆ s ≤ t, ‖Y s ω‖ₑ ∂P := lintegral_const_mul' _ _ (by simp)
     _ < ∞ := ENNReal.mul_lt_top (by simp) h_fin
@@ -1081,7 +1087,7 @@ lemma locally_monotone_lintegral_iff {A : ι → Ω → ℝ} (hA : StronglyAdapt
       refine ⟨τ, hτ, fun n ↦ ⟨?_, ?_⟩⟩
       · filter_upwards [h_mono] with ω hω using hω.stoppedProcess_indicator _ _
       · have h_int := ((h n).2 ⊤).2
-        simp only [HasFiniteIntegral, enorm_eq_self] at h_int
+        simp only [HasFiniteIntegral, eNorm_eq_self] at h_int
         refine (lintegral_mono fun ω ↦ iSup_le fun t ↦ ?_).trans_lt h_int
         exact le_iSup₂_of_le t le_top le_rfl
     have := NoTopOrder.to_noMaxOrder ι
@@ -1099,7 +1105,7 @@ lemma locally_monotone_lintegral_iff {A : ι → Ω → ℝ} (hA : StronglyAdapt
           stopIndicator (fun ω ↦ min (τ n ω) (T n)) (stopIndicator (τ n) A) := by
         rw [stopIndicator_stopIndicator, inf_eq_left.2 fun ω ↦ min_le_left _ _]
       have h_int := ((h n).2 (T n)).2
-      simp only [HasFiniteIntegral, enorm_eq_self] at h_int
+      simp only [HasFiniteIntegral, eNorm_eq_self] at h_int
       refine (lintegral_mono fun ω ↦ iSup_le fun t ↦ ?_).trans_lt h_int
       rw [h_eq]
       exact enorm_stopIndicator_le_biSup (min_le_right _ _) t

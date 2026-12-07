@@ -46,7 +46,7 @@ lemma StronglyAdapted.isStronglyProgressive_of_rightContinuous {𝓕 : Filtratio
   let v (n : ℕ) := Finset.orderEmbOfFin (r n) rfl
   let f (n : ℕ) : Fin (r n).card → Set (Iic t × Ω) := fun i =>
     if h0 : i = ⟨0, by simp [r]⟩ then Iic (v n i) ×ˢ univ
-    else Ioc (v n ⟨i.val - 1, lt_trans (Nat.sub_one_lt (fun h => h0 (Fin.eq_of_val_eq h))) i.2⟩)
+    else Ioc (v n ⟨i.val - 1, lt_trans (Nat.sub_one_lt (fun h => h0 (Fin.eq_of_val_eq h))) i.isLt⟩)
       (v n i) ×ˢ univ
   have hav (a : Iic t × Ω) (n : ℕ) : a.1 ≤ v n ⟨(r n).card - 1, Nat.sub_one_lt (by simp [r])⟩ := by
     have l : v n ⟨(r n).card - 1, Nat.sub_one_lt (by simp [r])⟩ = ⟨t, le_rfl⟩ := by
@@ -55,7 +55,7 @@ lemma StronglyAdapted.isStronglyProgressive_of_rightContinuous {𝓕 : Filtratio
         Finset.mem_image, Finset.mem_range, comp_apply]
       exact ⟨⟨k, by linarith, by simp [hk]⟩, fun a ha _ => ha⟩
     simp only [l, ge_iff_le]
-    exact mem_Iic.mp a.1.2
+    exact mem_Iic.mp a.1.property
   have disj (n : ℕ) : Pairwise (Disjoint on (f n)) := by
     simp only [pairwise_disjoint_on]
     intro i j hij
@@ -153,9 +153,9 @@ lemma StronglyAdapted.isStronglyProgressive_of_rightContinuous {𝓕 : Filtratio
           -- isolated from right), so it intersects with d. Denote this point of intersection by
           -- e. e = u N, so it is also equal to (v n) M for all n ≥ N and some M : Fin n.
           -- As a.1 ≤ e = (v N) M, w n ≤ e = (v n) M < ep.
-          have NVa : Subtype.val ⁻¹' V ∈ 𝓝 a.1 := (hoV.preimage continuous_subtype_val).mem_nhds
+          have NVa : Subtype.val ⁻¹' V ∈ 𝓝 a.1 := (hoV.preimage continuous_subtypeVal).mem_nhds
             (by simp [hV])
-          have altt : a.1 < ⟨t, le_rfl⟩ := LE.le.lt_of_ne' a.1.2 (fun h =>
+          have altt : a.1 < ⟨t, le_rfl⟩ := LE.le.lt_of_ne' a.1.property (fun h =>
             by rw [← h] at has; exact has tmems)
           obtain ⟨ep, hep⟩ := exists_Ico_subset_of_mem_nhds NVa (Exists.intro ⟨t, le_rfl⟩ altt)
           have : (Ioo a.1 ep).Nonempty := by
@@ -172,7 +172,7 @@ lemma StronglyAdapted.isStronglyProgressive_of_rightContinuous {𝓕 : Filtratio
           suffices w n ∈ Subtype.val '' Ico a.1 ep from by
             rw [← image_subset_iff] at hep
             exact hep.2 this
-          simp only [image_subtype_val_Ico, mem_Ico]
+          simp only [image_subtypeVal_Ico, mem_Ico]
           refine ⟨lem1 n, ?_⟩
           suffices w n ≤ e from lt_of_le_of_lt this he.1.2
           have hev : e ∈ univ.image (v n) := by simpa [v, r] using ⟨N, by linarith, by simp [hN]⟩

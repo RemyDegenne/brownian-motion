@@ -57,7 +57,7 @@ lemma measurable_eVariationOn_of_countable {s : Set ι}
       ((countable_pi fun _ ↦ hs).mono fun _ hu ↦ hu.2)
   refine Measurable.iSup fun p ↦ Finset.measurable_sum _ fun i _ ↦ ?_
   exact (continuous_edist.comp_stronglyMeasurable
-    ((hX _ (p.2.2 i.succ)).prodMk (hX _ (p.2.2 i.castSucc)))).measurable
+    ((hX _ (p.property.2 i.succ)).prodMk (hX _ (p.property.2 i.castSucc)))).measurable
 
 /-- The variation process of `X` from the starting time `a`. -/
 noncomputable def variationProcess (X : ι → Ω → E) (a : ι) : ι → Ω → ℝ :=
@@ -133,7 +133,7 @@ lemma measurable_eVariationOn_of_continuousWithinAt_Ioi [OrderTopology ι]
     obtain ⟨d, hdc, hdd⟩ := exists_countable_dense s
     refine ⟨d ∪ {x : s | 𝓝[>] x = ⊥}, hdd.mono subset_union_left, hdc.union ?_, subset_union_right⟩
     have hsub : {x : s | 𝓝[>] x = ⊥} ⊆ Subtype.val ⁻¹' {x ∈ s | 𝓝[s ∩ Ioi x] x = ⊥} :=
-      fun x hx ↦ ⟨x.2, (nhdsGT_subtype_eq_bot_iff x.2).1 hx⟩
+      fun x hx ↦ ⟨x.property, (nhdsGT_subtype_eq_bot_iff x.property).1 hx⟩
     exact ((countable_setOfPred_isolated_right_within).preimage Subtype.val_injective).mono hsub
   simp only [fun ω ↦ eVariationOn_eq_comp_val_of_dense_Ioi ht hts (hcont ω)]
   exact measurable_eVariationOn_of_countable (htc.image _) fun i hi ↦ hX i

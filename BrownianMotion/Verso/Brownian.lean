@@ -22,7 +22,7 @@ variable {I : Finset ℝ≥0} {s t : ℝ≥0} {ω : Ω}
 
 -- ANCHOR: Measures
 example (I : Finset ℝ≥0) :
-  brownianCovMatrix I = Matrix.of fun s t ↦ min s.1 t.1 := rfl
+  brownianCovMatrix I = Matrix.of fun s t ↦ min s.val t.val := rfl
 
 example (I : Finset ℝ≥0) :
     gaussianProjectiveFamily I =
@@ -49,7 +49,7 @@ example (s t : ℝ≥0) : cov[B s, B t] = min s t :=
   covariance_brownian s t
 
 example (s t : ℝ≥0) :
-    HasLaw (B s - B t) (gaussianReal 0 (nndist s t)) :=
+    HasLaw (B s - B t) (gaussianReal 0 (nnDist s t)) :=
   hasLaw_brownian_sub
 
 example (I : Finset ℝ≥0) :

@@ -74,12 +74,8 @@ lemma MeasurableEquiv.coe_toLp_symm_eq {ι : Type*} :
     ⇑(MeasurableEquiv.toLp 2 (ι → ℝ)).symm = ⇑(EuclideanSpace.equiv ι ℝ) := rfl
 
 @[simp]
-lemma zero_mem_parallelepiped {ι E : Type*} [Fintype ι] [AddCommGroup E] [Module ℝ E] {v : ι → E} :
-    0 ∈ parallelepiped v := ⟨0, by simp, by simp⟩
-
-@[simp]
 lemma nonempty_parallelepiped {ι E : Type*} [Fintype ι] [AddCommGroup E] [Module ℝ E] {v : ι → E} :
-    (parallelepiped v).Nonempty := ⟨0, zero_mem_parallelepiped⟩
+    (parallelepiped ℝ v).Nonempty := ⟨0, zero_mem_parallelepiped v⟩
 
 @[simp, nontriviality]
 lemma volume_of_nonempty_of_subsingleton {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
@@ -222,7 +218,7 @@ lemma MeasureTheory.Measure.addHaar_closedEBall_center {E : Type*} [SeminormedAd
     μ (closedEBall x r) = μ (closedEBall (0 : E) r) := by
   have : closedEBall (0 : E) r = (x + ·) ⁻¹' closedEBall x r := by
     ext y
-    simp [edist_eq_enorm_sub]
+    simp [eDist_eq_eNorm_sub]
   rw [this, measure_preimage_add]
 
 /-- The measure of a closed ball of radius `r` for an additive Haar measure in dimension `d` is

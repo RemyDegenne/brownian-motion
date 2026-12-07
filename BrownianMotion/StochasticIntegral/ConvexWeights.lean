@@ -72,7 +72,7 @@ lemma eLpNorm_weights_sum_le {μ : Measure Ω} (w : StdSimplex ℝ ℕ)
         eLpNorm_sum_le le_rfl
     _ ≤ ∑ m ∈ w.weights.support, ENNReal.ofReal (w.weights m) * B :=
         Finset.sum_le_sum fun m _ ↦ by
-          rw [eLpNorm_const_smul, Real.enorm_eq_ofReal (w.nonneg m)]
+          rw [eLpNorm_const_smul, Real.eNorm_eq_ofReal (w.nonneg m)]
           exact mul_le_mul_right (hB m) _
     _ = B := by
         rw [← Finset.sum_mul, ← ENNReal.ofReal_sum_of_nonneg fun m _ ↦ w.nonneg m,

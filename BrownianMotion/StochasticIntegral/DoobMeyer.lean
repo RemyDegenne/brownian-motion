@@ -224,7 +224,7 @@ def meshFiltration {ι Ω : Type*} [TopologicalSpace ι] [SecondCountableTopolog
     [OrderBot ι] [OrderTop ι] [OrderTopology ι] {mΩ : MeasurableSpace Ω} (𝓕 : Filtration ι mΩ)
     (n : ℕ) :
     Filtration (mesh ι n) mΩ :=
-  𝓕.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+  𝓕.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
 
 instance sigmaFiniteFiltration_meshFiltration {ι Ω : Type*} [TopologicalSpace ι]
     [SecondCountableTopology ι] [LinearOrder ι] [OrderBot ι] [OrderTop ι] [OrderTopology ι]
@@ -406,7 +406,7 @@ lemma predictableSeqTop_eq_zero_of_martingale {ι Ω E : Type*} [TopologicalSpac
     predictableSeqTop S 𝓕 P n =ᵐ[P] 0 := by
   simp only [predictableSeqTop, meshFiltration]
   apply predictablePart_eq_zero_of_martingale _ ⊤
-  exact (hS.indexComap (Subtype.mono_coe (· ∈ (mesh ι n))))
+  exact (hS.indexComap (Subtype.val_monotone (· ∈ (mesh ι n))))
 
 /-- Sequence of terminal values of the martingale part. -/
 noncomputable def martingaleSeqTop {ι Ω E : Type*} [TopologicalSpace ι] [SecondCountableTopology ι]
@@ -435,7 +435,7 @@ lemma martingaleSeqTop_eq_self_of_martingale {ι Ω E : Type*} [TopologicalSpace
     martingaleSeqTop S 𝓕 P n =ᵐ[P] S ⊤ := by
   simp only [martingaleSeqTop, meshFiltration]
   apply martingalePart_eq_self_of_martingale _ ⊤
-  exact (hS.indexComap (Subtype.mono_coe (· ∈ (mesh ι n))))
+  exact (hS.indexComap (Subtype.val_monotone (· ∈ (mesh ι n))))
 
 /-- If `S = 0` a.e., then the martingale part’s terminal value equals the negative of the
 predictable part’s terminal value. -/
@@ -508,15 +508,15 @@ noncomputable def tauMesh {ι Ω : Type*} [TopologicalSpace ι] [SecondCountable
     [LinearOrder ι] [OrderBot ι] [OrderTop ι] [OrderTopology ι] {mΩ : MeasurableSpace Ω}
     (S : ι → Ω → ℝ) (𝓕 : Filtration ι mΩ) (P : Measure Ω) (n : ℕ) (c : ℝ) :
     Ω → WithTop (mesh ι n) :=
-  fun ω ↦ (((hittingBtwn (fun (t : mesh ι n) ω ↦
+  fun ω ↦ (((Function.hittingBtwn (fun (t : mesh ι n) ↦
     (predictablePart (S ∘ Subtype.val) (meshFiltration 𝓕 n) P) (succ t) ω) (Set.Ioi c)
-    ⊥ ⊤ ω) : mesh ι n) : WithTop (mesh ι n))
+    ⊥ ⊤) : mesh ι n) : WithTop (mesh ι n))
 
 lemma tauMesh_le_top {ι Ω : Type*} [TopologicalSpace ι] [SecondCountableTopology ι]
     [LinearOrder ι] [OrderBot ι] [OrderTop ι] [OrderTopology ι] {mΩ : MeasurableSpace Ω}
     (S : ι → Ω → ℝ) (𝓕 : Filtration ι mΩ) (P : Measure Ω) (n : ℕ) (c : ℝ) (ω : Ω) :
     tauMesh S 𝓕 P n c ω ≤ (⊤ : mesh ι n) :=
-  WithTop.coe_le_coe.2 (hittingBtwn_le ω)
+  WithTop.coe_le_coe.2 (Function.hittingBtwn_le _ _ _ _)
 
 /-- The stopped valued of the predictable part with respect to `τₙ(c)` is less than or equal to
 `c`. -/
@@ -528,13 +528,13 @@ lemma stoppedValue_predictablePart_tauMesh_le {ι Ω : Type*} [TopologicalSpace 
       (tauMesh S 𝓕 P n c) ≤ fun _ ↦ c := by
   intro ω
   let A := predictablePart (S ∘ Subtype.val) (meshFiltration 𝓕 n) P
-  let τ := hittingBtwn (fun t ω ↦ A (succ t) ω) (Set.Ioi c) ⊥ ⊤ ω
+  let τ := Function.hittingBtwn (fun t ↦ A (succ t) ω) (Set.Ioi c) ⊥ ⊤
   change A τ ω ≤ c
   by_cases hτ_bot : τ = ⊥
   · simpa [A, hτ_bot] using hc
   · have hpred_lt : pred τ < τ := (pred_lt_iff_ne_bot).2 hτ_bot
     have hnot_min : ¬ IsMin τ := by simpa [isMin_iff_eq_bot] using hτ_bot
-    simpa [succ_pred_of_not_isMin hnot_min] using notMem_of_lt_hittingBtwn hpred_lt bot_le
+    simpa [succ_pred_of_not_isMin hnot_min] using Function.notMem_of_lt_hittingBtwn bot_le hpred_lt
 
 /-- If `f` is strongly measurable with respect to `𝓕 i`, then the process equal to `f` on
 `(i, ∞)` and to `0` elsewhere is strongly measurable for the predictable σ-algebra. -/
@@ -658,21 +658,21 @@ lemma MeasureTheory.Submartingale.tauMesh_lt_top_eq_lt_predictableSeqTop {ι Ω 
     {ω | tauMesh S 𝓕 P n c ω < (⊤ : mesh ι n)} =ᵐ[P] {ω | c < predictableSeqTop S 𝓕 P n ω} := by
   refine eventuallyEqSet_iff.2 ?_
   have hs_mesh : Submartingale (S ∘ Subtype.val) (meshFiltration 𝓕 n) P :=
-    hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+    hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
   filter_upwards [hs_mesh.monotone_predictablePart_ae] with ω hmono
   let A : mesh ι n → Ω → ℝ := _root_.predictablePart (S ∘ Subtype.val) (meshFiltration 𝓕 n) P
   by_cases htop_bot : (⊤ : mesh ι n) = ⊥
   · simp [tauMesh, predictableSeqTop, htop_bot, hc]
   · refine ⟨fun hω => ?_, fun htop_gt => ?_⟩
-    · simp_all only [tauMesh, WithTop.coe_lt_coe, Std.le_refl, hittingBtwn_lt_iff, Set.Ico_bot,
-        Set.mem_Iio, Set.mem_Ioi, predictableSeqTop]
+    · simp_all only [tauMesh, WithTop.coe_lt_coe, Std.le_refl, Function.hittingBtwn_lt_iff,
+        Set.Ico_bot, Set.mem_Iio, Set.mem_Ioi, predictableSeqTop]
       obtain ⟨j, _, hj⟩ := hω
       exact lt_of_lt_of_le hj (hmono le_top)
     · have hnot_min : ¬ IsMin (⊤ : mesh ι n) := by simpa [isMin_iff_eq_bot] using htop_bot
       have hmem : A (succ (pred ⊤)) ω ∈ Set.Ioi c := by
         simpa [A, succ_pred_of_not_isMin hnot_min, predictableSeqTop] using htop_gt
-      have hhit : hittingBtwn (fun (t : mesh ι n) ω ↦ A (succ t) ω) (Set.Ioi c) ⊥ ⊤ ω < ⊤ := by
-        rw [hittingBtwn_lt_iff ⊤ le_rfl]
+      have hhit : Function.hittingBtwn (fun (t : mesh ι n) ↦ A (succ t) ω) (Set.Ioi c) ⊥ ⊤ < ⊤ := by
+        rw [Function.hittingBtwn_lt_iff le_rfl]
         exact ⟨pred ⊤, ⟨bot_le, (pred_lt_iff_ne_bot).2 htop_bot⟩, hmem⟩
       simpa [tauMesh, A] using hhit
 
@@ -696,7 +696,7 @@ lemma MeasureTheory.Submartingale.integrable_stoppedValue_tauMesh {ι Ω : Type*
     (c : ℝ) :
     Integrable (stoppedValue (S ∘ Subtype.val) (tauMesh S 𝓕 P n c)) P :=
   integrable_stoppedValue (mesh ι n) (isStoppingTime_tauMesh S 𝓕 P n c)
-    (hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))).integrable
+    (hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))).integrable
     (tauMesh_le_top S 𝓕 P n c)
 
 /-- The first estimate before equation 5. -/
@@ -736,8 +736,8 @@ lemma tauMesh_lt_top_subset_of_lt {ι Ω : Type*} [TopologicalSpace ι] [SecondC
     (S : ι → Ω → ℝ) (𝓕 : Filtration ι mΩ) (P : Measure Ω) (n : ℕ) {a b : ℝ} (hab : a ≤ b) :
     {ω | tauMesh S 𝓕 P n b ω < (⊤ : mesh ι n)} ⊆ {ω | tauMesh S 𝓕 P n a ω < (⊤ : mesh ι n)} := by
   simp_all only [tauMesh, WithTop.coe_lt_coe, Set.ofPred_subset_ofPred]
-  exact fun ω hω => (hittingBtwn_anti ((fun t ω ↦ _root_.predictablePart (S ∘ Subtype.val)
-    (meshFiltration 𝓕 n) P (succ t) ω)) ⊥ ⊤ (antitone_Ioi hab) ω).trans_lt hω
+  exact fun ω hω => (Function.hittingBtwn_set_antitone (fun t ↦ _root_.predictablePart
+    (S ∘ Subtype.val) (meshFiltration 𝓕 n) P (succ t) ω) ⊥ ⊤ (antitone_Ioi hab)).trans_lt hω
 
 /-- Stopping the predictable part at the bounded mesh time `τₙ(c)` preserves integrability. -/
 lemma integrable_stoppedValue_predictablePart_tauMesh {ι Ω : Type*} [TopologicalSpace ι]
@@ -784,10 +784,10 @@ lemma second_estimate {ι Ω : Type*} [TopologicalSpace ι]
       refine setIntegral_mono_set ?_ ?_ ?_
       · exact (hpred_int.sub hstopped_pred_int).integrableOn
       · have hs_mesh : Submartingale (S ∘ Subtype.val) (meshFiltration 𝓕 n) P :=
-          hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+          hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
         filter_upwards [ae_restrict_le hs_mesh.monotone_predictablePart_ae] with ω hmono
         simpa [predictableSeqTop, stoppedValue] using hmono le_top
-      · exact (tauMesh_lt_top_subset_of_lt S 𝓕 P n (by linarith)).eventuallyLE
+      · exact LE.le.eventuallySubset (tauMesh_lt_top_subset_of_lt S 𝓕 P n (by linarith))
     _ = ∫ ω in {ω | tauMesh S 𝓕 P n (c / 2) ω < (⊤ : mesh ι n)}, predictableSeqTop S 𝓕 P n ω ∂P -
           ∫ ω in {ω | tauMesh S 𝓕 P n (c / 2) ω < (⊤ : mesh ι n)},
             stoppedValue (predictablePart (S ∘ Subtype.val) (meshFiltration 𝓕 n) P)
@@ -940,7 +940,7 @@ lemma measure_tauMesh_lt_top_le {ι Ω : Type*} [TopologicalSpace ι]
   _ = ENNReal.ofReal (∫ ω, predictableSeqTop S 𝓕 P n ω ∂P) / ENNReal.ofReal c := by
     rw [ofReal_integral_eq_lintegral_ofReal (integrable_predictableSeqTop S 𝓕 P n)]
     have hs_mesh : Submartingale (S ∘ Subtype.val) (meshFiltration 𝓕 n) P :=
-      hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+      hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
     filter_upwards [hs_mesh.predictablePart_nonneg'] with ω hω using hω ⊤
   _ = ENNReal.ofReal (- ∫ ω, S ⊥ ω ∂P) / ENNReal.ofReal c := by
     rw [integral_predictableSeqTop_eq_neg_integral_bot hs.stronglyAdapted hs.integrable hstop n]
@@ -981,7 +981,7 @@ private lemma tendsto_iSup_setIntegral_tauMesh_zero {ι Ω : Type*} [Topological
     {mΩ : MeasurableSpace Ω} {P : Measure Ω} {S : ι → Ω → ℝ} {𝓕 : Filtration ι mΩ}
     [SigmaFiniteFiltration P 𝓕] (hs : Submartingale S 𝓕 P)
     (hd : UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P) (hstop : S ⊤ =ᵐ[P] 0)
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P) (hstop : S ⊤ =ᵐ[P] 0)
     (a : ℝ) (ha : a ≤ 0) (b : ℝ≥0 → ℝ) (hb : Tendsto b atTop atTop) :
     Tendsto (fun c : ℝ≥0 ↦ ⨆ k, ENNReal.ofReal
       (∫ ω in {ω | tauMesh S 𝓕 P k (b c) ω < (⊤ : mesh ι k)},
@@ -1010,9 +1010,9 @@ private lemma tendsto_iSup_setIntegral_tauMesh_zero {ι Ω : Type*} [Topological
     have heLpNorm : eLpNorm ({ω | tauMesh S 𝓕 P k (b c) ω < (⊤ : mesh ι k)}.indicator g) 1 P
         = ENNReal.ofReal (∫ ω in {ω | tauMesh S 𝓕 P k (b c) ω < (⊤ : mesh ι k)}, -g ω ∂P) := by
       rw [eLpNorm_indicator_eq_eLpNorm_restrict (hA_meas c k).nullMeasurableSet,
-        eLpNorm_one_eq_lintegral_enorm
+        eLpNorm_one_eq_lintegral_eNorm
           (hs.integrable_stoppedValue_tauMesh k (b c)).restrict.aestronglyMeasurable,
-        ← ofReal_integral_norm_eq_lintegral_enorm
+        ← ofReal_integral_norm_eq_lintegral_eNorm
           (hs.integrable_stoppedValue_tauMesh k (b c)).restrict]
       congr 1
       refine integral_congr_ae ?_
@@ -1052,14 +1052,14 @@ lemma uniformIntegrable_predictableSeqTop {ι Ω : Type*} [TopologicalSpace ι]
     {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {S : ι → Ω → ℝ}
     {𝓕 : Filtration ι mΩ} (hs : Submartingale S 𝓕 P)
     (hd : UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P) (hstop : S ⊤ =ᵐ[P] 0) :
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P) (hstop : S ⊤ =ᵐ[P] 0) :
     UniformIntegrable (predictableSeqTop S 𝓕 P) 1 P := by
   refine (uniformIntegrable_iff_tendsto_nnReal_iSup_setIntegral_of_nonneg (fun n => ?_)
     (fun n => ?_) (fun n => ?_)).2 ?_
   · exact (stronglyAdapted_predictablePart
       (S ∘ Subtype.val) (meshFiltration 𝓕 n) P).stronglyMeasurable.aestronglyMeasurable
   · have hs_mesh : Submartingale (S ∘ Subtype.val) (meshFiltration 𝓕 n) P :=
-      hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+      hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
     filter_upwards [hs_mesh.predictablePart_nonneg'] with ω hω using hω ⊤
   · exact integrable_predictableSeqTop S 𝓕 P n
   · refine tendsto_of_tendsto_of_tendsto_of_le_of_le' (a := 0) (h := fun c : ℝ≥0 ↦
@@ -1083,7 +1083,7 @@ lemma uniformIntegrable_predictableSeqTop {ι Ω : Type*} [TopologicalSpace ι]
                 ∫ ω in {ω | tauMesh S 𝓕 P k c ω < (⊤ : mesh ι k)},
                   -stoppedValue (S ∘ Subtype.val) (tauMesh S 𝓕 P k c) ω ∂P) := by
           gcongr with k
-          exact equation5' hstop 𝓕 k c.2 hs
+          exact equation5' hstop 𝓕 k c.property hs
         _ = ⨆ k, ENNReal.ofReal
             (∫ ω in {ω | tauMesh S 𝓕 P k (c / 2) ω < (⊤ : mesh ι k)}, (-2) *
               stoppedValue (S ∘ Subtype.val) (tauMesh S 𝓕 P k (c / 2)) ω ∂P) +
@@ -1108,12 +1108,12 @@ lemma uniformIntegrable_stoppedValue_condExp_of_countable_range {ι Ω : Type*} 
     [OrderTop ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
     {𝓕 : Filtration ι mΩ} {ξ : Ω → ℝ} :
     UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue (fun i ↦ P[ξ | 𝓕 i]) τ.1) 1 P := by
+      (Set.range T).Countable}) ↦ stoppedValue (fun i ↦ P[ξ | 𝓕 i]) τ.val) 1 P := by
   have hN : Martingale (fun i ↦ P[ξ | 𝓕 i]) 𝓕 P := martingale_condExp ξ 𝓕 P
-  rw [uniformIntegrable_congr_ae (g := fun τ ↦ P[P[ξ | 𝓕 ⊤] | τ.2.1.measurableSpace]) fun τ ↦
-    hN.stoppedValue_ae_eq_condExp_of_le_const_of_countable_range' τ.2.1
-      (fun ω ↦ WithTop.le_coe_top.2 (τ.2.2.1 ω)) τ.2.2.2]
-  exact integrable_condExp.uniformIntegrable_condExp fun τ ↦ τ.2.1.measurableSpace_le
+  rw [uniformIntegrable_congr_ae (g := fun τ ↦ P[P[ξ | 𝓕 ⊤] | τ.property.1.measurableSpace]) fun τ ↦
+    hN.stoppedValue_ae_eq_condExp_of_le_const_of_countable_range' τ.property.1
+      (fun ω ↦ WithTop.le_coe_top.2 (τ.property.2.1 ω)) τ.property.2.2]
+  exact integrable_condExp.uniformIntegrable_condExp fun τ ↦ τ.property.1.measurableSpace_le
 
 /-- If the stopped values of `S` at finite stopping times with countable range are uniformly
 integrable, then so are those of `S - (fun i ↦ P[S ⊤ | 𝓕 i])`. -/
@@ -1121,9 +1121,9 @@ lemma uniformIntegrable_stoppedValue_sub_condExp_of_countable_range {ι Ω : Typ
     [LinearOrder ι] [OrderTop ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
     {S : ι → Ω → ℝ} {𝓕 : Filtration ι mΩ}
     (hd : UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P) :
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P) :
     UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue (S - fun i ↦ P[S ⊤ | 𝓕 i]) τ.1) 1 P :=
+      (Set.range T).Countable}) ↦ stoppedValue (S - fun i ↦ P[S ⊤ | 𝓕 i]) τ.val) 1 P :=
   hd.sub le_rfl uniformIntegrable_stoppedValue_condExp_of_countable_range
 
 /-- For a process of class D, the stopped values at finite stopping times with countable range are
@@ -1132,9 +1132,9 @@ lemma ProbabilityTheory.ClassD.uniformIntegrable_of_countable_range {ι Ω : Typ
     [OrderTop ι] [MeasurableSpace ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω} {S : ι → Ω → ℝ}
     {𝓕 : Filtration ι mΩ} (hd : ClassD S 𝓕 P) :
     UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P :=
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P :=
   hd.uniformIntegrable.comp fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-    (Set.range T).Countable}) ↦ ⟨τ.1, τ.2.1, τ.2.2.1⟩
+    (Set.range T).Countable}) ↦ ⟨τ.val, τ.property.1, τ.property.2.1⟩
 
 /-- As the terminal values of predictable parts are uniformly integrable, the terminal values of the
 martingale parts are uniformly integrable. -/
@@ -1143,7 +1143,7 @@ lemma uniformIntegrable_martingaleSeqTopAux {ι Ω : Type*} [TopologicalSpace ι
     {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {S : ι → Ω → ℝ}
     {𝓕 : Filtration ι mΩ} (hs : Submartingale S 𝓕 P)
     (hd : UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P) (hstop : S ⊤ =ᵐ[P] 0) :
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P) (hstop : S ⊤ =ᵐ[P] 0) :
     UniformIntegrable (martingaleSeqTop S 𝓕 P) 1 P := by
   rw [uniformIntegrable_congr_ae (martingaleSeqTop_eq_neg_predictableSeqTop 𝓕 hstop)]
   exact (uniformIntegrable_predictableSeqTop hs hd hstop).neg
@@ -1154,7 +1154,7 @@ lemma uniformIntegrable_martingaleSeqTop {ι Ω : Type*} [TopologicalSpace ι]
     {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {S : ι → Ω → ℝ}
     {𝓕 : Filtration ι mΩ}
     (hd : UniformIntegrable (fun (τ : {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ (∀ ω, T ω ≠ ⊤) ∧
-      (Set.range T).Countable}) ↦ stoppedValue S τ.1) 1 P) (hs : Submartingale S 𝓕 P) :
+      (Set.range T).Countable}) ↦ stoppedValue S τ.val) 1 P) (hs : Submartingale S 𝓕 P) :
     UniformIntegrable (martingaleSeqTop S 𝓕 P) 1 P := by
   have h0 : S = S - (fun i => P[S ⊤ | 𝓕 i]) + (fun i => P[S ⊤ | 𝓕 i]) := by simp
   have h1 (i) : Integrable ((S - fun t => P[S ⊤ | 𝓕 t]) i) P :=
@@ -1414,7 +1414,7 @@ lemma exists_strictMono_ae_tendsto_weights_sum_predictableSeqStep (hs : Submarti
       (fun n ↦ ((a n).weights.sum fun m r ↦ r • predictableSeqStep P S 𝓕 m) t) atTop
       (S t - P[M | 𝓕 t]) :=
     tendstoInMeasure_of_tendsto_eLpNorm one_ne_zero
-      (tendsto_eLpNorm_weights_sum_predictableSeqStep hs hM ha0 ha t.2)
+      (tendsto_eLpNorm_weights_sum_predictableSeqStep hs hM ha0 ha t.property)
   obtain ⟨φ, hφ, h⟩ := exists_strictMono_forall_ae_tendsto_of_tendstoInMeasure h_meas
   refine ⟨φ, hφ, ?_⟩
   filter_upwards [h] with ω hω t ht
@@ -1765,7 +1765,7 @@ lemma stoppedValue_predictableSeqStep_meshCeil {n : ℕ} (hτ_ne : ∀ ω, τ ω
     have hpred : ((pred (⟨u, humesh⟩ : mesh ι n) : mesh ι n) : ι) < t := by
       by_contra hcon
       rw [not_lt] at hcon
-      have h2 := meshCeil_le (pred (⟨u, humesh⟩ : mesh ι n)).2
+      have h2 := meshCeil_le (pred (⟨u, humesh⟩ : mesh ι n)).property
         (le_trans (le_of_eq ht.symm) (by exact_mod_cast hcon))
       rw [hcoe, WithTop.coe_le_coe] at h2
       exact absurd (Subtype.coe_le_coe.1 h2) (not_le.2 (pred_lt_iff_ne_bot.2 hu_bot))
@@ -1815,7 +1815,7 @@ lemma integral_stoppedValue_predictableSeqStep [MeasurableSpace ι]
   have hσ_le (ω) : meshCeil n τ ω ≤ ((⊤ : ι) : WithTop ι) := WithTop.le_coe_top.2 (hσ_ne ω)
   have hN : Martingale (martingaleSeqStep P S 𝓕 n) 𝓕 P := martingale_condExp _ _ _
   have hint_S : Integrable (stoppedValue S (meshCeil n τ)) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
   have hint_N : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 n) (meshCeil n τ)) P :=
     hN.integrable_stoppedValue_of_countable_range _ hσ hσ_le (countable_range_meshCeil n τ)
   rw [stoppedValue_predictableSeqStep_meshCeil hτ_ne,
@@ -1842,7 +1842,7 @@ lemma tendsto_integral_stoppedValue_meshCeil
   have hUI : UniformIntegrable (fun n ↦ stoppedValue S (meshCeil n τ)) 1 P :=
     hd.uniformIntegrable.comp fun n ↦ ⟨meshCeil n τ, isStoppingTime_meshCeil hτ n,
       fun ω ↦ meshCeil_ne_top n (hτ_ne ω)⟩
-  have hmem : MemLp (stoppedValue S τ) 1 P := hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩
+  have hmem : MemLp (stoppedValue S τ) 1 P := hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩
   have hae : ∀ᵐ ω ∂P, Tendsto (fun n ↦ stoppedValue S (meshCeil n τ) ω) atTop
       (𝓝 (stoppedValue S τ ω)) := by
     filter_upwards [hc] with ω hcad
@@ -1853,7 +1853,7 @@ lemma tendsto_integral_stoppedValue_meshCeil
     tendsto_Lp_finite_of_tendstoInMeasure le_rfl ENNReal.one_ne_top hUI.aestronglyMeasurable hmem
       hUI.unifIntegrable (tendstoInMeasure_of_tendsto_ae hUI.aestronglyMeasurable hae)
   exact tendsto_integral_of_L1' _
-    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp n)) hL1
+    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp one_ne_zero n)) hL1
 
 end MeshCeil
 
@@ -2055,7 +2055,7 @@ lemma Dense.monotone_of_isRightContinuous {α β : Type*} [LinearOrder α] [Topo
     refine ge_of_tendsto (Tendsto.comp (hf b) (tendsto_comap (f := ((↑) : D → α)))) ?_
     rw [eventually_comap]
     filter_upwards [self_mem_nhdsWithin] with z hz x rfl
-    exact key x.2 (hab.trans hz)
+    exact key x.property (hab.trans hz)
 
 /-- A helper lemma. -/
 lemma Filter.IsCoboundedUnder.trans {ι α : Type*} {r : α → α → Prop} {l : Filter ι}
@@ -2085,8 +2085,8 @@ lemma limsup_le_of_eventually_monotone_of_tendsto_on_dense {ι α β : Type*} [L
       (tendsto_comap (f := ((↑) : D → α)))) ?_
     rw [eventually_comap, eventually_nhdsWithin_iff]
     filter_upwards with z hz d rfl
-    simp only [Function.comp_apply, Set.mem_Ici, ← (hlim d d.2).limsup_eq]
-    refine limsup_le_limsup ?_ ?_ (hlim d d.2).isBoundedUnder_le
+    simp only [Function.comp_apply, Set.mem_Ici, ← (hlim d d.property).limsup_eq]
+    refine limsup_le_limsup ?_ ?_ (hlim d d.property).isBoundedUnder_le
     · filter_upwards [hF] with i hi using hi hz.le
     · refine (hlim ⊥ hbot).isCoboundedUnder_le.trans ?_
       filter_upwards [hF] with i hi using hi bot_le
@@ -2106,8 +2106,8 @@ lemma le_liminf_of_eventually_monotone_of_tendsto_on_dense {ι α β : Type*} [L
       (tendsto_comap (f := ((↑) : D → α)))) ?_
     rw [eventually_comap, eventually_nhdsWithin_iff]
     filter_upwards with z hz d rfl
-    simp only [Function.comp_apply, Set.mem_Iic, ← (hlim d d.2).liminf_eq]
-    refine liminf_le_liminf ?_ (hlim d d.2).isBoundedUnder_ge ?_
+    simp only [Function.comp_apply, Set.mem_Iic, ← (hlim d d.property).liminf_eq]
+    refine liminf_le_liminf ?_ (hlim d d.property).isBoundedUnder_ge ?_
     · filter_upwards [hF] with i hi using hi hz.le
     · refine (hlim ⊤ htop).isCoboundedUnder_ge.trans ?_
       filter_upwards [hF] with i hi using hi le_top
@@ -2153,8 +2153,8 @@ lemma leftLim_le_liminf_of_eventually_monotone_of_tendsto_on_dense {ι α β : T
       (Tendsto.comp (tendsto_leftLim_of_tendsto hfa) (tendsto_comap (f := ((↑) : D → α)))) ?_
     rw [eventually_comap, eventually_nhdsWithin_iff]
     filter_upwards with z hz d rfl
-    simp only [Function.comp_apply, Set.mem_Iic, ← (hlim d d.2).liminf_eq]
-    refine liminf_le_liminf ?_ (hlim d d.2).isBoundedUnder_ge ?_
+    simp only [Function.comp_apply, Set.mem_Iic, ← (hlim d d.property).liminf_eq]
+    refine liminf_le_liminf ?_ (hlim d d.property).isBoundedUnder_ge ?_
     · filter_upwards [hF] with i hi using hi hz.le
     · refine (hlim ⊤ htop).isCoboundedUnder_ge.trans ?_
       filter_upwards [hF] with i hi using hi le_top
@@ -2196,7 +2196,7 @@ lemma predictableSeqStep_monotone_ae {ι Ω : Type*} [TopologicalSpace ι]
     {𝓕 : Filtration ι mΩ} (hs : Submartingale S 𝓕 P) (n : ℕ) :
     ∀ᵐ ω ∂P, Monotone fun t ↦ predictableSeqStep P S 𝓕 n t ω := by
   have hsub : Submartingale (S ∘ Subtype.val) (meshFiltration 𝓕 n) P :=
-    hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
+    hs.indexComap (Subtype.val_monotone (· ∈ (mesh ι n)))
   have hne (s : ι) : (Finset.univ.filter fun u : mesh ι n ↦ s ≤ (u : ι)).Nonempty := ⟨⊤, by simp⟩
   set ceil : ι → mesh ι n :=
     fun s ↦ (Finset.univ.filter fun u : mesh ι n ↦ s ≤ (u : ι)).min' (hne s)
@@ -2281,7 +2281,7 @@ lemma predictablePartLim_monotone_ae {ι Ω : Type*} [TopologicalSpace ι]
   filter_upwards [predictablePartLim_monotoneOn_denseSet_ae hd hs,
     isRightContinuous_predictablePartLim_ae hd hs hc] with ω hmono hrcω
   exact (denseSet_dense ι).monotone_of_isRightContinuous (fun _ ↦ mem_denseSet_of_nhdsGT_eq_bot)
-    (fun s t hst ↦ hmono s.2 t.2 hst) hrcω
+    (fun s t hst ↦ hmono s.property t.property hst) hrcω
 
 end PredictablePartLimMono
 
@@ -2388,7 +2388,7 @@ lemma integral_stoppedValue_predictableConvexStep_tendsto_stoppedValue_predictab
     have hσ : IsStoppingTime 𝓕 (meshCeil m τ) := isStoppingTime_meshCeil hτ m
     have hσ_ne (ω) : meshCeil m τ ω ≠ ⊤ := meshCeil_ne_top m (hτ_ne ω)
     have hS : Integrable (stoppedValue S (meshCeil m τ)) P :=
-      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
     have hN : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 m) (meshCeil m τ)) P :=
       (martingale_condExp _ _ _).integrable_stoppedValue_of_countable_range _ hσ
         (fun ω ↦ WithTop.le_coe_top.2 (hσ_ne ω)) (countable_range_meshCeil m τ)
@@ -2418,7 +2418,7 @@ lemma integral_stoppedValue_predictableConvexStep_tendsto_stoppedValue_predictab
   have h2 : ∫ ω, stoppedValue (predictablePartLim hd hs) τ ω ∂P
       = ∫ ω, stoppedValue S τ ω ∂P - ∫ ω, S ⊥ ω ∂P := by
     have hint_S : Integrable (stoppedValue S τ) P :=
-      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩)
+      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩)
     have hint_M : Integrable (stoppedValue (martingalePartLim hd hs) τ) P :=
       hMPL.integrable_stoppedValue_top hRC hτ hτ_ne
     rw [predictablePartLim, stoppedValue.sub]
@@ -2665,7 +2665,7 @@ lemma integrable_stoppedValue_predictableSeqStep (hd : ClassD S 𝓕 P) (hs : Su
   have hσ : IsStoppingTime 𝓕 (meshCeil m τ) := isStoppingTime_meshCeil hτ m
   have hσ_ne (ω) : meshCeil m τ ω ≠ ⊤ := meshCeil_ne_top m (hτ_ne ω)
   have hS : Integrable (stoppedValue S (meshCeil m τ)) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
   have hN : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 m) (meshCeil m τ)) P :=
     (martingale_condExp _ _ _).integrable_stoppedValue_of_countable_range _ hσ
       (fun ω ↦ WithTop.le_coe_top.2 (hσ_ne ω)) (countable_range_meshCeil m τ)
@@ -2694,7 +2694,7 @@ lemma integrable_stoppedValue_predictablePartLim [𝓕.IsRightContinuous]
     (hτ_ne : ∀ ω, τ ω ≠ ⊤) :
     Integrable (stoppedValue (predictablePartLim hd hs) τ) P := by
   have hint_S : Integrable (stoppedValue S τ) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩)
   have hint_M : Integrable (stoppedValue (martingalePartLim hd hs) τ) P :=
     (martingale_martingalePartLim hd hs).integrable_stoppedValue_top
       (fun ω ↦ (isCadlag_martingalePartLim hd hs ω).isRightContinuous) hτ hτ_ne
@@ -2775,8 +2775,8 @@ lemma limsup_stoppedValue_predictableConvexStep_ae_eq_stoppedValue_predictablePa
           filter_upwards [hX_le_top] with ω hω
           exact max_le ((sub_le_sub_right (hω n) _).trans (le_abs_self _)) (abs_nonneg _)
       _ = (eLpNorm (predictableConvexStep hd hs n ⊤ - predictablePartLim hd hs ⊤) 1 P).toReal := by
-          rw [integral_norm_eq_lintegral_enorm (hD_int n).aestronglyMeasurable,
-            eLpNorm_one_eq_lintegral_enorm (hD_int n).aestronglyMeasurable]
+          rw [integral_norm_eq_lintegral_eNorm (hD_int n).aestronglyMeasurable,
+            eLpNorm_one_eq_lintegral_eNorm (hD_int n).aestronglyMeasurable]
   have h_fatou : limsup (fun n ↦ ∫ ω, X n ω ∂P) atTop
       ≤ ∫ ω, limsup (fun n ↦ X n ω) atTop ∂P :=
     limsup_integral_le_integral_limsup_of_le_of_tendsto_integral_posPart_sub hX_int

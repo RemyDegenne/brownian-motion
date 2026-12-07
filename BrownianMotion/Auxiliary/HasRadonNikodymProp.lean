@@ -154,7 +154,7 @@ lemma enorm_sub_le_of_forall_enorm_le (hν : ∀ s, MeasurableSet s → ‖ν s�
       Set.inter_union_sdiff]
   rw [h1, h2, add_sub_add_left_eq_sub,
     measure_symmDiff_eq hs.nullMeasurableSet ht.nullMeasurableSet]
-  exact enorm_sub_le.trans (add_le_add (hν _ (hs.diff ht)) (hν _ (ht.diff hs)))
+  exact eNorm_sub_le.trans (add_le_add (hν _ (hs.diff ht)) (hν _ (ht.diff hs)))
 
 /-- On a countably generated measurable space, a vector measure which is dominated by a finite
 measure has a separable range. -/
@@ -202,9 +202,9 @@ private lemma exists_stronglyMeasurable_withDensityᵥ_eq [CompleteSpace E] {μ 
     ∃ f : Ω → E, StronglyMeasurable f ∧ (∀ ω, ‖f ω‖ ≤ 1) ∧ μ.withDensityᵥ f = ν := by
   -- the density is bounded by `1` almost everywhere
   have hg_le : ∀ᵐ ω ∂μ, ‖g ω‖ₑ ≤ 1 := by
-    refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite₀ hg_int.1.enorm fun s hs _ ↦ ?_
+    refine ae_le_of_forall_setLIntegral_le_of_sigmaFinite₀ hg_int.1.eNorm fun s hs _ ↦ ?_
     rw [← withDensity_apply _ hs, ← Measure.variation_withDensityᵥ hg_int, hg]
-    simpa using VectorMeasure.variation_le_of_forall_enorm_le hν s
+    simpa using VectorMeasure.variation_le_of_forall_eNorm_le hν s
   -- we modify it into a strongly measurable function which is bounded by `1` everywhere
   let g₀ : Ω → E := hg_int.1.mk g
   have hg₀ : StronglyMeasurable g₀ := hg_int.1.stronglyMeasurable_mk
@@ -286,38 +286,39 @@ private lemma exists_withDensityᵥ_eq_of_forall_exists_isDensityOn [CompleteSpa
     ∃ f : Ω → E, StronglyMeasurable f ∧ (∀ ω, ‖f ω‖ ≤ 1) ∧ μ.withDensityᵥ f = ν := by
   -- we choose a density `d m` on each countably generated sub-σ-algebra `m`
   let 𝒞 : Type _ := {m : MeasurableSpace Ω // m ≤ mΩ ∧ @MeasurableSpace.CountablyGenerated Ω m}
-  choose d hd using fun m : 𝒞 ↦ h m.1 m.2.1 m.2.2
-  have hd_int (m : 𝒞) : Integrable (d m) μ := (hd m).integrable m.2.1
+  choose d hd using fun m : 𝒞 ↦ h m.val m.property.1 m.property.2
+  have hd_int (m : 𝒞) : Integrable (d m) μ := (hd m).integrable m.property.1
   have h_triangle (m₁ m₂ m₃ : 𝒞) : eLpNorm (d m₁ - d m₂) 1 μ
       ≤ eLpNorm (d m₁ - d m₃) 1 μ + eLpNorm (d m₂ - d m₃) 1 μ := by
     rw [← sub_add_sub_cancel (d m₁) (d m₃) (d m₂), eLpNorm_sub_comm (d m₂) (d m₃)]
     exact eLpNorm_add_le le_rfl
-  have h_sup (m : ℕ → 𝒞) : ∃ m' : 𝒞, m'.1 = ⨆ n, (m n).1 := by
-    choose b hb_count hb_eq using fun n ↦ (m n).2.2.isCountablyGenerated
-    refine ⟨⟨⨆ n, (m n).1, iSup_le fun n ↦ (m n).2.1, @MeasurableSpace.CountablyGenerated.mk Ω
-      (⨆ n, (m n).1) ⟨⋃ n, b n, Set.countable_iUnion hb_count, ?_⟩⟩, rfl⟩
+  have h_sup (m : ℕ → 𝒞) : ∃ m' : 𝒞, m'.val = ⨆ n, (m n).val := by
+    choose b hb_count hb_eq using fun n ↦ (m n).property.2.isCountablyGenerated
+    refine ⟨⟨⨆ n, (m n).val, iSup_le fun n ↦ (m n).property.1,
+        @MeasurableSpace.CountablyGenerated.mk Ω
+      (⨆ n, (m n).val) ⟨⋃ n, b n, Set.countable_iUnion hb_count, ?_⟩⟩, rfl⟩
     rw [← MeasurableSpace.iSup_generateFrom]
     exact iSup_congr hb_eq
   -- the densities form a Cauchy net in `L¹`
   have h_cauchy (ε : ℝ≥0∞) (hε : ε ≠ 0) :
-      ∃ m : 𝒞, ∀ m' : 𝒞, m.1 ≤ m'.1 → eLpNorm (d m' - d m) 1 μ ≤ ε := by
+      ∃ m : 𝒞, ∀ m' : 𝒞, m.val ≤ m'.val → eLpNorm (d m' - d m) 1 μ ≤ ε := by
     by_contra! h
     choose next h_le h_lt using h
     let m₀ : 𝒞 := ⟨⊥, bot_le, @MeasurableSpace.CountablyGenerated.mk Ω ⊥
       ⟨∅, Set.countable_empty, MeasurableSpace.generateFrom_empty.symm⟩⟩
     let seq : ℕ → 𝒞 := fun n ↦ next^[n] m₀
     have h_succ (n : ℕ) : seq (n + 1) = next (seq n) := Function.iterate_succ_apply' _ _ _
-    have h_mono : Monotone fun n ↦ (seq n).1 := monotone_nat_of_le_succ fun n ↦ by
+    have h_mono : Monotone fun n ↦ (seq n).val := monotone_nat_of_le_succ fun n ↦ by
       rw [h_succ]
       exact h_le _
-    let ℱ : Filtration ℕ mΩ := ⟨fun n ↦ (seq n).1, h_mono, fun n ↦ (seq n).2.1⟩
+    let ℱ : Filtration ℕ mΩ := ⟨fun n ↦ (seq n).val, h_mono, fun n ↦ (seq n).property.1⟩
     obtain ⟨m', hm'⟩ := h_sup seq
     have hsm : StronglyMeasurable[⨆ n, ℱ n] (d m') := hm' ▸ (hd m').1
     have h_lim : Tendsto (fun n ↦ eLpNorm (d (seq n) - d m') 1 μ) atTop (𝓝 0) := by
       refine ((hd_int m').tendsto_eLpNorm_condExp' (ℱ := ℱ) hsm.aestronglyMeasurable).congr
         fun n ↦ eLpNorm_congr_ae ?_
-      have h_le' : (seq n).1 ≤ m'.1 := hm' ▸ le_iSup (fun n ↦ (seq n).1) n
-      filter_upwards [(hd (seq n)).condExp_ae_eq (hd m') h_le' m'.2.1] with ω hω
+      have h_le' : (seq n).val ≤ m'.val := hm' ▸ le_iSup (fun n ↦ (seq n).val) n
+      filter_upwards [(hd (seq n)).condExp_ae_eq (hd m') h_le' m'.property.1] with ω hω
       simp only [Pi.sub_apply]
       rw [← hω]
     have h_diff : Tendsto (fun n ↦ eLpNorm (d (seq (n + 1)) - d (seq n)) 1 μ) atTop (𝓝 0) :=
@@ -328,11 +329,11 @@ private lemma exists_withDensityᵥ_eq_of_forall_exists_isDensityOn [CompleteSpa
     rw [h_succ] at hn
     exact lt_irrefl _ (hn.trans (h_lt (seq n)))
   -- hence they are eventually constant
-  obtain ⟨m, hm⟩ : ∃ m : 𝒞, ∀ m' : 𝒞, m.1 ≤ m'.1 → d m' =ᵐ[μ] d m := by
+  obtain ⟨m, hm⟩ : ∃ m : 𝒞, ∀ m' : 𝒞, m.val ≤ m'.val → d m' =ᵐ[μ] d m := by
     have hε (k : ℕ) : ((k : ℝ≥0∞))⁻¹ ≠ 0 := ENNReal.inv_ne_zero.2 (ENNReal.natCast_ne_top k)
     choose m hm using fun k : ℕ ↦ h_cauchy _ (hε k)
     obtain ⟨m', hm'⟩ := h_sup m
-    have h_le (k : ℕ) : (m k).1 ≤ m'.1 := hm' ▸ le_iSup (fun n ↦ (m n).1) k
+    have h_le (k : ℕ) : (m k).val ≤ m'.val := hm' ▸ le_iSup (fun n ↦ (m n).val) k
     refine ⟨m', fun m'' hm'' ↦ ?_⟩
     have h0 : eLpNorm (d m'' - d m') 1 μ = 0 := by
       refine le_antisymm ?_ zero_le
@@ -344,15 +345,15 @@ private lemma exists_withDensityᵥ_eq_of_forall_exists_isDensityOn [CompleteSpa
     have h_ae := (eLpNorm_eq_zero_iff one_ne_zero).1 h0
     filter_upwards [h_ae] with ω hω using sub_eq_zero.1 hω
   -- the density on that σ-algebra is a density on the whole σ-algebra
-  refine ⟨d m, (hd m).1.mono m.2.1, (hd m).2.1, ?_⟩
+  refine ⟨d m, (hd m).1.mono m.property.1, (hd m).2.1, ?_⟩
   ext s hs
   rw [withDensityᵥ_apply (hd_int m) hs]
-  let m' : 𝒞 := ⟨m.1 ⊔ MeasurableSpace.generateFrom {s},
-    sup_le m.2.1 (MeasurableSpace.generateFrom_le (by simpa using hs)),
-    m.2.2.sup (@MeasurableSpace.CountablyGenerated.mk Ω (MeasurableSpace.generateFrom {s})
+  let m' : 𝒞 := ⟨m.val ⊔ MeasurableSpace.generateFrom {s},
+    sup_le m.property.1 (MeasurableSpace.generateFrom_le (by simpa using hs)),
+    m.property.2.sup (@MeasurableSpace.CountablyGenerated.mk Ω (MeasurableSpace.generateFrom {s})
       ⟨{s}, Set.countable_singleton _, rfl⟩)⟩
-  have hs' : MeasurableSet[m'.1] s :=
-    (le_sup_right : MeasurableSpace.generateFrom {s} ≤ m'.1) s
+  have hs' : MeasurableSet[m'.val] s :=
+    (le_sup_right : MeasurableSpace.generateFrom {s} ≤ m'.val) s
       (MeasurableSpace.measurableSet_generateFrom rfl)
   rw [← (hd m').2.2 s hs']
   refine setIntegral_congr_ae hs ?_
@@ -436,7 +437,7 @@ private lemma exists_withDensityᵥ_eq_of_countablyGenerated [MeasurableSpace.Co
     rw [VectorMeasure.map_apply _ hπ hB, Measure.map_apply hπ hB]
     exact hν _ (hπ hB)
   have : IsFiniteMeasure (ν.map π).variation :=
-    isFiniteMeasure_of_le _ (VectorMeasure.variation_le_of_forall_enorm_le hν₀)
+    isFiniteMeasure_of_le _ (VectorMeasure.variation_le_of_forall_eNorm_le hν₀)
   obtain ⟨g₀, hg₀_int, hg₀⟩ := exists_withDensityᵥ_eq' (μ.map π) (ν.map π)
     (VectorMeasure.absolutelyContinuous_of_forall_enorm_le hν₀)
   obtain ⟨g, hg_sm, hg_norm, hg⟩ := exists_stronglyMeasurable_withDensityᵥ_eq hν₀ hg₀_int hg₀
@@ -476,7 +477,7 @@ theorem exists_withDensityᵥ_eq (μ : Measure Ω) [SigmaFinite μ] (ν : Vector
     ∃ f : Ω → E, Integrable f μ ∧ μ.withDensityᵥ f = ν := by
   have := completeSpace E
   obtain ⟨f, hf_sm, hf_norm, hf_eq⟩ := exists_withDensityᵥ_eq_of_forall_enorm_le ν.variation ν
-    fun s _ ↦ ν.enorm_measure_le_variation s
+    fun s _ ↦ ν.eNorm_measure_le_variation s
   exact exists_integrable_withDensityᵥ_eq_of_variation hν hf_sm hf_norm hf_eq
 
 end Universe
@@ -498,9 +499,9 @@ private lemma exists_setIntegral_eq_map [HasRadonNikodymProp E] (L : F →L[ℝ]
   have hν'_apply (s : Set Ω) : ν' s = L (ν s) := VectorMeasure.mapRange_apply ..
   have : IsFiniteMeasure ν'.variation := by
     refine isFiniteMeasure_of_le (‖L‖₊ • ν.variation)
-      (VectorMeasure.variation_le_of_forall_enorm_le fun s _ ↦ ?_)
-    rw [hν'_apply, smul_apply, ENNReal.smul_def, smul_eq_mul, ← enorm_eq_nnnorm]
-    exact (L.le_opENorm _).trans (by gcongr; exact VectorMeasure.enorm_measure_le_variation ..)
+      (VectorMeasure.variation_le_of_forall_eNorm_le fun s _ ↦ ?_)
+    rw [hν'_apply, smul_apply, ENNReal.smul_def, smul_eq_mul, ← eNorm_eq_nnNorm]
+    exact (L.le_opENorm _).trans (by gcongr; exact VectorMeasure.eNorm_measure_le_variation ..)
   obtain ⟨f, hf, hfν⟩ := exists_withDensityᵥ_eq' μ ν'
     fun s hs ↦ by rw [hν'_apply, hν hs, map_zero]
   exact ⟨f, hf, fun s hs ↦ by rw [← withDensityᵥ_apply hf hs, hfν, hν'_apply]⟩
@@ -547,7 +548,7 @@ theorem of_continuousLinearEquiv [HasRadonNikodymProp E] (e : E ≃L[ℝ] F) :
 property. -/
 instance submodule (S : Submodule ℝ E) [HasRadonNikodymProp E] [CompleteSpace S] :
     HasRadonNikodymProp S :=
-  of_antilipschitzWith S.subtypeL (AntilipschitzWith.subtype_coe _)
+  of_antilipschitzWith S.subtypeL (AntilipschitzWith.subtypeVal _)
 
 /-- A closed subspace of a space with the Radon-Nikodym property has the Radon-Nikodym
 property. -/
@@ -635,7 +636,7 @@ private lemma exists_isDensityOn_of_forall_isSeparable [CompleteSpace E]
     .of_bound hf_sm.aestronglyMeasurable 1 (ae_of_all _ hf_norm)
   have hf_int' : Integrable (fun ω ↦ (f ω : E)) (μ.trim hm) := F.subtypeL.integrable_comp hf_int
   refine ⟨fun ω ↦ f ω, isDensityOn_of_withDensityᵥ_trim_eq hm
-    (continuous_subtype_val.comp_stronglyMeasurable hf_sm) hf_norm ?_⟩
+    (continuous_subtypeVal.comp_stronglyMeasurable hf_sm) hf_norm ?_⟩
   ext s hs
   rw [withDensityᵥ_apply hf_int' hs, ← VectorMeasure.coe_codRestrict_apply (ν.trim hm) F hνF s,
     ← hf_eq, withDensityᵥ_apply hf_int hs]
@@ -672,7 +673,7 @@ theorem of_forall_isSeparable
         ν.variation.withDensityᵥ f = ν :=
       exists_withDensityᵥ_eq_of_forall_exists_isDensityOn fun _ hm hm_cg ↦
         exists_isDensityOn_of_forall_isSeparable h
-          (fun s _ ↦ ν.enorm_measure_le_variation s) hm hm_cg
+          (fun s _ ↦ ν.eNorm_measure_le_variation s) hm hm_cg
     exact exists_integrable_withDensityᵥ_eq_of_variation hν hf_sm hf_norm hf_eq
 
 end Separable
@@ -750,7 +751,7 @@ private theorem exists_withDensityᵥ_eq_of_separableSpace [SeparableSpace E]
     rw [h_eq, ← Real.norm_eq_abs]
     refine (ContinuousLinearMap.le_opNorm _ _).trans ?_
     gcongr
-    rw [← toReal_enorm]
+    rw [← toReal_eNorm]
     exact ENNReal.toReal_mono (measure_ne_top μ t) (hν t ht)
   -- by Helly's theorem, there is a point `f ω` such that `φ k (f ω) = g k ω` for all `k`
   have h_exists (ω : Ω) : ∃ y : E, ‖y‖ ≤ 1 ∧ ∀ k, φ k y = G.indicator (g k) ω := by
@@ -790,7 +791,7 @@ private theorem of_separableSpace_of_isReflexive [SeparableSpace E] [StrongDual.
   exists_withDensityᵥ_eq' μ _ ν _ hν := by
     -- `ν` has a bounded density with respect to its variation, which has a density w.r.t. `μ`
     obtain ⟨f, hf_sm, hf_norm, hf_eq⟩ := exists_withDensityᵥ_eq_of_separableSpace ν.variation ν
-      fun s _ ↦ ν.enorm_measure_le_variation s
+      fun s _ ↦ ν.eNorm_measure_le_variation s
     exact exists_integrable_withDensityᵥ_eq_of_variation hν hf_sm hf_norm hf_eq
 
 /-- A reflexive space has the Radon-Nikodym property. In particular, a real Hilbert space has the

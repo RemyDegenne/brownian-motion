@@ -112,7 +112,7 @@ lemma isAESquareIntegrable_congr {X Y : ι → Ω → E} (hXY : X ≡ᵐ[P] Y) :
 
 lemma IsSquareIntegrable.memLp_two (hX : IsSquareIntegrable X 𝓕 P) (i : ι) :
     MemLp (X i) 2 P := by
-  rw [memLp_iff]
+  rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero]
   grw [le_iSup (fun t ↦ eLpNorm (X t) 2 P)]
   exact hX.bounded
 
@@ -169,7 +169,7 @@ lemma IsSquareIntegrable.integrable_sq (hX : IsSquareIntegrable X 𝓕 P) (i : �
       _ < ∞ := hX.bounded
     have hX_meas : AEStronglyMeasurable (X i) P :=
       ((hX.martingale.stronglyAdapted i).mono (𝓕.le i)).aestronglyMeasurable
-    simpa [HasFiniteIntegral, eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top two_ne_zero
+    simpa [HasFiniteIntegral, eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top two_ne_zero
       ENNReal.ofNat_ne_top hX_meas] using hX_bound
 
 @[to_fun]
@@ -261,10 +261,10 @@ lemma IsAESquareIntegrable.indist_toContinuous (hX1 : ∀ᵐ ω ∂P, Continuous
 lemma IsSquareIntegrable.submartingale_sq_norm [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) :
     Submartingale (fun i ω ↦ ‖X i ω‖ ^ 2) 𝓕 P := by
-  refine hX.1.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_ (by fun_prop) fun i ↦ ?_
+  refine hX.martingale.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_ (by fun_prop) fun i ↦ ?_
   · exact ConvexOn.pow convexOn_univ_norm (fun _ _ ↦ by positivity) 2
-  · exact MemLp.integrable_norm_pow
-      (lt_of_le_of_lt (le_iSup (fun i ↦ eLpNorm (X i) 2 P) i) hX.3) (by linarith)
+  · exact MemLp.integrable_norm_pow ((memLp_iff_eLpNorm_of_ne_zero (by norm_num)).2
+      (lt_of_le_of_lt (le_iSup (fun i ↦ eLpNorm (X i) 2 P) i) hX.bounded)) (by linarith)
 
 lemma IsSquareIntegrable.eLpNorm_mono [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) {i j : ι} (hij : i ≤ j) :
@@ -273,17 +273,17 @@ lemma IsSquareIntegrable.eLpNorm_mono [SigmaFiniteFiltration P 𝓕] [CompleteSp
     simpa using hX.submartingale_sq_norm.setIntegral_le hij MeasurableSet.univ
   calc
   _ = (∫⁻ ω, ‖X i ω‖ₑ ^ ((2 : ℝ≥0∞).toReal) ∂P) ^ (1 / (2 : ℝ≥0∞).toReal) :=
-    eLpNorm_eq_lintegral_rpow_enorm_toReal (by simp) (by simp)
+    eLpNorm_eq_lintegral_rpow_eNorm_toReal (by simp) (by simp)
       (hX.memLp_two i).aestronglyMeasurable
   _ = (ENNReal.ofReal (∫ ω, ‖X i ω‖ ^ 2 ∂P)) ^ (1 / (2 : ℝ≥0∞).toReal) := by
     congr
-    simpa using (ofReal_integral_norm_eq_lintegral_enorm (hX.integrable_sq i)).symm
+    simpa using (ofReal_integral_norm_eq_lintegral_eNorm (hX.integrable_sq i)).symm
   _ ≤ (ENNReal.ofReal (∫ ω, ‖X j ω‖ ^ 2 ∂P)) ^ (1 / (2 : ℝ≥0∞).toReal) := by gcongr
   _ = (∫⁻ ω, ‖X j ω‖ₑ ^ ((2 : ℝ≥0∞).toReal) ∂P) ^ (1 / (2 : ℝ≥0∞).toReal) := by
     congr
-    simpa using (ofReal_integral_norm_eq_lintegral_enorm (hX.integrable_sq j))
+    simpa using (ofReal_integral_norm_eq_lintegral_eNorm (hX.integrable_sq j))
   _ = eLpNorm (X j) 2 P :=
-    (eLpNorm_eq_lintegral_rpow_enorm_toReal (by simp) (by simp)
+    (eLpNorm_eq_lintegral_rpow_eNorm_toReal (by simp) (by simp)
       (hX.memLp_two j).aestronglyMeasurable).symm
 
 variable [SecondCountableTopology ι] [OrderTopology ι] [IsFiniteMeasure P]
@@ -358,7 +358,7 @@ lemma isSquareIntegrable_of_limitProcess
   cadlag := hX3
   bounded := by
     grw [iSup_eLpNorm_le_eLpNorm_limitProcess hX1 hX2 (fun ω ↦ (hX3 ω).isRightContinuous) (by simp)]
-    exact hX4
+    exact hX4.eLpNorm_lt_top
 
 lemma IsSquareIntegrable.iSup_eLpNorm_eq_eLpNorm_limitProcess [Nonempty ι]
     (hX : IsSquareIntegrable X 𝓕 P) :
@@ -403,7 +403,7 @@ lemma IsSquareIntegrable.memLp_limitProcess (hX : IsSquareIntegrable X 𝓕 P) :
     obtain ⟨c, hc⟩ := 𝓕.exists_limitProcess_eq_const X P
     rw [hc]
     exact memLp_const c
-  · rw [memLp_iff, ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
+  · rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero, ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
     exact hX.bounded
 
 lemma IsAESquareIntegrable.memLp_limitProcess (hX : IsAESquareIntegrable X 𝓕 P) :
@@ -445,7 +445,7 @@ lemma IsSquareIntegrable.tendsto_eLpNorm_two_limitProcess (hX : IsSquareIntegrab
   -- which is integrable by Doob's inequality
   have h_le : ∀ᵐ ω ∂P, ‖𝓕.limitProcess X P ω‖ₑ ≤ ⨆ t, ‖X t ω‖ₑ := by
     filter_upwards [hX.ae_tendsto_limitProcess] with ω hω
-    exact le_of_tendsto' ((continuous_enorm.tendsto _).comp hω)
+    exact le_of_tendsto' ((continuous_eNorm.tendsto _).comp hω)
       fun t ↦ le_iSup (fun t ↦ ‖X t ω‖ₑ) t
   have h_fin : ∫⁻ ω, (2 * ⨆ t, ‖X t ω‖ₑ) ^ 2 ∂P ≠ ∞ := by
     simp_rw [mul_pow]
@@ -453,25 +453,25 @@ lemma IsSquareIntegrable.tendsto_eLpNorm_two_limitProcess (hX : IsSquareIntegrab
     refine ENNReal.mul_ne_top (by simp) fun h_top ↦ ?_
     have h := hX.integral_iSup_norm_rpow_rpow_inv_le_limitProcess
     rw [h_top, ENNReal.top_rpow_of_pos (by norm_num)] at h
-    exact (ENNReal.mul_lt_top (by simp) hX.memLp_limitProcess).not_ge h
+    exact (ENNReal.mul_lt_top (by simp) hX.memLp_limitProcess.eLpNorm_lt_top).not_ge h
   have h_lim : Tendsto (fun i ↦ ∫⁻ ω, ‖X i ω - 𝓕.limitProcess X P ω‖ₑ ^ 2 ∂P) atTop (𝓝 0) := by
     have h := tendsto_lintegral_filter_of_dominated_convergence (μ := P) (l := atTop)
       (F := fun i ω ↦ ‖X i ω - 𝓕.limitProcess X P ω‖ₑ ^ 2) (f := fun _ ↦ 0)
       (fun ω ↦ (2 * ⨆ t, ‖X t ω‖ₑ) ^ 2)
       (.of_forall fun i ↦ ((hX.martingale.stronglyMeasurable' (t := i)).sub
-        Filtration.stronglyMeasurable_limit_process').enorm.pow_const 2)
+        Filtration.stronglyMeasurable_limit_process').eNorm.pow_const 2)
       (.of_forall fun i ↦ h_le.mono fun ω hω ↦ ?_) h_fin ?_
     · simpa using h
     · gcongr
       rw [two_mul]
-      exact enorm_sub_le.trans (add_le_add (le_iSup (fun t ↦ ‖X t ω‖ₑ) i) hω)
+      exact eNorm_sub_le.trans (add_le_add (le_iSup (fun t ↦ ‖X t ω‖ₑ) i) hω)
     · filter_upwards [hX.ae_tendsto_limitProcess] with ω hω
       have h0 : Tendsto (fun i ↦ X i ω - 𝓕.limitProcess X P ω) atTop (𝓝 0) := by
         simpa using hω.sub_const (𝓕.limitProcess X P ω)
-      simpa using ENNReal.Tendsto.pow (n := 2) ((continuous_enorm.tendsto _).comp h0)
+      simpa using ENNReal.Tendsto.pow (n := 2) ((continuous_eNorm.tendsto _).comp h0)
   have h_eq (i : ι) : eLpNorm (X i - 𝓕.limitProcess X P) 2 P
       = (∫⁻ ω, ‖X i ω - 𝓕.limitProcess X P ω‖ₑ ^ 2 ∂P) ^ (1 / 2 : ℝ) := by
-    simp [eLpNorm_eq_lintegral_rpow_enorm_toReal two_ne_zero ENNReal.ofNat_ne_top
+    simp [eLpNorm_eq_lintegral_rpow_eNorm_toReal two_ne_zero ENNReal.ofNat_ne_top
       (hX.martingale.stronglyMeasurable'.sub
         Filtration.stronglyMeasurable_limit_process').aestronglyMeasurable]
   simp_rw [h_eq]
@@ -503,7 +503,8 @@ protected lemma IsSquareIntegrable.stoppedProcess
     exact this.uniformIntegrable.comp (fun t : ι ↦ ⟨fun ω ↦ min t (τ ω),
       (isStoppingTime_const 𝓕 t).min hτ, by simp⟩)
   · exact fun ω ↦ (hX.cadlag ω).stoppedProcess τ
-  · rw [memLp_iff, eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+  · rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero,
+      eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (by simp) (by simp)
       𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
     calc
     ∫⁻ ω, ‖𝓕.limitProcess (MeasureTheory.stoppedProcess X τ) P ω‖ₑ ^ (ENNReal.toReal 2) ∂P
@@ -518,7 +519,7 @@ protected lemma IsSquareIntegrable.stoppedProcess
       cases h : τ ω with
       | top =>
         simp only [h, Filtration.stoppedValue'_of_eq_top]
-        grw [← ((continuous_enorm.tendsto (𝓕.limitProcess X P ω)).comp h1).limsup_eq,
+        grw [← ((continuous_eNorm.tendsto (𝓕.limitProcess X P ω)).comp h1).limsup_eq,
           limsup_le_iSup]
         simp
       | coe t =>
@@ -529,9 +530,9 @@ protected lemma IsSquareIntegrable.stoppedProcess
       norm_num
     _ < ∞ := by
       apply ENNReal.mul_lt_top (by simp)
-      rw [← eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+      rw [← eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (by simp) (by simp)
         𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
-      exact hX.memLp_limitProcess
+      exact hX.memLp_limitProcess.eLpNorm_lt_top
 
 protected lemma IsAESquareIntegrable.stoppedProcess
     [Approximable 𝓕 P] (hX : IsAESquareIntegrable X 𝓕 P) (hτ : IsStoppingTime 𝓕 τ) :
@@ -597,27 +598,27 @@ instance : Module ℝ (SquareIntegrable E P 𝓕) :=
   Submodule.module (squareIntegrableSubmodule E P 𝓕)
 
 private
-lemma SquareIntegrable.val_add (X Y : SquareIntegrable E P 𝓕) : (X + Y).1 = X.1 + Y.1 :=
+lemma SquareIntegrable.val_add (X Y : SquareIntegrable E P 𝓕) : (X + Y).val = X.val + Y.val :=
   Submodule.coe_add X Y
 
 private
-lemma SquareIntegrable.val_sub (X Y : SquareIntegrable E P 𝓕) : (X - Y).1 = X.1 - Y.1 :=
+lemma SquareIntegrable.val_sub (X Y : SquareIntegrable E P 𝓕) : (X - Y).val = X.val - Y.val :=
   Submodule.coe_sub _ X Y
 
 private
-lemma SquareIntegrable.val_smul (X : SquareIntegrable E P 𝓕) (c : ℝ) : (c • X).1 = c • X.1 :=
+lemma SquareIntegrable.val_smul (X : SquareIntegrable E P 𝓕) (c : ℝ) : (c • X).val = c • X.val :=
   Submodule.coe_smul c X
 
 private
-lemma SquareIntegrable.val_neg (X : SquareIntegrable E P 𝓕) : (-X).1 = -X.1 :=
+lemma SquareIntegrable.val_neg (X : SquareIntegrable E P 𝓕) : (-X).val = -X.val :=
   Submodule.coe_neg _ X
 
 private
-lemma SquareIntegrable.val_zero : (0 : SquareIntegrable E P 𝓕).1 = 0 :=
+lemma SquareIntegrable.val_zero : (0 : SquareIntegrable E P 𝓕).val = 0 :=
   Submodule.coe_zero
 
 private
-lemma SquareIntegrable.val_inj (X Y : SquareIntegrable E P 𝓕) : X = Y ↔ X.1 = Y.1 :=
+lemma SquareIntegrable.val_inj (X Y : SquareIntegrable E P 𝓕) : X = Y ↔ X.val = Y.val :=
   Subtype.ext_iff
 
 /-- The equivalence class of a process that is indistinguishable from a square integrable
@@ -631,9 +632,9 @@ open scoped Classical in
 `IsSquareIntegrable`. Don't use this directly, use the coercion system instead. -/
 @[coe]
 noncomputable def SquareIntegrable.out (X : SquareIntegrable E P 𝓕) : ι → Ω → E :=
-  if h : ∃ Y, (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.1 ≡ᵐ[P] Y
+  if h : ∃ Y, (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.val ≡ᵐ[P] Y
     then h.choose
-    else X.2.choose
+    else X.property.choose
 
 noncomputable instance : CoeFun (SquareIntegrable E P 𝓕) (fun _ ↦ ι → Ω → E) where
   coe := SquareIntegrable.out
@@ -643,17 +644,17 @@ lemma SquareIntegrable.isSquareIntegrable_coe (X : SquareIntegrable E P 𝓕) :
   rw [out]
   split_ifs with h
   · exact h.choose_spec.2.1
-  · exact X.2.choose_spec.1
+  · exact X.property.choose_spec.1
 
 lemma SquareIntegrable.isAESquareIntegrable_coe (X : SquareIntegrable E P 𝓕) :
     IsAESquareIntegrable X 𝓕 P := X.isSquareIntegrable_coe.isAESquareIntegrable
 
 lemma SquareIntegrable.val_indist_coe (X : SquareIntegrable E P 𝓕) :
-    X.1 ≡ᵐ[P] ↑X := by
+    X.val ≡ᵐ[P] ↑X := by
   rw [out]
   split_ifs with h
   · exact h.choose_spec.2.2
-  · exact X.2.choose_spec.2
+  · exact X.property.choose_spec.2
 
 @[ext]
 lemma SquareIntegrable.ext {X Y : SquareIntegrable E P 𝓕} (h : ↑X ≡ᵐ[P] ↑Y) :
@@ -680,7 +681,7 @@ lemma SquareIntegrable.coe_neg (X : SquareIntegrable E P 𝓕) :
 
 private lemma SquareIntegrable.val_mk (X : ι → Ω → E) (hX : IsAESquareIntegrable X 𝓕 P)
     (h : AEStronglyAdapted X 𝓕 P) :
-    (mk X hX).1 = .mk X h := rfl
+    (mk X hX).val = .mk X h := rfl
 
 lemma SquareIntegrable.mk_indist (hX : IsAESquareIntegrable X 𝓕 P) :
     mk X hX ≡ᵐ[P] X := by
@@ -850,7 +851,7 @@ lemma isSquareIntegrable_cadlagModif_condExp {X : Ω → E} (hX : MemLp X 2 P) :
   martingale := (martingale_condExp X 𝓕 P).martingale_cadlagModif
   cadlag := isCadlag_cadlagModif
   bounded := by
-    refine (iSup_le fun i ↦ ?_).trans_lt hX
+    refine (iSup_le fun i ↦ ?_).trans_lt hX.eLpNorm_lt_top
     grw [eLpNorm_congr_ae ((martingale_condExp X 𝓕 P).cadlagModif_ae_eq i),
       eLpNorm_condExp_le_eLpNorm _ (by simp)]
 
@@ -863,8 +864,8 @@ noncomputable def SquareIntegrable.toL2Isom :
     rw [mem_lpMeas_iff_aestronglyMeasurable, aestronglyMeasurable_congr (toL2_ae_eq X)]
     exact 𝓕.stronglyMeasurable_limitProcess.aestronglyMeasurable
   ⟩
-  invFun X := mk (cadlagModif (fun t ↦ P[X.1 | 𝓕 t]))
-    (isSquareIntegrable_cadlagModif_condExp 𝓕 (Lp.memLp X.1)).isAESquareIntegrable
+  invFun X := mk (cadlagModif (fun t ↦ P[X.val | 𝓕 t]))
+    (isSquareIntegrable_cadlagModif_condExp 𝓕 (Lp.memLp X.val)).isAESquareIntegrable
   map_add' := by simp
   map_smul' := by simp
   left_inv X := by
@@ -883,9 +884,9 @@ noncomputable def SquareIntegrable.toL2Isom :
     grw [toL2_def, MemLp.coeFn_toLp, 𝓕.limitProcess_congr (mk_indist _)]
     -- the càdlàg modification is a right-continuous martingale which is closed by `X`, hence it
     -- converges almost surely to `X`
-    have hY := isSquareIntegrable_cadlagModif_condExp 𝓕 (Lp.memLp X.1)
-    have h_tendsto := hY.martingale.ae_tendsto_of_ae_eq_condExp hY.isRightContinuous X.2
-      ((Lp.memLp X.1).integrable (by simp)) (martingale_condExp X.1 𝓕 P).cadlagModif_ae_eq
+    have hY := isSquareIntegrable_cadlagModif_condExp 𝓕 (Lp.memLp X.val)
+    have h_tendsto := hY.martingale.ae_tendsto_of_ae_eq_condExp hY.isRightContinuous X.property
+      ((Lp.memLp X.val).integrable (by simp)) (martingale_condExp X.val 𝓕 P).cadlagModif_ae_eq
     filter_upwards [h_tendsto, hY.ae_tendsto_limitProcess] with ω h1 h2
     exact tendsto_nhds_unique h2 h1
   norm_map' X := rfl
@@ -990,7 +991,7 @@ lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_jump_le
   let Y := (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))
   have hX_lt {t : ι} {ω : Ω} (ht : t < τ n ω) : ‖X t ω‖ < n := by
     unfold τ leastGE at ht -- todo: missing lemma about lt_leastGE?
-    have := notMem_of_lt_hittingAfter ht (by simp)
+    have := Function.notMem_of_lt_hittingAfter (by simp) ht
     grind
   have hY_le t ω : ‖Y t ω‖ ≤ (n : ℝ) + ‖Δ (X · ω) (τ n ω).untopA‖ :=
     stoppedAtNorm_le_add_jump h_cadlag t ω (by simp)

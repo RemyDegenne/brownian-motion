@@ -174,8 +174,8 @@ lemma ae_totallyBounded_image [IsFiniteMeasure μ] (hX : Martingale X 𝓕 μ)
     rw [h3, Pi.sub_apply, h4]
   have h_int : ∫ ω, ‖N d ω‖ ∂μ ≤ δ * ε / 8 := by
     refine (integral_norm_condExp_le _).trans ?_
-    rw [integral_norm_eq_lintegral_enorm ((hX.integrable d).sub hξ_int).aestronglyMeasurable,
-      ← eLpNorm_one_eq_lintegral_enorm ((hX.integrable d).sub hξ_int).aestronglyMeasurable]
+    rw [integral_norm_eq_lintegral_eNorm ((hX.integrable d).sub hξ_int).aestronglyMeasurable,
+      ← eLpNorm_one_eq_lintegral_eNorm ((hX.integrable d).sub hξ_int).aestronglyMeasurable]
     exact ENNReal.toReal_le_of_le_ofReal (by positivity) hξ.le
   calc μ {ω | ¬ ∃ K : Set E, IsCompact K ∧ ∀ t ∈ T ∩ Set.Iic d, ∃ z ∈ K, ‖X t ω - z‖ ≤ ε}
   _ ≤ μ ({ω | ∃ s ∈ T ∩ Set.Iic d, ε < ‖N s ω‖} ∪ {ω | ¬ ∀ t ∈ T ∩ Set.Iic d,
@@ -227,7 +227,7 @@ lemma iUnion_range_subset_closure_denseValues (hT : T.Countable)
   have h : TopologicalSpace.IsSeparable (⋃ t ∈ T, Set.range (X t)) := by
     have := hT.to_subtype
     rw [Set.biUnion_eq_iUnion]
-    exact .iUnion fun t ↦ hX t t.2
+    exact .iUnion fun t ↦ hX t t.property
   simp only [denseValues, dite_eq_left h]
   exact h.choose_spec.2
 

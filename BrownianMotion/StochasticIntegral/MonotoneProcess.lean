@@ -35,32 +35,37 @@ def StieltjesFunction.restrict (f : StieltjesFunction ι) (s : Set ι) : Stieltj
   toFun x := f x
   mono' x y hxy := f.mono hxy
   right_continuous' x :=
-    (f.right_continuous x).comp continuousAt_subtype_val.continuousWithinAt fun i => by simp
+    (f.right_continuous x).comp continuousAt_subtypeVal.continuousWithinAt fun i => by simp
+
+@[simp]
+lemma StieltjesFunction.restrict_apply (f : StieltjesFunction ι) (s : Set ι) (x : s) :
+    f.restrict s x = f x := rfl
 
 lemma StieltjesFunction.bddAbove_restrict_Ioc (f : StieltjesFunction ι) :
     BddAbove (range (f.restrict (Ioc a b))) :=
-  ⟨f b, fun y ⟨c, hc⟩ => hc ▸ by simp [restrict, f.mono c.2.2]⟩
+  ⟨f b, fun y ⟨c, hc⟩ => hc ▸ by simp [f.mono c.property.2]⟩
 
 lemma StieltjesFunction.bddBelow_restrict_Ioc (f : StieltjesFunction ι) :
     BddBelow (range (f.restrict (Ioc a b))) :=
-  ⟨f a, fun y ⟨c, hc⟩ => hc ▸ by simp [restrict, f.mono c.2.1.le]⟩
+  ⟨f a, fun y ⟨c, hc⟩ => hc ▸ by simp [f.mono c.property.1.le]⟩
 
 lemma StieltjesFunction.iSup_restrict_Ioc (f : StieltjesFunction ι) (hab : a < b) :
     ⨆ i, (f.restrict (Ioc a b)) i = f b := by
   have := nonempty_Ioc_subtype hab
-  refine le_antisymm (ciSup_le fun i => by simp [restrict, f.mono i.2.2]) ?_
-  have : f b = (f.restrict (Ioc a b)) (⟨b, ⟨hab, refl b⟩⟩ : Ioc a b) := by simp [restrict]
+  refine le_antisymm (ciSup_le fun i => by simp [f.mono i.property.2]) ?_
+  have : f b = (f.restrict (Ioc a b)) (⟨b, ⟨hab, refl b⟩⟩ : Ioc a b) := by simp
   grw [this, le_ciSup f.bddAbove_restrict_Ioc]
 
-variable [OrderTopology ι] [DenselyOrdered ι]
+variable [OrderTopology ι]
 
-lemma StieltjesFunction.iInf_restrict_Ioc (f : StieltjesFunction ι) (hab : a < b) :
+lemma StieltjesFunction.iInf_restrict_Ioc [DenselyOrdered ι] (f : StieltjesFunction ι)
+    (hab : a < b) :
     ⨅ i, (f.restrict (Ioc a b)) i = f a := by
   have := nonempty_Ioc_subtype hab
   have : Tendsto (f.restrict (Ioc a b)) atBot (𝓝 (f a)) := by
     have : Tendsto (Subtype.val : (Ioc a b) → ι) atBot (𝓝[≥] a) := by
       refine tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall (by grind)⟩
-      apply tendsto_atBot_isGLB (Subtype.mono_coe _)
+      apply tendsto_atBot_isGLB (Subtype.val_monotone _)
       simp [Subtype.range_coe_subtype, -mem_Ioc, isGLB_Ioc hab]
     exact (f.right_continuous a).tendsto.comp this
   exact (tendsto_nhds_unique this (tendsto_atBot_ciInf (f.restrict (Ioc a b)).mono
@@ -95,6 +100,8 @@ private lemma StieltjesFunction.measurable_measure_of_isFiniteMeasure {f : Ω �
       exact borel_eq_generateFrom_Ioc ι
   · simp [Measure.eq_zero_of_isEmpty]
 
+variable [DenselyOrdered ι]
+
 instance {X : Type*} [TopologicalSpace X] [Preorder X] [CompactIccSpace X] {a b : X} :
     CompactIccSpace (Ioc a b) where
   isCompact_Icc := by
@@ -107,7 +114,7 @@ lemma StieltjesFunction.measure_restrict_Ioc (f : StieltjesFunction ι) (hab : a
   have hbot : Tendsto (f.restrict (Ioc a b)) atBot (𝓝 (f a)) := by
     have : Tendsto (Subtype.val : (Ioc a b) → ι) atBot (𝓝[≥] a) := by
       refine tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall (by grind)⟩
-      apply tendsto_atBot_isGLB (Subtype.mono_coe _)
+      apply tendsto_atBot_isGLB (Subtype.val_monotone _)
       simp [Subtype.range_coe_subtype, -mem_Ioc, isGLB_Ioc hab]
     exact (f.right_continuous a).tendsto.comp this
   have htop : Tendsto (f.restrict (Ioc a b)) atTop (𝓝 (f b)) := by
@@ -127,10 +134,10 @@ lemma StieltjesFunction.measure_restrict_eq_comap (f : StieltjesFunction ι) (a 
     (f.restrict (Ioc a b)).measure = f.measure.comap Subtype.val := by
   apply ext_of_generate_finite _ _ (isPiSystem_Ioc id id)
   · rintro t ⟨i, j, hl, rfl⟩
-    simp [measure_Ioc, (MeasurableEmbedding.subtype_coe measurableSet_Ioc).comap_apply, restrict]
+    simp [measure_Ioc, (MeasurableEmbedding.subtypeVal measurableSet_Ioc).comap_apply]
   · by_cases! hab : a < b
     · simp [-mem_Ioc, f.measure_restrict_Ioc hab,
-        (MeasurableEmbedding.subtype_coe measurableSet_Ioc).comap_apply]
+        (MeasurableEmbedding.subtypeVal measurableSet_Ioc).comap_apply]
     · have : (univ : Set (Ioc a b)) = ∅ := by grind
       simp [this, measure_empty]
   · exact (Subtype.borelSpace (· ∈ Ioc a b)).measurable_eq ▸ borel_eq_generateFrom_Ioc ↑(Ioc a b)
@@ -162,7 +169,7 @@ theorem StieltjesFunction.measurable_measure' {f : Ω → StieltjesFunction ι}
     have heq (n : ℕ) (ω : Ω) : (f ω).measure (s ∩ Ioc (v n) (u n)) =
       ((f ω).restrict (Ioc (v n) (u n))).measure (Subtype.val ⁻¹' s) := by
       simp [measure_restrict_eq_comap, inter_comm,
-        (MeasurableEmbedding.subtype_coe measurableSet_Ioc).comap_apply]
+        (MeasurableEmbedding.subtypeVal measurableSet_Ioc).comap_apply]
     rw [← inter_univ s, hc, inter_union_distrib_left, inter_iUnion]
     have hd : Disjoint (s ∩ botSet) (⋃ n, s ∩ Ioc (v n) (u n)) := by
       refine disjoint_left.2 fun a ⟨_, ha⟩ ⟨_, ⟨⟨i, rfl⟩, ⟨_, hm⟩⟩⟩ => ?_
@@ -174,9 +181,9 @@ theorem StieltjesFunction.measurable_measure' {f : Ω → StieltjesFunction ι}
     refine Measurable.iSup fun n => (Measure.measurable_measure.1 ?_) _ (by measurability)
     refine measurable_measure_of_isFiniteMeasure ?_ ?_ fun i => (by measurability)
     <;> by_cases! hvu : v n < u n
-    · simp [fun ω => (f ω).iInf_restrict_Ioc hvu, hf (v n)]
+    · simp [-StieltjesFunction.restrict_apply, fun ω => (f ω).iInf_restrict_Ioc hvu, hf (v n)]
     · simp_all
-    · simp [fun ω => (f ω).iSup_restrict_Ioc hvu, hf (u n)]
+    · simp [-StieltjesFunction.restrict_apply, fun ω => (f ω).iSup_restrict_Ioc hvu, hf (u n)]
     · simp_all
   · simp [Measure.eq_zero_of_isEmpty]
 

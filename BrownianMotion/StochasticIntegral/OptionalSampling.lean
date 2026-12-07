@@ -290,13 +290,14 @@ lemma integrable_of_tendsto_ae_of_integral_norm_le {F : Type*} [NormedAddCommGro
     aestronglyMeasurable_of_tendsto_ae _ (fun n ↦ (hf n).1) h
   have h_le : eLpNorm g 1 P ≤ ENNReal.ofReal C := by
     refine seq_tendsto_ae_bounded 1 (fun n ↦ ?_) h (fun n ↦ (hf n).1)
-    rw [eLpNorm_one_eq_lintegral_enorm (hf n).aestronglyMeasurable,
-      ← ofReal_integral_norm_eq_lintegral_enorm (hf n)]
+    rw [eLpNorm_one_eq_lintegral_eNorm (hf n).aestronglyMeasurable,
+      ← ofReal_integral_norm_eq_lintegral_eNorm (hf n)]
     exact ENNReal.ofReal_le_ofReal (hC n)
   have hg : Integrable g P :=
-    memLp_one_iff_integrable.1 (h_le.trans_lt ENNReal.ofReal_lt_top)
+    memLp_one_iff_integrable.1
+      ((memLp_iff_eLpNorm_of_ne_zero one_ne_zero).2 (h_le.trans_lt ENNReal.ofReal_lt_top))
   refine ⟨hg, ?_⟩
-  rw [eLpNorm_one_eq_lintegral_enorm hg_meas, ← ofReal_integral_norm_eq_lintegral_enorm hg] at h_le
+  rw [eLpNorm_one_eq_lintegral_eNorm hg_meas, ← ofReal_integral_norm_eq_lintegral_eNorm hg] at h_le
   exact (ENNReal.ofReal_le_ofReal_iff hC0).1 h_le
 
 variable {ι : Type*} [LinearOrder ι] {𝓕 : Filtration ι mΩ} {X : ι → Ω → ℝ} {τ : Ω → WithTop ι}
@@ -457,11 +458,11 @@ lemma Submartingale.lintegral_ofReal_stoppedValue_le_of_countable_range
   rw [key, key (fun ω ↦ ENNReal.ofReal (X k ω))]
   refine tsum_le_tsum fun i ↦ ?_
   have hik : (i : ι) ≤ k := by
-    obtain ⟨ω, hω⟩ := i.2
+    obtain ⟨ω, hω⟩ := i.property
     exact WithTop.coe_le_coe.1 (hω ▸ hτk ω)
   calc ∫⁻ ω in {ω | τ ω = i}, ENNReal.ofReal (stoppedValue X τ ω) ∂P
     _ = ∫⁻ ω in {ω | τ ω = i}, ENNReal.ofReal (X i ω) ∂P :=
-      setLIntegral_congr_fun (hm i i.2) fun ω (hω : τ ω = i) ↦ by simp [stoppedValue, hω]
+      setLIntegral_congr_fun (hm i i.property) fun ω (hω : τ ω = i) ↦ by simp [stoppedValue, hω]
     _ = ENNReal.ofReal (∫ ω in {ω | τ ω = i}, max (X i ω) 0 ∂P) := h_pos _ (hX.integrable i) _
     _ ≤ ENNReal.ofReal (∫ ω in {ω | τ ω = i}, max (X k ω) 0 ∂P) :=
       ENNReal.ofReal_le_ofReal (hX.pos.setIntegral_le hik (hm' i))
@@ -713,7 +714,7 @@ lemma Submartingale.setIntegral_stoppedValue_le_setIntegral_of_countable_range
   -- on each piece, `X τ = X i` for a time `i ≤ t` at which the piece is measurable
   have hA (j : Set.range τ) :
       ∃ i : ι, i ≤ t ∧ (j : WithTop ι) = i ∧ MeasurableSet[𝓕 i] (A j) := by
-    obtain ⟨ω, hω⟩ := j.2
+    obtain ⟨ω, hω⟩ := j.property
     obtain ⟨i, hi⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top (hτt ω))
     have hji : (j : WithTop ι) = i := hω.symm.trans hi.symm
     refine ⟨i, WithTop.coe_le_coe.1 (hi.trans_le (hτt ω)), hji, ?_⟩
@@ -796,7 +797,7 @@ private lemma Submartingale.tendsto_setIntegral_stoppedValue_of_const_le
   exact tendsto_Lp_finite_of_tendsto_ae le_rfl ENNReal.one_ne_top (fun n ↦ (hτn_int n).1)
     (memLp_one_iff_integrable.2 hint)
     (hX.uniformIntegrable_stoppedValue_of_countable_range hc τn.isStoppingTime hτn_le
-      τn.countable).1
+      τn.countable).unifIntegrable
     (tendsto_stoppedValue_discreteApproxSequence τn hRC)
 
 /-- Auxiliary lemma for `Submartingale.setIntegral_le_setIntegral_stoppedValue`: the case of a

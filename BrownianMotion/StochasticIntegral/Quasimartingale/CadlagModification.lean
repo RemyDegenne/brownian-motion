@@ -70,9 +70,9 @@ lemma MeasureTheory.UniformIntegrable.tendsto_setIntegral [IsFiniteMeasure μ]
     {f : ℕ → Ω → E} {g : Ω → E} (hUI : UniformIntegrable f 1 μ)
     (hfg : ∀ᵐ ω ∂μ, Tendsto (fun n ↦ f n ω) atTop (𝓝 (g ω))) (A : Set Ω) :
     Tendsto (fun n ↦ ∫ ω in A, f n ω ∂μ) atTop (𝓝 (∫ ω in A, g ω ∂μ)) := by
-  have hg : MemLp g 1 μ := hUI.memLp_of_ae_tendsto hfg
+  have hg : MemLp g 1 μ := hUI.memLp_of_ae_tendsto hfg one_ne_zero
   refine tendsto_setIntegral_of_L1' g
-    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp n)) ?_ A
+    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp one_ne_zero n)) ?_ A
   exact tendsto_Lp_finite_of_tendsto_ae le_rfl ENNReal.one_ne_top hUI.aestronglyMeasurable hg
     hUI.unifIntegrable hfg
 
@@ -192,8 +192,8 @@ lemma measurableSet_altSet (hX : IsRealQuasimartingale 𝓕 X μ)
     simp only [altSet, Set.mem_ofPred_eq, Set.mem_iUnion, Fintype.mem_piFinset, exists_prop]
     constructor
     · rintro ⟨c, hc1, hc2, hc3, hc4⟩
-      exact ⟨fun i ↦ c (i : ℕ), fun i ↦ hc2 (i : ℕ) i.2,
-        fun i h ↦ hc1 (i : ℕ) h, fun i ↦ hc3 (i : ℕ) i.2, fun i ↦ hc4 (i : ℕ) i.2⟩
+      exact ⟨fun i ↦ c (i : ℕ), fun i ↦ hc2 (i : ℕ) i.isLt,
+        fun i h ↦ hc1 (i : ℕ) h, fun i ↦ hc3 (i : ℕ) i.isLt, fun i ↦ hc4 (i : ℕ) i.isLt⟩
     · rintro ⟨g, hgF, hg1, hg3, hg4⟩
       refine ⟨fun k ↦ if h : k < 2 * m then g ⟨k, h⟩ else ⊥, by grind, by grind, ?_, ?_⟩
       · intro i hi
@@ -1472,14 +1472,14 @@ theorem _root_.MeasureTheory.Submartingale.rightContModifReal_ae_eq [𝓕.IsRigh
   set Y := rightContModifReal X t
   -- `Y` is integrable, by Fatou's lemma
   have hY_int : Integrable Y μ := by
-    refine memLp_one_iff_integrable.1 ?_
+    refine memLp_one_iff_integrable.1 ((memLp_iff_eLpNorm_of_ne_zero one_ne_zero).2 ?_)
     refine (Lp.eLpNorm_lim_le_liminf_eLpNorm
       (fun n ↦ (hX.integrable (w n)).aestronglyMeasurable) Y
       (measurable_rightContModifReal hXq t).aestronglyMeasurable h_tendsto).trans_lt ?_
     have h_le n : eLpNorm (X (w n)) 1 μ
         ≤ ENNReal.ofReal (2 * ∫ ω, X u ω ⊔ 0 ∂μ - ∫ ω, X t ω ∂μ) := by
-      rw [eLpNorm_one_eq_lintegral_enorm (hX.integrable _).aestronglyMeasurable,
-        ← ofReal_integral_norm_eq_lintegral_enorm (hX.integrable _)]
+      rw [eLpNorm_one_eq_lintegral_eNorm (hX.integrable _).aestronglyMeasurable,
+        ← ofReal_integral_norm_eq_lintegral_eNorm (hX.integrable _)]
       exact ENNReal.ofReal_le_ofReal (hX.integral_abs_le (htw n).le (hwu n))
     refine (liminf_le_liminf (.of_forall h_le)).trans_lt ?_
     simp

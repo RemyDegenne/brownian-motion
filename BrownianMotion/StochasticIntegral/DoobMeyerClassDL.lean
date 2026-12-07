@@ -67,7 +67,7 @@ variable {ι Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 /-- The restriction of a filtration to the interval `Set.Icc ⊥ b`. -/
 abbrev Filtration.restrictIcc [Preorder ι] [OrderBot ι] (𝓕 : Filtration ι mΩ) (b : ι) :
     Filtration (Icc (⊥ : ι) b) mΩ :=
-  𝓕.indexComap (Subtype.mono_coe (· ∈ Icc (⊥ : ι) b))
+  𝓕.indexComap (Subtype.val_monotone (· ∈ Icc (⊥ : ι) b))
 
 instance [PartialOrder ι] [OrderBot ι] {𝓕 : Filtration ι mΩ} [𝓕.IsComplete P] (b : ι) :
     (𝓕.restrictIcc b).IsComplete P :=
@@ -83,11 +83,11 @@ instance [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
       by_contra h
       rw [not_nonempty_iff_eq_empty] at h
       exact hne.ne (by rw [h, nhdsWithin_empty])
-    have htb : (t : ι) < b := (Subtype.coe_lt_coe.2 hu).trans_le u.2.2
+    have htb : (t : ι) < b := (Subtype.coe_lt_coe.2 hu).trans_le u.property.2
     have hne' : (𝓝[>] (t : ι)).NeBot := by
       have h_tendsto : Tendsto (Subtype.val : Icc (⊥ : ι) b → ι) (𝓝[>] t) (𝓝[>] (t : ι)) :=
         tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
-          (continuous_subtype_val.continuousAt.mono_left nhdsWithin_le_nhds)
+          (continuous_subtypeVal.continuousAt.mono_left nhdsWithin_le_nhds)
           (by filter_upwards [self_mem_nhdsWithin] with s hs using Subtype.coe_lt_coe.2 hs)
       exact h_tendsto.neBot
     rw [Filtration.rightCont_eq_of_neBot_nhdsGT]
@@ -197,7 +197,7 @@ lemma IsStronglyPredictable.restrictIcc {E : Type*} [TopologicalSpace E]
       · have h_eq : (fun p : Icc (⊥ : ι) b × Ω ↦ ((p.1 : ι), p.2)) ⁻¹' (Ioi s ×ˢ B) = ∅ := by
           ext p
           simp only [mem_preimage, mem_prod, mem_Ioi, mem_empty_iff_false, iff_false, not_and]
-          exact fun h ↦ absurd (h.le.trans p.1.2.2) hsb
+          exact fun h ↦ absurd (h.le.trans p.1.property.2) hsb
         simp [h_eq]
   exact hA.comp_measurable h_meas
 
@@ -218,30 +218,30 @@ private lemma ClassDL.classD_restrictIcc [LinearOrder ι] [OrderBot ι] [Measura
   refine ⟨fun t ↦ ?_, ?_⟩
   · have h_meas : @Measurable (Iic t × Ω) (Iic (t : ι) × Ω)
         (Subtype.instMeasurableSpace.prod (𝓕 t)) (Subtype.instMeasurableSpace.prod (𝓕 t))
-        (fun p ↦ (⟨p.1.1.1, p.1.2⟩, p.2)) := by
+        (fun p ↦ (⟨p.1.val.val, p.1.property⟩, p.2)) := by
       refine Measurable.prodMk ?_ measurable_snd
-      exact (measurable_subtype_coe.comp (measurable_subtype_coe.comp measurable_fst)).subtype_mk
-    exact (hd.1 t).comp_measurable h_meas
+      exact (measurable_subtypeVal.comp (measurable_subtypeVal.comp measurable_fst)).subtype_mk
+    exact (hd.isStronglyProgressive t).comp_measurable h_meas
   · let f : {T : Ω → WithTop (Icc (⊥ : ι) b) |
           IsStoppingTime (𝓕.restrictIcc b) T ∧ ∀ ω, T ω ≠ ⊤} →
         {T : Ω → WithTop ι | IsStoppingTime 𝓕 T ∧ ∀ ω, T ω ≤ b} :=
-      fun τ ↦ ⟨fun ω ↦ (τ.1 ω).map Subtype.val, fun i ↦ ?_, fun ω ↦ ?_⟩
-    · convert (hd.2 b).comp f with τ
+      fun τ ↦ ⟨fun ω ↦ (τ.val ω).map Subtype.val, fun i ↦ ?_, fun ω ↦ ?_⟩
+    · convert (hd.uniformIntegrable b).comp f with τ
       ext ω
-      obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.2.2 ω)
+      obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.property.2 ω)
       simp [stoppedValue, f, ← hx]
-    · have h_eq : {ω | (τ.1 ω).map Subtype.val ≤ (i : WithTop ι)}
-          = {ω | τ.1 ω ≤ ((⟨min i b, bot_le, min_le_right _ _⟩ : Icc (⊥ : ι) b) :
+    · have h_eq : {ω | (τ.val ω).map Subtype.val ≤ (i : WithTop ι)}
+          = {ω | τ.val ω ≤ ((⟨min i b, bot_le, min_le_right _ _⟩ : Icc (⊥ : ι) b) :
             WithTop (Icc (⊥ : ι) b))} := by
         ext ω
-        obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.2.2 ω)
+        obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.property.2 ω)
         simp only [← hx, WithTop.map_coe, mem_ofPred_eq, WithTop.coe_le_coe, ← Subtype.coe_le_coe,
-          le_min_iff, x.2.2, and_true]
+          le_min_iff, x.property.2, and_true]
       rw [h_eq]
-      exact 𝓕.mono (min_le_left i b) _ (τ.2.1 _)
-    · obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.2.2 ω)
+      exact 𝓕.mono (min_le_left i b) _ (τ.property.1 _)
+    · obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (τ.property.2 ω)
       simp only [← hx, WithTop.map_coe, WithTop.coe_le_coe]
-      exact x.2.2
+      exact x.property.2
 
 variable [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι] [MeasurableSpace ι] [BorelSpace ι] [IsFiniteMeasure P]
@@ -255,10 +255,10 @@ lemma ClassDL.exists_doob_meyer_increment (hd : ClassDL S 𝓕 P) (hs : Submarti
       (∀ ω, IsCadlag (N · ω)) ∧ IsStronglyPredictable 𝓕 B ∧ (∀ ω, IsCadlag (B · ω)) ∧
       (∀ ω, Monotone (B · ω)) ∧ ∀ t ≤ a, B t = 0 := by
   have : Fact ((⊥ : ι) ≤ b) := ⟨bot_le⟩
-  have h_mono : Monotone (Subtype.val : Icc (⊥ : ι) b → ι) := Subtype.mono_coe _
+  have h_mono : Monotone (Subtype.val : Icc (⊥ : ι) b → ι) := Subtype.val_monotone _
   obtain ⟨M', A', hSMA, hM', hM'c, hA', hA'c, hA'm, -⟩ :=
     ClassD.doob_meyer (hd.classD_restrictIcc b) (hs.indexComap h_mono)
-      (fun ω ↦ (hc ω).comp_of_monotone_of_continuous h_mono continuous_subtype_val)
+      (fun ω ↦ (hc ω).comp_of_monotone_of_continuous h_mono continuous_subtypeVal)
   have hbb : b ≤ b := le_rfl
   refine ⟨fun t ↦ M' (minIcc hbb t) - M' (minIcc hab t),
     fun t ↦ A' (minIcc hbb t) - A' (minIcc hab t), fun t ↦ ?_, ?_, fun ω ↦ ?_, ?_, fun ω ↦ ?_,

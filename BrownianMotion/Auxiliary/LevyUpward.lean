@@ -101,7 +101,7 @@ private lemma tendsto_eLpNorm_condExp_sub_indicator_const (c : E) {s : Set Ω}
         = (μ[u | ℱ n] ω - u ω) • c := by
       rw [Pi.sub_apply, ← hω, ← congrFun hT ω, sub_smul]
       rfl
-    rw [h_eq, enorm_smul, mul_comm, enorm_eq_nnnorm c, Pi.sub_apply]
+    rw [h_eq, eNorm_smul, mul_comm, eNorm_eq_nnNorm c, Pi.sub_apply]
   refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le) h_bound
   simpa using ENNReal.Tendsto.const_mul hu (.inr ENNReal.coe_ne_top)
 
@@ -130,7 +130,7 @@ theorem Integrable.tendsto_eLpNorm_condExp' (hg : Integrable g μ)
     exact eLpNorm_add_le le_rfl
   · refine IsSeqClosed.isClosed fun a f ha h_lim ↦ ?_
     have h_lim' : Tendsto (fun j ↦ (a j : Lp E 1 μ)) atTop (𝓝 (f : Lp E 1 μ)) :=
-      (continuous_subtype_val.tendsto f).comp h_lim
+      (continuous_subtypeVal.tendsto f).comp h_lim
     rw [Lp.tendsto_Lp_iff_tendsto_eLpNorm'] at h_lim'
     exact tendsto_eLpNorm_condExp_sub_of_tendsto (L1.integrable_coeFn _)
       (fun j ↦ L1.integrable_coeFn _) h_lim' ha

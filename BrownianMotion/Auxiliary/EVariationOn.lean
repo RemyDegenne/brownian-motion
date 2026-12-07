@@ -45,16 +45,16 @@ variable [LinearOrder ι] [PseudoEMetricSpace E]
 values in `s`. -/
 lemma eVariationOn_eq_iSup_fin {s : Set ι} (X : ι → E) :
     eVariationOn X s = ⨆ (n : ℕ) (p : {u : Fin (n + 1) → ι // Monotone u ∧ ∀ i, u i ∈ s}),
-      ∑ i : Fin n, edist (X (p.1 i.succ)) (X (p.1 i.castSucc)) := by
+      ∑ i : Fin n, edist (X (p.val i.succ)) (X (p.val i.castSucc)) := by
   refine le_antisymm (iSup_le fun ⟨n, u, hu, hus⟩ ↦ ?_)
     (iSup_le fun n ↦ iSup_le fun ⟨p, hp, hps⟩ ↦ ?_)
   · let κ := fun n ↦ {u : Fin (n + 1) → ι // Monotone u ∧ ∀ i, u i ∈ s}
     let p : κ n := ⟨fun i : Fin (n + 1) ↦ u i, hu.comp Fin.val_strictMono.monotone, fun i ↦ hus i⟩
     have : ∑ i ∈ Finset.range n, edist (X (u (i + 1))) (X (u i)) =
-      ∑ i : Fin n, edist (X (p.1 i.succ)) (X (p.1 i.castSucc)) := by simp [Finset.sum_range, p]
+      ∑ i : Fin n, edist (X (p.val i.succ)) (X (p.val i.castSucc)) := by simp [Finset.sum_range, p]
     rw [this]
     exact le_iSup₂ (f := fun (n : ℕ) (p : κ n) ↦
-      ∑ i : Fin n, edist (X (p.1 i.succ)) (X (p.1 i.castSucc))) n p
+      ∑ i : Fin n, edist (X (p.val i.succ)) (X (p.val i.castSucc))) n p
   · let v : ℕ → ι := fun k ↦ p ⟨min k n, Nat.lt_succ_of_le (min_le_right k n)⟩
     have : ∑ i : Fin n, edist (X (p i.succ)) (X (p i.castSucc)) =
       ∑ i ∈ Finset.range n, edist (X (v (i + 1))) (X (v i)) := by
@@ -89,7 +89,7 @@ lemma eVariationOn_eq_comp_val_of_dense [OrderTopology ι] {s : Set ι} {t : Set
     refine fun i hi ↦ Tendsto.comp ?_ (heval hi)
     exact (hf (u i) (hus _ hi)).mono (Subtype.coe_image_subset s t)
   have (i : ℕ) : (𝓝[t] (u (min i n))).NeBot := by
-    simpa [← mem_closure_iff_nhdsWithin_neBot, ← closure_image_closure continuous_subtype_val,
+    simpa [← mem_closure_iff_nhdsWithin_neBot, ← closure_image_closure continuous_subtypeVal,
       ht.closure_eq] using subset_closure <| hus _ (min_le_right i n)
   refine le_of_tendsto htend ?_
   -- Eventually the approximants lie in `t` and stay strictly increasing along the partition.
@@ -152,7 +152,7 @@ lemma eVariationOn_eq_comp_val_of_dense_Ioi [OrderTopology ι] {s : Set ι} {t :
         nonempty_of_mem (inter_mem (mem_nhdsWithin_of_mem_nhds (hU.mem_nhds hxU))
           self_mem_nhdsWithin)
       obtain ⟨w, hwt, hwU, hwx⟩ := ht.exists_mem_open
-        ((hU.inter isOpen_Ioi).preimage continuous_subtype_val) ⟨⟨z, hzs⟩, hzU, hzx⟩
+        ((hU.inter isOpen_Ioi).preimage continuous_subtypeVal) ⟨⟨z, hzs⟩, hzU, hzx⟩
       exact ⟨w, hwU, mem_image_of_mem _ hwt, hwx.le⟩
   refine le_of_tendsto htend ?_
   have hlt : ∀ᶠ c in F, StrictMonoOn c (Iic n) := by

@@ -157,7 +157,7 @@ lemma measure_le_externalCoveringNumber_mul (A : Set E) (hε : ε ≠ 0) :
   rw [← iInf_subtype'']
   have hX_nonempty : Nonempty X := ⟨A, by simp [X]⟩
   obtain ⟨C, hC⟩ := ENat.exists_eq_iInf (fun C : X ↦ (C : Set E).encard)
-  grw [← hC, measure_le_of_isCover μ C.2 hε]
+  grw [← hC, measure_le_of_isCover μ C.property hε]
 
 private lemma le_measure_of_isSeparated_of_countable (hC_count : C.Countable) (hC : IsSeparated ε C)
     (h_subset : C ⊆ A) :
@@ -173,7 +173,7 @@ private lemma le_measure_of_isSeparated_of_countable (hC_count : C.Countable) (h
     refine measure_mono fun x hx ↦ ?_
     obtain ⟨y, hy, hx⟩ := Set.mem_iUnion₂.mp hx
     refine ⟨y, h_subset hy, x - y, ?_, by simp⟩
-    rwa [Metric.mem_closedEBall, edist_zero_right, ← edist_eq_enorm_sub]
+    rwa [Metric.mem_closedEBall, edist_zero_right, ← eDist_eq_eNorm_sub]
 
 /-- If `C ⊆ A` is `ε`-separated, the cardinality of `C` times the measure of a ball of radius
 `ε / 2` is at most the measure of the `ε / 2`-thickening of `A`. -/
@@ -186,7 +186,7 @@ lemma le_measure_of_isSeparated (hC : IsSeparated ε C) (h_subset : C ⊆ A) :
   let C' := Set.range (Subtype.val ∘ (Set.Infinite.natEmbedding C hC_fin))
   have hC'C : C' ⊆ C := by
     rintro _ ⟨n, rfl⟩
-    exact (Set.Infinite.natEmbedding C hC_fin n).2
+    exact (Set.Infinite.natEmbedding C hC_fin n).property
   have hC'_inf : C'.Infinite := Set.infinite_range_of_injective
     (Subtype.val_injective.comp (Set.Infinite.natEmbedding C hC_fin).injective)
   calc C.encard * μ (closedEBall (0 : E) (ε / 2))

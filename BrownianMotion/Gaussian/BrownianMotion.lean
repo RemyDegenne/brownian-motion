@@ -58,7 +58,7 @@ lemma IsPreBrownianReal.isAEKolmogorovProcess {n : ℕ} (hn : 0 < n) (h : IsPreB
   let Y t ω := (h.aemeasurable t).mk (X t) ω
   have hXY t := (h.aemeasurable t).ae_eq_mk
   have hY := h.congr hXY
-  refine ⟨Y, ?_, ?_⟩
+  refine ⟨Y, ?_, fun t ↦ (h.aemeasurable t).ae_eq_mk⟩
   constructor
   · intro s t
     rw [← BorelSpace.measurable_eq]
@@ -66,7 +66,6 @@ lemma IsPreBrownianReal.isAEKolmogorovProcess {n : ℕ} (hn : 0 < n) (h : IsPreB
   rotate_left
   · positivity
   · positivity
-  · exact fun t ↦ (h.aemeasurable t).ae_eq_mk
   refine fun s t ↦ Eq.le ?_
   norm_cast
   simp_rw [edist_dist, Real.dist_eq]
@@ -77,12 +76,12 @@ lemma IsPreBrownianReal.isAEKolmogorovProcess {n : ℕ} (hn : 0 < n) (h : IsPreB
   simp_rw [← fun x ↦ ENNReal.ofReal_pow (abs_nonneg x)]
   rw [← ofReal_integral_eq_lintegral_ofReal]
   · simp_rw [pow_abs_two_mul]
-    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nndist _ _),
+    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nnDist _ _),
     centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
     norm_cast
     congr
     rw [pow_mul, NNReal.sq_sqrt]
-    simp only [val_eq_coe, NNReal.coe_pow, coe_nndist, dist_nonneg, ENNReal.ofReal_pow]
+    simp only [val_eq_coe, NNReal.coe_pow, coe_nnDist, dist_nonneg, ENNReal.ofReal_pow]
     congr
   · simp_rw [← Real.norm_eq_abs]
     apply MemLp.integrable_norm_pow'
@@ -275,7 +274,7 @@ theorem IsBrownianReal.indep_zero (h : IsBrownianReal X P) (hX : ∀ t, Measurab
   have hm3 : m3 ≤ m1 := by
     apply iInf₂_le_of_le 1 (by simp)
     rw [natural_eq_comap]
-    exact comap_le_comap_of_eq_comp (fun x t ↦ x t.1) (by fun_prop) (by ext; simp)
+    exact comap_le_comap_of_eq_comp (fun x t ↦ x t.val) (by fun_prop) (by ext; simp)
   have hm3' := hm3.trans hm1
   -- Because `X` is continuous, `X t ⟶ X 0` as `t → 0⁺`, thus
   -- the random variable `X 0` is actually measurable with respect to `m2`, so `m1 ≤ m2`.
@@ -323,11 +322,11 @@ theorem IsBrownianReal.indep_zero (h : IsBrownianReal X P) (hX : ∀ t, Measurab
       apply iInf₂_le_of_le ε hε1
       rw [natural_eq_comap]
     simp only [Set.ofPred_subset_ofPred, ← measurableSpace_le_iff]
-    apply comap_le_comap_of_eq_comp (fun x t ↦ x (t.1 - ε)) (by fun_prop)
+    apply comap_le_comap_of_eq_comp (fun x t ↦ x (t.val - ε)) (by fun_prop)
     ext ω t
     simp only [Function.comp_apply, sub_left_inj]
     rw [add_tsub_cancel_of_le]
-    exact hε2.trans (I.min'_le t.1 t.2)
+    exact hε2.trans (I.min'_le t.val t.property)
   -- Because `f` is continuous and `X t ⟶ 0` almost surely as `t → 0`,
   -- we deduce that almost surely `f (fun t ↦ X t - X ε) ⟶ f (fun t ↦ X t)` as `t → 0`.
   have lol : ∀ᵐ ω ∂P, Tendsto (fun ε ↦ f (fun t ↦ X t ω - X ε ω)) (𝓝[>] 0)
@@ -350,7 +349,7 @@ theorem IsBrownianReal.indep_zero (h : IsBrownianReal X P) (hX : ∀ t, Measurab
   -- as `ε → 0⁺`, and we can conclude by uniqueness of the limit.
   refine tendsto_nhds_unique h1 ?_
   refine Tendsto.congr' (f₁ := fun ε ↦ P.real A * ∫ ω, f (fun t ↦ X t ω - X ε ω) ∂P) ?_ ?_
-  · apply eventually_nhdsGT (Set.mem_Ioi.mp (I.min' hI).2)
+  · apply eventually_nhdsGT (Set.mem_Ioi.mp (I.min' hI).property)
     rintro ε ⟨h1, h2⟩
     exact (key ε h1 h2).symm
   refine Filter.Tendsto.const_mul (b := P.real A) ?_
@@ -388,7 +387,7 @@ lemma hasLaw_preBrownian_eval (t : ℝ≥0) :
   isPreBrownianReal_preBrownian.hasLaw_eval t
 
 lemma hasLaw_preBrownian_sub (s t : ℝ≥0) :
-    HasLaw (preBrownian s - preBrownian t) (gaussianReal 0 (nndist s t)) gaussianLimit :=
+    HasLaw (preBrownian s - preBrownian t) (gaussianReal 0 (nnDist s t)) gaussianLimit :=
   isPreBrownianReal_preBrownian.hasLaw_sub s t
 
 lemma isKolmogorovProcess_preBrownian {n : ℕ} (hn : 0 < n) :
@@ -411,12 +410,12 @@ lemma isKolmogorovProcess_preBrownian {n : ℕ} (hn : 0 < n) :
   simp_rw [← fun x ↦ ENNReal.ofReal_pow (abs_nonneg x)]
   rw [← ofReal_integral_eq_lintegral_ofReal]
   · simp_rw [pow_abs_two_mul]
-    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nndist _ _),
+    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nnDist _ _),
     centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
     norm_cast
     congr
     rw [pow_mul, NNReal.sq_sqrt, ← ENNReal.ofReal_pow dist_nonneg]
-    simp only [NNReal.coe_pow, coe_nndist, dist_nonneg, ENNReal.ofReal_pow]
+    simp only [NNReal.coe_pow, coe_nnDist, dist_nonneg, ENNReal.ofReal_pow]
   · simp_rw [← Real.norm_eq_abs]
     apply MemLp.integrable_norm_pow'
     exact IsGaussian.memLp_id _ _ (ENNReal.natCast_ne_top (2 * n))
@@ -461,7 +460,7 @@ lemma hasLaw_brownian_eval {t : ℝ≥0} :
   isBrownianReal_brownian.hasLaw_eval t
 
 lemma hasLaw_brownian_sub {s t : ℝ≥0} :
-    HasLaw (brownian s - brownian t) (gaussianReal 0 (nndist s t)) gaussianLimit :=
+    HasLaw (brownian s - brownian t) (gaussianReal 0 (nnDist s t)) gaussianLimit :=
   isBrownianReal_brownian.hasLaw_sub s t
 
 lemma measurable_brownian_uncurry : Measurable brownian.uncurry :=

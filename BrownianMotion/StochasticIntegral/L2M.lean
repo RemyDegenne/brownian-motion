@@ -56,8 +56,8 @@ with respect to the restriction of `ν` to the predictable σ-algebra. -/
 lemma _root_.MeasureTheory.IsStronglyPredictable.memLp_trim (hV : IsStronglyPredictable 𝓕 V)
     (hV_mem : MemLp (uncurry V) 2 ν) :
     MemLp (uncurry V) 2 (ν.trim 𝓕.predictable_le_prod) := by
-  rw [memLp_iff, eLpNorm_trim 𝓕.predictable_le_prod hV]
-  exact hV_mem
+  rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero, eLpNorm_trim 𝓕.predictable_le_prod hV]
+  exact hV_mem.eLpNorm_lt_top
 
 /-- The element of `L2Predictable E 𝓕 ν` defined by a predictable process which is square
 integrable with respect to `ν`. -/
@@ -170,7 +170,7 @@ lemma _root_.MeasureTheory.IsStronglyPredictable.eLpNorm_two_trim_pow_eq_lintegr
     (μ := predQuadVariationMeasure X P 𝓕) (p := 2) (by simp)
     (hV.mono 𝓕.predictable_le_prod).aestronglyMeasurable
   simp only [NNReal.coe_ofNat, ENNReal.coe_ofNat, ENNReal.rpow_ofNat] at h
-  rw [h, lintegral_predQuadVariationMeasure (hV_meas.enorm.pow_const 2)]
+  rw [h, lintegral_predQuadVariationMeasure (hV_meas.eNorm.pow_const 2)]
   rfl
 
 end L2M

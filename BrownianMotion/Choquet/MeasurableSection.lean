@@ -201,13 +201,13 @@ above `{τn = ⊤}`, defined on a set of at least half the measure of the projec
 private lemma exists_step (hs : IsPavingAnalytic {t | MeasurableSet t} s)
     (τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}) :
     ∃ τ : Ω → WithTop ℝ≥0, Measurable τ ∧ (∀ ω, τ ω ≠ ⊤ → ((τ ω).untopA, ω) ∈ s) ∧
-      μ {ω | debut (s ∩ {(_, ω) | τn.1 ω = ⊤}) 0 ω ≠ ⊤} / 2 ≤ μ {ω | τ ω ≠ ⊤} ∧
-      debut (s ∩ {(_, ω) | τn.1 ω = ⊤}) 0 ≤ τ := by
-  set A := s ∩ {(_, ω) | τn.1 ω = ⊤}
+      μ {ω | debut (s ∩ {(_, ω) | τn.val ω = ⊤}) 0 ω ≠ ⊤} / 2 ≤ μ {ω | τ ω ≠ ⊤} ∧
+      debut (s ∩ {(_, ω) | τn.val ω = ⊤}) 0 ≤ τ := by
+  set A := s ∩ {(_, ω) | τn.val ω = ⊤}
   by_cases h0 : μ {ω | debut A 0 ω ≠ ⊤} = 0
   · exact ⟨fun _ ↦ ⊤, measurable_const, by simp, by simp [h0], fun _ ↦ le_top⟩
   obtain ⟨τ, hτ, hτ_mem, hτ_le, hτ_ge⟩ := exists_measurable_section_measure_ge
-    (hs.inter (isPavingAnalytic_section_eq_top τn.2)) (μ {ω | debut A 0 ω ≠ ⊤} / 2)
+    (hs.inter (isPavingAnalytic_section_eq_top τn.property)) (μ {ω | debut A 0 ω ≠ ⊤} / 2)
     (by rw [← setOf_debut_zero_ne_top_eq]; exact ENNReal.half_lt_self h0 (by simp))
   exact ⟨τ, hτ, fun ω hω ↦ (hτ_mem ω hω).1, hτ_le, hτ_ge⟩
 
@@ -222,27 +222,27 @@ def step (hs : IsPavingAnalytic {t | MeasurableSet t} s)
 @[fun_prop]
 private lemma measurable_step {hs : IsPavingAnalytic {t | MeasurableSet t} s}
     (τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}) :
-    Measurable (step μ hs τn).1 :=
-  (step μ hs τn).2
+    Measurable (step μ hs τn).val :=
+  (step μ hs τn).property
 
 private lemma step_mem {hs : IsPavingAnalytic {t | MeasurableSet t} s}
-    {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} {ω : Ω} (hω : (step μ hs τn).1 ω ≠ ⊤) :
-    (((step μ hs τn).1 ω).untopA, ω) ∈ s :=
+    {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} {ω : Ω} (hω : (step μ hs τn).val ω ≠ ⊤) :
+    (((step μ hs τn).val ω).untopA, ω) ∈ s :=
   (exists_step (μ := μ) hs τn).choose_spec.2.1 ω hω
 
 private lemma measure_step_ne_top_ge {hs : IsPavingAnalytic {t | MeasurableSet t} s}
     {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} :
-    μ {ω | debut (s ∩ {(_, ω) | τn.1 ω = ⊤}) 0 ω ≠ ⊤} / 2 ≤ μ {ω | (step μ hs τn).1 ω ≠ ⊤} :=
+    μ {ω | debut (s ∩ {(_, ω) | τn.val ω = ⊤}) 0 ω ≠ ⊤} / 2 ≤ μ {ω | (step μ hs τn).val ω ≠ ⊤} :=
   (exists_step (μ := μ) hs τn).choose_spec.2.2.1
 
 private lemma debut_le_step {hs : IsPavingAnalytic {t | MeasurableSet t} s}
     {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} {ω : Ω} :
-    debut (s ∩ {(_, ω) | τn.1 ω = ⊤}) 0 ω ≤ (step μ hs τn).1 ω :=
+    debut (s ∩ {(_, ω) | τn.val ω = ⊤}) 0 ω ≤ (step μ hs τn).val ω :=
   (exists_step (μ := μ) hs τn).choose_spec.2.2.2 ω
 
 private lemma step_eq_top_of_ne_top {hs : IsPavingAnalytic {t | MeasurableSet t} s}
-    {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} {ω : Ω} (hω : τn.1 ω ≠ ⊤) :
-    (step μ hs τn).1 ω = ⊤ := by
+    {τn : {τ : Ω → WithTop ℝ≥0 // Measurable τ}} {ω : Ω} (hω : τn.val ω ≠ ⊤) :
+    (step μ hs τn).val ω = ⊤ := by
   refine le_antisymm le_top ?_
   refine le_trans ?_ debut_le_step
   simp only [top_le_iff]
@@ -255,15 +255,16 @@ private noncomputable
 def sectionSeq (hs : IsPavingAnalytic {t | MeasurableSet t} s) :
     ℕ → {τ : Ω → WithTop ℝ≥0 // Measurable τ}
 | 0 => ⟨fun _ ↦ ⊤, measurable_const⟩
-| n + 1 => ⟨(sectionSeq hs n).1 ⊓ (step μ hs (sectionSeq hs n)).1,
-    (sectionSeq hs n).2.inf (step μ hs (sectionSeq hs n)).2⟩
+| n + 1 => ⟨(sectionSeq hs n).val ⊓ (step μ hs (sectionSeq hs n)).val,
+    (sectionSeq hs n).property.inf (step μ hs (sectionSeq hs n)).property⟩
 
 private lemma sectionSeq_add_one (hs : IsPavingAnalytic {t | MeasurableSet t} s) (n : ℕ) :
-    (sectionSeq μ hs (n + 1)).1 = (sectionSeq μ hs n).1 ⊓ (step μ hs (sectionSeq μ hs n)).1 := rfl
+    (sectionSeq μ hs (n + 1)).val =
+      (sectionSeq μ hs n).val ⊓ (step μ hs (sectionSeq μ hs n)).val := rfl
 
 @[fun_prop]
 private lemma measurable_sectionSeq (hs : IsPavingAnalytic {t | MeasurableSet t} s) (n : ℕ) :
-    Measurable (sectionSeq μ hs n).1 := by
+    Measurable (sectionSeq μ hs n).val := by
   induction n with
   | zero => simp [sectionSeq]
   | succ n ih =>
@@ -277,22 +278,23 @@ private lemma antitone_sectionSeq (hs : IsPavingAnalytic {t | MeasurableSet t} s
   exact inf_le_left
 
 private lemma sectionSeq_add_one_eq_of_ne_top (hs : IsPavingAnalytic {t | MeasurableSet t} s)
-    {n : ℕ} {ω : Ω} (hω : (sectionSeq μ hs n).1 ω ≠ ⊤) :
-    (sectionSeq μ hs (n + 1)).1 ω = (sectionSeq μ hs n).1 ω := by
+    {n : ℕ} {ω : Ω} (hω : (sectionSeq μ hs n).val ω ≠ ⊤) :
+    (sectionSeq μ hs (n + 1)).val ω = (sectionSeq μ hs n).val ω := by
   rw [sectionSeq_add_one]
   simp [step_eq_top_of_ne_top hω]
 
 private lemma sectionSeq_eq_of_ne_top_of_ge (hs : IsPavingAnalytic {t | MeasurableSet t} s)
-    {n m : ℕ} {ω : Ω} (hω : (sectionSeq μ hs n).1 ω ≠ ⊤) (hm : n ≤ m) :
-    (sectionSeq μ hs m).1 ω = (sectionSeq μ hs n).1 ω := by
+    {n m : ℕ} {ω : Ω} (hω : (sectionSeq μ hs n).val ω ≠ ⊤) (hm : n ≤ m) :
+    (sectionSeq μ hs m).val ω = (sectionSeq μ hs n).val ω := by
   induction m, hm using Nat.le_induction with
   | base => rfl
   | succ m hmn h_eq => rw [sectionSeq_add_one_eq_of_ne_top, h_eq]; rwa [h_eq]
 
 private lemma measure_sectionSeq_add_one_ne_top (hs : IsPavingAnalytic {t | MeasurableSet t} s)
     (n : ℕ) :
-    μ {ω | (sectionSeq μ hs (n + 1)).1 ω ≠ ⊤} =
-      μ {ω | (sectionSeq μ hs n).1 ω ≠ ⊤} + μ {ω | (step μ hs (sectionSeq μ hs n)).1 ω ≠ ⊤} := by
+    μ {ω | (sectionSeq μ hs (n + 1)).val ω ≠ ⊤} =
+      μ {ω | (sectionSeq μ hs n).val ω ≠ ⊤} +
+        μ {ω | (step μ hs (sectionSeq μ hs n)).val ω ≠ ⊤} := by
   rw [← measure_union]
   · congr 1
     ext ω
@@ -308,23 +310,23 @@ private lemma measure_sectionSeq_add_one_ne_top (hs : IsPavingAnalytic {t | Meas
 
 private lemma measure_sectionSeq_add_one_ne_top_ge (hs : IsPavingAnalytic {t | MeasurableSet t} s)
     (n : ℕ) :
-    μ {ω | (sectionSeq μ hs n).1 ω ≠ ⊤} +
-        μ {ω | debut s 0 ω ≠ ⊤ ∧ (sectionSeq μ hs n).1 ω = ⊤} / 2 ≤
-      μ {ω | (sectionSeq μ hs (n + 1)).1 ω ≠ ⊤} := by
+    μ {ω | (sectionSeq μ hs n).val ω ≠ ⊤} +
+        μ {ω | debut s 0 ω ≠ ⊤ ∧ (sectionSeq μ hs n).val ω = ⊤} / 2 ≤
+      μ {ω | (sectionSeq μ hs (n + 1)).val ω ≠ ⊤} := by
   rw [measure_sectionSeq_add_one_ne_top]
   gcongr
   convert measure_step_ne_top_ge with ω
   simp [debut_ne_top_iff]
 
 private lemma measure_inter_eq_zero (hs : IsPavingAnalytic {t | MeasurableSet t} s) :
-    μ {ω | debut s 0 ω ≠ ⊤ ∧ ⨅ n, (sectionSeq μ hs n).1 ω = ⊤} = 0 := by
-  suffices μ {ω | ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤} +
-        μ {ω | debut s 0 ω ≠ ⊤ ∧ ⨅ n, (sectionSeq μ hs n).1 ω = ⊤} / 2 ≤
-      μ {ω | ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤} by
-    conv_rhs at this => rw [← add_zero (μ {ω | ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤})]
+    μ {ω | debut s 0 ω ≠ ⊤ ∧ ⨅ n, (sectionSeq μ hs n).val ω = ⊤} = 0 := by
+  suffices μ {ω | ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤} +
+        μ {ω | debut s 0 ω ≠ ⊤ ∧ ⨅ n, (sectionSeq μ hs n).val ω = ⊤} / 2 ≤
+      μ {ω | ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤} by
+    conv_rhs at this => rw [← add_zero (μ {ω | ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤})]
     rw [ENNReal.add_le_add_iff_left (by simp)] at this
     simpa using this
-  have h_mono : Monotone fun n ↦ {ω | (sectionSeq μ hs n).1 ω ≠ ⊤} := by
+  have h_mono : Monotone fun n ↦ {ω | (sectionSeq μ hs n).val ω ≠ ⊤} := by
     intro n m hnm
     simp only [Set.ofPred_subset_ofPred]
     intro ω hω
@@ -369,14 +371,14 @@ private lemma measure_inter_eq_zero (hs : IsPavingAnalytic {t | MeasurableSet t}
 
 private lemma iInf_sectionSeq_ne_top_of_debut_ne_top_ae
     (hs : IsPavingAnalytic {t | MeasurableSet t} s) :
-    ∀ᵐ ω ∂μ, debut s 0 ω ≠ ⊤ → ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤ := by
+    ∀ᵐ ω ∂μ, debut s 0 ω ≠ ⊤ → ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤ := by
   rw [ae_iff]
   rw [← measure_inter_eq_zero hs (μ := μ)]
   congr with ω
   simp
 
 private lemma debut_le_sectionSeq (hs : IsPavingAnalytic {t | MeasurableSet t} s) (n : ℕ) :
-    debut s 0 ω ≤ (sectionSeq μ hs n).1 ω := by
+    debut s 0 ω ≤ (sectionSeq μ hs n).val ω := by
   induction n with
   | zero => simp [sectionSeq]
   | succ n ih =>
@@ -386,24 +388,24 @@ private lemma debut_le_sectionSeq (hs : IsPavingAnalytic {t | MeasurableSet t} s
     exact debut_anti 0 Set.inter_subset_left ω
 
 private lemma debut_ne_top_of_iInf_sectionSeq_ne_top (hs : IsPavingAnalytic {t | MeasurableSet t} s)
-    (hω : ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤) :
+    (hω : ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤) :
     debut s 0 ω ≠ ⊤ := by
   refine ne_of_lt (lt_of_le_of_lt ?_ hω.lt_top)
   simp only [le_iInf_iff]
   exact debut_le_sectionSeq hs
 
 private lemma debut_ne_top_iff_ae (hs : IsPavingAnalytic {t | MeasurableSet t} s) :
-    ∀ᵐ ω ∂μ, debut s 0 ω ≠ ⊤ ↔ ⨅ n, (sectionSeq μ hs n).1 ω ≠ ⊤ := by
+    ∀ᵐ ω ∂μ, debut s 0 ω ≠ ⊤ ↔ ⨅ n, (sectionSeq μ hs n).val ω ≠ ⊤ := by
   filter_upwards [iInf_sectionSeq_ne_top_of_debut_ne_top_ae hs (μ := μ)] with ω hω using
     ⟨fun h_debut ↦ hω h_debut, fun h_iInf ↦ debut_ne_top_of_iInf_sectionSeq_ne_top hs h_iInf⟩
 
 private lemma sectionSeq_mem (hs : IsPavingAnalytic {t | MeasurableSet t} s)
-    {n : ℕ} (hω : (sectionSeq μ hs n).1 ω ≠ ⊤) :
-    (((sectionSeq μ hs n).1 ω).untopA, ω) ∈ s := by
+    {n : ℕ} (hω : (sectionSeq μ hs n).val ω ≠ ⊤) :
+    (((sectionSeq μ hs n).val ω).untopA, ω) ∈ s := by
   induction n with
   | zero => simp [sectionSeq] at hω
   | succ n ih =>
-    by_cases hωn : (sectionSeq μ hs n).1 ω = ⊤
+    by_cases hωn : (sectionSeq μ hs n).val ω = ⊤
     · simp only [sectionSeq_add_one, Pi.inf_apply, hωn, le_top, inf_of_le_right] at hω ⊢
       exact step_mem hω
     · rw [sectionSeq_add_one_eq_of_ne_top hs hωn]
@@ -419,15 +421,16 @@ lemma IsPavingAnalytic.exists_measurable_section_left_nnreal
       ∀ᵐ ω ∂μ, ω ∈ Prod.snd '' s ↔ τ ω ≠ ⊤ := by
   -- reduce to the finite measure `μ.toFinite`, which has the same null sets as `μ`
   rw [← ae_toFinite]
-  refine ⟨fun ω ↦ ⨅ n, (sectionSeq μ.toFinite hs n).1 ω, ?_, ?_, ?_⟩
-  · exact Measurable.iInf fun n ↦ (sectionSeq μ.toFinite hs n).2
+  refine ⟨fun ω ↦ ⨅ n, (sectionSeq μ.toFinite hs n).val ω, ?_, ?_, ?_⟩
+  · exact Measurable.iInf fun n ↦ (sectionSeq μ.toFinite hs n).property
   · intro ω hω
     rw [← lt_top_iff_ne_top] at hω
     simp only [iInf_lt_top] at hω ⊢
     obtain ⟨n, hn⟩ := hω
-    have : ⨅ n, (sectionSeq μ.toFinite hs n).1 ω = (sectionSeq μ.toFinite hs n).1 ω := by
+    have : ⨅ n, (sectionSeq μ.toFinite hs n).val ω = (sectionSeq μ.toFinite hs n).val ω := by
       have h_eq m (hm : n ≤ m) := sectionSeq_eq_of_ne_top_of_ge hs hn.ne hm
-      refine tendsto_nhds_unique (f := fun n ↦ (sectionSeq μ.toFinite hs n).1 ω) (l := atTop) ?_ ?_
+      refine tendsto_nhds_unique (f := fun n ↦ (sectionSeq μ.toFinite hs n).val ω)
+        (l := atTop) ?_ ?_
       · exact tendsto_atTop_iInf fun n m hnm ↦ antitone_sectionSeq hs hnm ω
       · refine tendsto_nhds_of_eventually_eq ?_
         simp only [eventually_atTop]
@@ -511,7 +514,7 @@ theorem IsPavingAnalytic.exists_measurable_section_left {𝓨 : Type*} {m𝓨 : 
     rwa [← h_eq, show g (e y) = y from congrFun hge y]
   · have h_snd : Prod.snd '' (Prod.map e id '' s) = Prod.snd '' s := by rw [Set.image_image]; rfl
     rw [h_snd] at hτ_ae
-    filter_upwards [hτ_ae] with ω hω using propext hω.symm
+    filter_upwards [hτ_ae] with ω hω using hω.symm
 
 /-- **Measurable section theorem**: let `s` be an analytic subset of `Ω × 𝓨`, with `𝓨` a nonempty
 standard Borel space, and let `μ` be an s-finite measure. There is a measurable `τ : Ω → 𝓨` and a

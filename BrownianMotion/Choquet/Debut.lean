@@ -56,7 +56,7 @@ variable {Ω ι : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 /-- The debut of a set `E ⊆ ι × Ω` after `n` is the random variable that gives the smallest
 `t ≥ n` such that `(t, ω) ∈ E` for a given `ω`, or `⊤` if there is no such `t`. -/
 noncomputable def debut [Preorder ι] [InfSet ι] (E : Set (ι × Ω)) (n : ι) : Ω → WithTop ι :=
-  hittingAfter (fun t ω ↦ (t, ω)) E n
+  fun ω ↦ Function.hittingAfter (fun t ↦ (t, ω)) E n
 
 open scoped Classical in
 lemma debut_eq_ite [Preorder ι] [InfSet ι] (E : Set (ι × Ω)) (n : ι) :
@@ -65,25 +65,26 @@ lemma debut_eq_ite [Preorder ι] [InfSet ι] (E : Set (ι × Ω)) (n : ι) :
 
 lemma debut_eq_hittingAfter_indicator [Preorder ι] [InfSet ι] (E : Set (ι × Ω))
     [∀ t ω, Decidable ((t, ω) ∈ E)] (n : ι) :
-    debut E n = hittingAfter (fun t ω ↦ if (t, ω) ∈ E then 1 else 0) {1} n := by
+    debut E n = fun ω ↦ Function.hittingAfter (fun t ↦ if (t, ω) ∈ E then 1 else 0) {1} n := by
   ext ω
-  simp only [debut, hittingAfter]
+  simp only [debut, Function.hittingAfter_def]
   split_ifs <;> simp <;> grind
 
 lemma hittingAfter_eq_debut [Preorder ι] [InfSet ι] {β : Type*} (u : ι → Ω → β)
     (s : Set β) (n : ι) :
-    hittingAfter u s n = debut {p : ι × Ω | u p.1 p.2 ∈ s} n := rfl
+    (fun ω ↦ Function.hittingAfter (u · ω) s n) = debut {p : ι × Ω | u p.1 p.2 ∈ s} n := rfl
 
 section Debut
 
 /-- The debut of the empty set is the constant function that returns `⊤`. -/
 @[simp]
 lemma debut_empty [Preorder ι] [InfSet ι] (n : ι) : debut (∅ : Set (ι × Ω)) n = fun _ ↦ ⊤ :=
-  hittingAfter_empty n
+  funext fun _ ↦ Function.hittingAfter_empty _ n
 
 @[simp]
 lemma debut_univ [ConditionallyCompleteLattice ι] (n : ι) :
-    debut (.univ : Set (ι × Ω)) n = fun _ ↦ (n : WithTop ι) := hittingAfter_univ n
+    debut (.univ : Set (ι × Ω)) n = fun _ ↦ (n : WithTop ι) :=
+  funext fun _ ↦ Function.hittingAfter_univ _ n
 
 open scoped Classical in
 @[simp]
@@ -118,37 +119,39 @@ lemma debut_univ_prod [ConditionallyCompleteLattice ι] (n : ι) (A : Set Ω) [D
   · simp_all
 
 lemma debut_anti [ConditionallyCompleteLinearOrder ι] (n : ι) : Antitone (debut (Ω := Ω) · n) :=
-  hittingAfter_anti _ n
+  fun _ _ hEF _ ↦ Function.hittingAfter_set_antitone _ n hEF
 
 section Inequalities
 
 variable [ConditionallyCompleteLinearOrder ι] {E : Set (ι × Ω)} {n t : ι} {ω : Ω}
 
 lemma notMem_of_lt_debut (ht : t < debut E n ω) (hnt : n ≤ t) : (t, ω) ∉ E :=
-  notMem_of_lt_hittingAfter ht hnt
+  Function.notMem_of_lt_hittingAfter (f := fun t ↦ (t, ω)) hnt ht
 
-lemma debut_eq_top_iff : debut E n ω = ⊤ ↔ ∀ t ≥ n, (t, ω) ∉ E := hittingAfter_eq_top_iff
+lemma debut_eq_top_iff : debut E n ω = ⊤ ↔ ∀ t ≥ n, (t, ω) ∉ E :=
+  Function.hittingAfter_eq_top_iff
 
 lemma debut_ne_top_iff : debut E n ω ≠ ⊤ ↔ ∃ t ≥ n, (t, ω) ∈ E := by simp [debut_eq_top_iff]
 
-lemma le_debut (ω : Ω) : n ≤ debut E n ω := le_hittingAfter ω
+lemma le_debut (ω : Ω) : n ≤ debut E n ω := Function.start_le_hittingAfter _ _ _
 
 lemma debut_mem_set [WellFoundedLT ι] (h : ∃ t ≥ n, (t, ω) ∈ E) :
-    ((debut E n ω).untopA, ω) ∈ E := hittingAfter_mem_set h
+    ((debut E n ω).untopA, ω) ∈ E := Function.hittingAfter_mem h
 
 lemma debut_mem_set_of_ne_top [WellFoundedLT ι] (h : debut E n ω ≠ ⊤) :
-    ((debut E n ω).untopA, ω) ∈ E := hittingAfter_mem_set_of_ne_top h
+    ((debut E n ω).untopA, ω) ∈ E := Function.hittingAfter_mem_of_ne_top h
 
 lemma debut_le_of_mem (ht : n ≤ t) (h_mem : (t, ω) ∈ E) :
-    debut E n ω ≤ t := hittingAfter_le_of_mem ht h_mem
+    debut E n ω ≤ t := Function.hittingAfter_le_of_mem ht h_mem
 
 lemma debut_le_iff [WellFoundedLT ι] : debut E n ω ≤ t ↔ ∃ j ∈ Set.Icc n t, (j, ω) ∈ E :=
-  hittingAfter_le_iff
+  Function.hittingAfter_le_iff
 
 lemma debut_lt_iff : debut E n ω < t ↔ ∃ j ∈ Set.Ico n t, (j, ω) ∈ E :=
-  hittingAfter_lt_iff
+  Function.hittingAfter_lt_iff
 
-lemma debut_mono (E : Set (ι × Ω)) (ω : Ω) : Monotone (debut E · ω) := hittingAfter_apply_mono _ _ _
+lemma debut_mono (E : Set (ι × Ω)) (ω : Ω) : Monotone (debut E · ω) :=
+  Function.hittingAfter_start_monotone _ _
 
 lemma debut_ne_top_iff_of_isBot (hn : IsBot n) : debut E n ω ≠ ⊤ ↔ ω ∈ Prod.snd '' E := by
   simp [debut_ne_top_iff, hn _]
@@ -215,7 +218,7 @@ lemma ProgMeasurableSet.measurableSet_inter_Iic [Preorder ι]
   refine (@MeasurableEmbedding.measurableSet_image _ _ _ (Subtype.instMeasurableSpace.prod (𝓕 t))
     (mι.prod (𝓕 t)) _ ?_).mpr h_prod
   refine MeasurableEmbedding.prodMap ?_ .id
-  exact MeasurableEmbedding.subtype_coe measurableSet_Iic
+  exact MeasurableEmbedding.subtypeVal measurableSet_Iic
 
 lemma ProgMeasurableSet.measurableSet_inter_Iio [ConditionallyCompleteLinearOrder ι]
     [TopologicalSpace ι] [FirstCountableTopology ι] [OrderTopology ι]
@@ -358,7 +361,7 @@ lemma debut_eq_iff_of_nhdsGT_eq_bot
     (h_ge : t ≤ debut E n ω) :
     debut E n ω = t ↔ (t, ω) ∈ E := by
   -- todo: extract a lemma about hittingAfter?
-  simp only [debut, hittingAfter] at h_ge ⊢
+  simp only [debut, Function.hittingAfter_def] at h_ge ⊢
   split_ifs with h_exists
   swap
   · simp only [not_exists, not_and] at h_exists
@@ -496,7 +499,7 @@ theorem IsStronglyProgressive.isStoppingTime_hittingAfter [MeasurableSpace ι]
     [BorelSpace β]
     (P : Measure Ω) [SFinite P] {𝓕 : Filtration ι mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous]
     {X : ι → Ω → β} (hX : IsStronglyProgressive 𝓕 X) {s : Set β} (hs : MeasurableSet s) (n : ι) :
-    IsStoppingTime 𝓕 (hittingAfter X s n) := by
+    IsStoppingTime 𝓕 (fun ω ↦ Function.hittingAfter (X · ω) s n) := by
   rw [hittingAfter_eq_debut]
   refine isStoppingTime_debut P ?_ n
   exact hs.progMeasurableSet_preimage hX

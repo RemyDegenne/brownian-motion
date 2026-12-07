@@ -413,7 +413,7 @@ lemma tendsto_pred_meshCell (hs : s ≠ ⊥) (h_pred : ¬ ∃ p, p ⋖ s) :
   refine ⟨tendsto_order.2 ⟨fun a ha ↦ ?_,
     fun b hb ↦ Eventually.of_forall fun n ↦ (pred_meshCell_lt n hs).trans hb⟩,
     Eventually.of_forall fun n ↦ pred_meshCell_lt n hs⟩
-  have h_ne : (Set.Ioo a s).Nonempty := Set.nonempty_iff_ne_empty.2 fun h ↦
+  have h_ne : (Set.Ioo a s).Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦
     h_pred ⟨a, covBy_iff_Ioo_eq.2 ⟨ha, h⟩⟩
   obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_nonempty h_ne
   filter_upwards [eventually_gt_atTop k] with n hn
@@ -553,19 +553,19 @@ lemma integral_stepInt_sub_of_measure_Ioc {ν : Measure ι} {a b : ι → ℝ} (
     ← Finset.sum_sub_distrib, key]
   exact Finset.sum_congr rfl fun u _ ↦ by ring
 
-variable [DenselyOrdered ι] [CompactIccSpace ι]
+variable [CompactIccSpace ι]
 
 omit [OrderTop ι] in
 /-- The Stieltjes measure of a Stieltjes function on an order with a bottom element does not
 charge `⊥`. -/
 lemma _root_.StieltjesFunction.measure_singleton_bot (a : StieltjesFunction ι) :
     a.measure {⊥} = 0 := by
-  rw [a.measure_singleton, leftLim_eq_of_isBot isBot_bot, sub_self, ENNReal.ofReal_zero]
+  rw [← botSet_eq_singleton_of_isBot isBot_bot, a.measure_botSet]
 
 /-- The Stieltjes measure of a Stieltjes function on a bounded order is finite. -/
 instance _root_.StieltjesFunction.isFiniteMeasure_of_boundedOrder (a : StieltjesFunction ι) :
     IsFiniteMeasure a.measure :=
-  ⟨by rw [← Set.Icc_bot_top, a.measure_Icc]; exact ENNReal.ofReal_lt_top⟩
+  ⟨by rw [← Set.Icc_bot_top]; exact isCompact_Icc.measure_lt_top⟩
 
 /-- Integral of the step integrand with respect to a Stieltjes measure. -/
 lemma integral_stepInt_stieltjes (a : StieltjesFunction ι) (n : ℕ) (f : ι → ℝ) :
@@ -693,7 +693,7 @@ lemma Dense.eq_of_isRightContinuous {α β : Type*} [LinearOrder α] [Topologica
   · have : (comap ((↑) : D → α) (𝓝[>] a)).NeBot := hD.comap_val_nhdsWithin_Ioi_neBot ha
     have hf' := (hf a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
     have hg' := (hg a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
-    exact tendsto_nhds_unique hf' (hg'.congr fun d ↦ (h d d.2).symm)
+    exact tendsto_nhds_unique hf' (hg'.congr fun d ↦ (h d d.property).symm)
 
 namespace DoobMeyerUniqueness
 
@@ -930,14 +930,14 @@ theorem indistinguishable_of_martingale_sub
   have h_Icc (n : ℕ) : ∀ᵐ ω ∂P, ∀ t ≤ T n, A t ω = B t ω := by
     have : Fact ((⊥ : ι) ≤ T n) := ⟨bot_le⟩
     have : PolishSpace (Set.Icc (⊥ : ι) (T n)) := isClosed_Icc.polishSpace
-    have h_mono : Monotone (Subtype.val : Set.Icc (⊥ : ι) (T n) → ι) := Subtype.mono_coe _
+    have h_mono : Monotone (Subtype.val : Set.Icc (⊥ : ι) (T n) → ι) := Subtype.val_monotone _
     have h_bot' : A ((⊥ : Set.Icc (⊥ : ι) (T n)) : ι)
         =ᵐ[P] B ((⊥ : Set.Icc (⊥ : ι) (T n)) : ι) := by
       rwa [Set.Icc.coe_bot]
     have h := indistinguishable_of_martingale_sub_of_orderTop (hA.restrictIcc (T n))
-      (fun ω ↦ (hA_rc ω).comp_of_monotone_of_continuous h_mono continuous_subtype_val)
+      (fun ω ↦ (hA_rc ω).comp_of_monotone_of_continuous h_mono continuous_subtypeVal)
       (fun ω ↦ (hA_mono ω).comp h_mono) (fun t ↦ hA_int t) (hB.restrictIcc (T n))
-      (fun ω ↦ (hB_rc ω).comp_of_monotone_of_continuous h_mono continuous_subtype_val)
+      (fun ω ↦ (hB_rc ω).comp_of_monotone_of_continuous h_mono continuous_subtypeVal)
       (fun ω ↦ (hB_mono ω).comp h_mono) (fun t ↦ hB_int t) h_bot' (hAB.indexComap h_mono)
     filter_upwards [h] with ω hω t ht using hω ⟨t, bot_le, ht⟩
   filter_upwards [ae_all_iff.2 h_Icc] with ω hω t
