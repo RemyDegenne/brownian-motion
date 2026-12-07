@@ -42,7 +42,7 @@ section General
 
 /-! ### Index set which does not necessarily have a top element -/
 
-variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [DenselyOrdered ι]
+variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι]
   [TopologicalSpace ι] [OrderTopology ι] [PolishSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ} {A : ι → Ω → ℝ}
   (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
@@ -135,7 +135,7 @@ end General
 
 /-! ### Index set with a top element -/
 
-variable {ι Ω : Type*} [CompleteLinearOrder ι] [DenselyOrdered ι] [TopologicalSpace ι]
+variable {ι Ω : Type*} [CompleteLinearOrder ι] [TopologicalSpace ι]
   [OrderTopology ι] [PolishSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   {A B : ι → Ω → ℝ}

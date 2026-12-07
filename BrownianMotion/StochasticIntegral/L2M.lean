@@ -84,7 +84,7 @@ end L2Predictable
 section L2M
 
 variable {ι Ω E F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [DenselyOrdered ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
   [NormedAddCommGroup F]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]

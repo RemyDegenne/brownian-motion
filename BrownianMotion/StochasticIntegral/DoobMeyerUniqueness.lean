@@ -30,11 +30,11 @@ property and right-continuity.
 
 ## Implementation notes
 
-The pathwise part of the proof (meshes, step integrands and their limit, and the identification of
-right-continuous functions from their values on a dense set) works for any second countable linearly
-ordered index set, with gaps. The index set is assumed densely ordered only because the Stieltjes
-measures of the paths (Mathlib's `StieltjesFunction.measure`, through
-`StieltjesFunction.kernelOfRightContAdaptedMono`) are only defined for densely ordered spaces.
+The index set is not assumed to be densely ordered: the proof works for any second countable
+linearly ordered index set, with gaps. At a point `s` with a predecessor `p`, the step integrands
+converge to `φ (f p) (f s)` instead of `φ (f s⁻) (f s)` (see `leftVal`), the dense set used to
+identify right-continuous functions contains the points isolated on their right, and the Stieltjes
+measures of the paths give mass `f s - f p` to `{s}`.
 
 ## Main statements
 
@@ -590,7 +590,7 @@ namespace MeasureTheory
 
 end MeasureTheory
 
-variable {ι Ω : Type*} [CompleteLinearOrder ι] [DenselyOrdered ι] [TopologicalSpace ι]
+variable {ι Ω : Type*} [CompleteLinearOrder ι] [TopologicalSpace ι]
   [OrderTopology ι] [PolishSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   {A B : ι → Ω → ℝ}
@@ -911,7 +911,7 @@ section DoobMeyerUniqueGeneral
 `Set.Icc ⊥ b`, which have one. These are the uniqueness statements that correspond to the
 Doob-Meyer decomposition `ProbabilityTheory.ClassDL.doob_meyer`. -/
 
-variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [DenselyOrdered ι]
+variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι]
   [TopologicalSpace ι] [OrderTopology ι] [PolishSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   {A B : ι → Ω → ℝ}
