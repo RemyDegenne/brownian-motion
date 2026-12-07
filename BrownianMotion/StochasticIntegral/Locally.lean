@@ -5,6 +5,7 @@ Authors: Rémy Degenne, Kexing Ying
 -/
 module
 
+public import BrownianMotion.Auxiliary.Adapted
 public import BrownianMotion.StochasticIntegral.Cadlag
 public import BrownianMotion.StochasticIntegral.LocalizingSequence
 
@@ -370,7 +371,7 @@ section ProgMeasurable
 
 open Function
 
-variable [LinearOrder ι] [NormedAddCommGroup E] {X : ι → Ω → E} {𝓕 : Filtration ι mΩ}
+variable [LinearOrder ι] [TopologicalSpace E] [Zero E] {X : ι → Ω → E} {𝓕 : Filtration ι mΩ}
 
 lemma rightContinuous_indicator [TopologicalSpace ι]
     (hC : ∀ ω, IsRightContinuous (X · ω)) (s : Set Ω) (ω : Ω) :
@@ -399,6 +400,30 @@ lemma isStable_isStronglyProgressive : IsStable 𝓕 (IsStronglyProgressive 𝓕
   fun _ hX _ hτ ↦ (isStronglyProgressive_indicator hX hτ).stoppedProcess hτ
 
 end ProgMeasurable
+
+section StronglyAdaptedStop
+
+variable [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι] [TopologicalSpace E]
+  [TopologicalSpace.PseudoMetrizableSpace E] [Zero E] {X : ι → Ω → E} {𝓕 : Filtration ι mΩ}
+
+/-- An adapted process with right-continuous paths, stopped at a stopping time `τ` and multiplied by
+`1_{τ > ⊥}`, is adapted. -/
+lemma _root_.MeasureTheory.StronglyAdapted.stoppedProcess_indicator
+    (hX : StronglyAdapted 𝓕 X) (hC : ∀ ω, IsRightContinuous (X · ω))
+    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
+    StronglyAdapted 𝓕 (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) := by
+  borelize ι
+  exact (isStable_isStronglyProgressive X (hX.isStronglyProgressive_of_rightContinuous hC)
+    τ hτ).stronglyAdapted
+
+/-- An adapted process with right-continuous paths gives an adapted process `1_{τ > ⊥} X^τ`. -/
+lemma stronglyAdapted_stopIndicator (hX : StronglyAdapted 𝓕 X)
+    (hXc : ∀ ω, IsRightContinuous (X · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
+    StronglyAdapted 𝓕 (stopIndicator τ X) :=
+  hX.stoppedProcess_indicator hXc hτ
+
+end StronglyAdaptedStop
 
 section StopIndicator
 

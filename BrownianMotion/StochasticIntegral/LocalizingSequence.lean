@@ -92,14 +92,12 @@ lemma IsStable.exists_monotone_localSeq [Zero E] [FirstCountableTopology ι]
 
 section
 
-variable [SecondCountableTopology ι] [IsFiniteMeasure P]
+variable [SecondCountableTopology ι] [SFinite P]
 
-/-- Diagonal extraction of localizing sequences: if `τ` and each `σ n` are localizing sequences,
-there is a strictly increasing `nk` such that `τ n ⊓ σ n (nk n)` is a pre-localizing sequence.
-This is Mathlib's `IsLocalizingSequence.isPrelocalizingSequence_inf_extraction` without the
-hypothesis `NoMaxOrder ι`: if `ι` has a greatest element, `⊤` is isolated in `WithTop ι`. -/
-lemma IsLocalizingSequence.isPrelocalizingSequence_inf_extraction'
-    {τ : ℕ → Ω → WithTop ι} {σ : ℕ → ℕ → Ω → WithTop ι}
+/-- The diagonal extraction `IsLocalizingSequence.isPrelocalizingSequence_inf_extraction'`, for a
+finite measure. -/
+private lemma IsLocalizingSequence.isPrelocalizingSequence_inf_extraction_of_isFiniteMeasure
+    {P : Measure Ω} [IsFiniteMeasure P] {τ : ℕ → Ω → WithTop ι} {σ : ℕ → ℕ → Ω → WithTop ι}
     (hτ : IsLocalizingSequence 𝓕 τ P) (hσ : ∀ n, IsLocalizingSequence 𝓕 (σ n) P) :
     ∃ nk : ℕ → ℕ, StrictMono nk ∧
       IsPreLocalizingSequence 𝓕 (fun i ω ↦ (τ i ω) ⊓ (σ i (nk i) ω)) P := by
@@ -145,6 +143,25 @@ lemma IsLocalizingSequence.isPrelocalizingSequence_inf_extraction'
   refine hωτ.congr' (hω.mono fun n hn ↦ ?_)
   simp only [not_lt_top_iff] at hn
   simp [hn]
+
+/-- Diagonal extraction of localizing sequences: if `τ` and each `σ n` are localizing sequences,
+there is a strictly increasing `nk` such that `τ n ⊓ σ n (nk n)` is a pre-localizing sequence.
+This is Mathlib's `IsLocalizingSequence.isPrelocalizingSequence_inf_extraction` without the
+hypothesis `NoMaxOrder ι`: if `ι` has a greatest element, `⊤` is isolated in `WithTop ι`. The
+measure is s-finite: localizing sequences only depend on its null sets, which are those of the
+finite measure `P.toFinite`. -/
+lemma IsLocalizingSequence.isPrelocalizingSequence_inf_extraction'
+    {τ : ℕ → Ω → WithTop ι} {σ : ℕ → ℕ → Ω → WithTop ι}
+    (hτ : IsLocalizingSequence 𝓕 τ P) (hσ : ∀ n, IsLocalizingSequence 𝓕 (σ n) P) :
+    ∃ nk : ℕ → ℕ, StrictMono nk ∧
+      IsPreLocalizingSequence 𝓕 (fun i ω ↦ (τ i ω) ⊓ (σ i (nk i) ω)) P := by
+  have h_fin {ρ : ℕ → Ω → WithTop ι} (hρ : IsLocalizingSequence 𝓕 ρ P) :
+      IsLocalizingSequence 𝓕 ρ P.toFinite :=
+    ⟨⟨hρ.isStoppingTime, by rw [ae_toFinite]; exact hρ.tendsto_top⟩,
+      by rw [ae_toFinite]; exact hρ.mono⟩
+  obtain ⟨nk, hnk, h⟩ := (h_fin hτ).isPrelocalizingSequence_inf_extraction_of_isFiniteMeasure
+    fun n ↦ h_fin (hσ n)
+  exact ⟨nk, hnk, h.isStoppingTime, by rw [← ae_toFinite]; exact h.tendsto_top⟩
 
 variable [Zero E]
 

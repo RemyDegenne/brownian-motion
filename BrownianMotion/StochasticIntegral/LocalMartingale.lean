@@ -98,21 +98,6 @@ lemma IsLocalSubmartingale.locally_isStronglyProgressive [MeasurableSpace ι] [B
 
 variable [PseudoMetrizableSpace ι]
 
-omit [NormedSpace ℝ E] in
-lemma _root_.MeasureTheory.StronglyAdapted.stoppedProcess_indicator
-    (hX : StronglyAdapted 𝓕 X) (hC : ∀ ω, IsRightContinuous (X · ω))
-    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    StronglyAdapted 𝓕 (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) := by
-  borelize ι
-  exact (isStable_isStronglyProgressive X (hX.isStronglyProgressive_of_rightContinuous hC)
-    τ hτ).stronglyAdapted
-
-omit [NormedSpace ℝ E] in
-lemma stronglyAdapted_stopIndicator (hX : StronglyAdapted 𝓕 X)
-    (hXc : ∀ ω, IsRightContinuous (X · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    StronglyAdapted 𝓕 (stopIndicator τ X) :=
-  hX.stoppedProcess_indicator hXc hτ
-
 variable [IsFiniteMeasure P] [Approximable 𝓕 P]
 
 lemma _root_.MeasureTheory.Martingale.stoppedProcess_indicator [CompleteSpace E]

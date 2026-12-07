@@ -6,6 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.Auxiliary.Algebra
+public import BrownianMotion.Auxiliary.DenseCountable
 public import BrownianMotion.StochasticIntegral.ClassD
 public import BrownianMotion.StochasticIntegral.Komlos
 public import BrownianMotion.StochasticIntegral.Predictable
@@ -89,58 +90,10 @@ lemma MeasureTheory.Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countab
 
 section DenseMesh
 
-/-- The fixed countable dense set used instead of dyadics, with both endpoints adjoined, as well as
-the points that are isolated from the right or from the left. Those points are not limits of other
-points from the corresponding side, hence the values of a process at these times are not controlled
-by its values on a set which is merely dense. If `ι` is densely ordered, the only such points are
-`⊥` and `⊤`. -/
-noncomputable def denseSet (ι : Type*) [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] : Set ι :=
-  (TopologicalSpace.exists_countable_dense ι).choose ∪ ({⊥, ⊤} : Set ι)
-    ∪ {t | 𝓝[>] t = ⊥} ∪ {t | 𝓝[<] t = ⊥}
-
-lemma denseSet_countable (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] :
-    (denseSet ι).Countable :=
-  (((TopologicalSpace.exists_countable_dense ι).choose_spec.1.union (by simp)).union
-    countable_setOfPred_isolated_right).union countable_setOfPred_isolated_left
-
-lemma denseSet_dense (ι : Type*) [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] : Dense (denseSet ι) :=
-  (TopologicalSpace.exists_countable_dense ι).choose_spec.2.mono fun _ h ↦ .inl (.inl (.inl h))
-
-lemma bot_mem_denseSet (ι : Type*) [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] : ⊥ ∈ denseSet ι := by simp [denseSet]
-
-lemma top_mem_denseSet (ι : Type*) [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] : ⊤ ∈ denseSet ι := by simp [denseSet]
-
-/-- The points that are isolated from the right belong to the dense set. -/
-lemma mem_denseSet_of_nhdsGT_eq_bot {ι : Type*} [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] {t : ι} (ht : 𝓝[>] t = ⊥) :
-    t ∈ denseSet ι := .inl (.inr ht)
-
-/-- The points that are isolated from the left belong to the dense set. -/
-lemma mem_denseSet_of_nhdsLT_eq_bot {ι : Type*} [Preorder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [SecondCountableTopology ι] {t : ι} (ht : 𝓝[<] t = ⊥) :
-    t ∈ denseSet ι := .inr ht
-
-/-- Between two times `a < b` there is a point `d` of the dense set with `a ≤ d < b`: a point of
-the open interval `(a, b)` if that interval is nonempty, and `a` itself otherwise since `a` is
-then isolated from the right. -/
-lemma exists_mem_denseSet_Ico {ι : Type*} [LinearOrder ι] [OrderBot ι] [OrderTop ι]
-    [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] {a b : ι} (hab : a < b) :
-    ∃ d ∈ denseSet ι, a ≤ d ∧ d < b := by
-  by_cases h : (Set.Ioo a b).Nonempty
-  · obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo h
-    exact ⟨d, hd_mem, hd.1.le, hd.2⟩
-  · have hcov : a ⋖ b := ⟨hab, fun c hac hcb ↦ h ⟨c, hac, hcb⟩⟩
-    exact ⟨a, mem_denseSet_of_nhdsGT_eq_bot hcov.nhdsGT, le_rfl, hab⟩
-
 /-- A choice of enumeration of the countable dense set used to construct finite meshes. -/
 noncomputable def denseEnum (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop ι]
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] : ℕ → ι :=
-  have : Nonempty (denseSet ι) := ⟨⟨⊥, by simp [denseSet]⟩⟩
+  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
   Subtype.val ∘ (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose
 
 /-- Every element of the dense set is attained by the enumeration. -/
@@ -148,7 +101,7 @@ lemma exists_denseEnum_eq (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop 
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] {d : ι}
     (hd : d ∈ denseSet ι) :
     ∃ k, denseEnum ι k = d := by
-  have : Nonempty (denseSet ι) := ⟨⟨⊥, by simp [denseSet]⟩⟩
+  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
   obtain ⟨k, hk⟩ :=
     (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose_spec ⟨d, hd⟩
   exact ⟨k, congrArg Subtype.val hk⟩
