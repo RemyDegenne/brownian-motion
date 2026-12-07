@@ -20,11 +20,21 @@ The proof does not use predictable stopping times. It uses the bounded function
 * Summing the identity along the finite meshes of the time interval for `N = A - B` expresses
   `g (N ⊤) - g (N ⊥)` as the difference of the integrals of a step integrand against the
   Stieltjes measures of the paths of `A` and `B`.
-* The step integrands converge pointwise to the bounded predictable process `φ (N₋) N`.
+* The step integrands converge pointwise to the bounded predictable process `φ (N₋) N`, in which
+  `N₋ s` is the left limit of `N` at `s`, or its value at the predecessor of `s` if `s` has one
+  (`DoobMeyerUniqueness.leftVal`).
 * The Doléans measures `H ↦ E[∫ H dA]` and `H ↦ E[∫ H dB]` agree on bounded predictable
   integrands, because `A - B` is a martingale.
 Hence `E[g (N ⊤)] = E[g (N ⊥)] = 0`, so `N ⊤ = 0` almost surely, and `N = 0` by the martingale
 property and right-continuity.
+
+## Implementation notes
+
+The pathwise part of the proof (meshes, step integrands and their limit, and the identification of
+right-continuous functions from their values on a dense set) works for any second countable linearly
+ordered index set, with gaps. The index set is assumed densely ordered only because the Stieltjes
+measures of the paths (Mathlib's `StieltjesFunction.measure`, through
+`StieltjesFunction.kernelOfRightContAdaptedMono`) are only defined for densely ordered spaces.
 
 ## Main statements
 
@@ -334,21 +344,50 @@ end LeftLim
 
 namespace DoobMeyerUniqueness
 
+/-! ### The value of a function just before a point -/
+
+section LeftVal
+
+variable {ι : Type*} [LinearOrder ι] {s p : ι} {f : ι → ℝ}
+
+/-- The value of `f` just before `s`: its value at the predecessor of `s` if `s` has one, and its
+left limit otherwise. `Function.leftLim f s` is instead `f s` if `s` has a predecessor. This is the
+limit of `f` along the left endpoints of the mesh cells containing `s` (`tendsto_leftVal`). -/
+noncomputable def leftVal (f : ι → ℝ) (s : ι) : ℝ :=
+  open Classical in if h : ∃ p, p ⋖ s then f h.choose else f.leftLim s
+
+lemma leftVal_of_covBy (hps : p ⋖ s) : leftVal f s = f p := by
+  have h : ∃ p, p ⋖ s := ⟨p, hps⟩
+  rw [leftVal, dite_eq_left h, h.choose_spec.unique_left hps]
+
+lemma leftVal_of_not_exists_covBy (h : ¬ ∃ p, p ⋖ s) : leftVal f s = f.leftLim s := by
+  rw [leftVal, dite_eq_right h]
+
+end LeftVal
+
 /-! ### Convergence of the step integrands -/
 
 section Convergence
 
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι] [OrderTop ι] [TopologicalSpace ι]
-  [SecondCountableTopology ι] [OrderTopology ι] [DenselyOrdered ι] {n : ℕ} {s : ι} {f : ι → ℝ}
+  [SecondCountableTopology ι] [OrderTopology ι] {n : ℕ} {s : ι} {f : ι → ℝ}
 
-/-- Between two points `a < b` of a densely ordered space, there is a point which belongs to all
-meshes `mesh ι n` of large enough index. -/
-lemma exists_forall_mem_mesh_of_lt {a b : ι} (hab : a < b) :
+/-- A point of `denseSet ι` belongs to all meshes `mesh ι n` of large enough index. -/
+lemma eventually_mem_mesh {d : ι} (hd : d ∈ denseSet ι) : ∀ᶠ n in atTop, d ∈ mesh ι n := by
+  obtain ⟨k, hk⟩ := exists_denseEnum_eq ι hd
+  filter_upwards [eventually_gt_atTop k] with n hn using hk ▸ denseEnum_mem_mesh ι hn
+
+/-- If the interval `(a, b)` is nonempty, it contains a point which belongs to all meshes
+`mesh ι n` of large enough index. -/
+lemma exists_forall_mem_mesh_of_nonempty {a b : ι} (hab : (Set.Ioo a b).Nonempty) :
     ∃ d, a < d ∧ d < b ∧ ∃ k, ∀ n, k < n → d ∈ mesh ι n := by
-  obtain ⟨c, hc₁, hc₂⟩ := exists_between hab
-  obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo ⟨c, hc₁, hc₂⟩
+  obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo hab
   obtain ⟨k, hk⟩ := exists_denseEnum_eq ι hd_mem
   exact ⟨d, hd.1, hd.2, k, fun n hn ↦ hk ▸ denseEnum_mem_mesh ι hn⟩
+
+/-- If `s` belongs to the mesh, it is the right endpoint of its mesh cell. -/
+lemma coe_meshCell_of_mem (hs : s ∈ mesh ι n) : ((meshCell n s : mesh ι n) : ι) = s :=
+  le_antisymm (Subtype.coe_le_coe.2 (meshCell_le (u := ⟨s, hs⟩) le_rfl)) (le_meshCell n s)
 
 /-- The right endpoints of the mesh cells containing `s` converge to `s` from the right. -/
 lemma tendsto_meshCell (s : ι) :
@@ -356,35 +395,68 @@ lemma tendsto_meshCell (s : ι) :
   rw [tendsto_nhdsWithin_iff]
   refine ⟨tendsto_order.2 ⟨fun a ha ↦ Eventually.of_forall fun n ↦ ha.trans_le (le_meshCell n s),
     fun b hb ↦ ?_⟩, Eventually.of_forall fun n ↦ le_meshCell n s⟩
-  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_lt hb
+  rcases (Set.Ioo s b).eq_empty_or_nonempty with h_empty | h_ne
+  · -- `b` is the successor of `s`: `s` is isolated on its right, hence belongs to the meshes
+    have hs : 𝓝[>] s = ⊥ := nhdsGT_eq_bot_iff.2 (.inr ⟨b, covBy_iff_Ioo_eq.2 ⟨hb, h_empty⟩⟩)
+    filter_upwards [eventually_mem_mesh (mem_denseSet_of_nhdsGT_eq_bot hs)] with n hn
+    rwa [coe_meshCell_of_mem hn]
+  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_nonempty h_ne
   filter_upwards [eventually_gt_atTop k] with n hn
   have h : meshCell n s ≤ (⟨d, hk n hn⟩ : mesh ι n) := meshCell_le hd₁.le
   exact (Subtype.coe_le_coe.2 h).trans_lt hd₂
 
 /-- The left endpoints of the mesh cells containing `s ≠ ⊥` converge to `s` from the left, while
-being strictly less than `s`. -/
-lemma tendsto_pred_meshCell (hs : s ≠ ⊥) :
+being strictly less than `s`, if `s` has no predecessor. -/
+lemma tendsto_pred_meshCell (hs : s ≠ ⊥) (h_pred : ¬ ∃ p, p ⋖ s) :
     Tendsto (fun n ↦ ((pred (meshCell n s) : mesh ι n) : ι)) atTop (𝓝[<] s) := by
   rw [tendsto_nhdsWithin_iff]
   refine ⟨tendsto_order.2 ⟨fun a ha ↦ ?_,
     fun b hb ↦ Eventually.of_forall fun n ↦ (pred_meshCell_lt n hs).trans hb⟩,
     Eventually.of_forall fun n ↦ pred_meshCell_lt n hs⟩
-  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_lt ha
+  have h_ne : (Set.Ioo a s).Nonempty := Set.nonempty_iff_ne_empty.2 fun h ↦
+    h_pred ⟨a, covBy_iff_Ioo_eq.2 ⟨ha, h⟩⟩
+  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_nonempty h_ne
   filter_upwards [eventually_gt_atTop k] with n hn
   have h : (⟨d, hk n hn⟩ : mesh ι n) < meshCell n s :=
     Subtype.coe_lt_coe.1 (hd₂.trans_le (le_meshCell n s))
   exact hd₁.trans_le (Subtype.coe_le_coe.2 (le_pred_of_lt h))
 
+/-- If `s` has a predecessor `p`, the left endpoint of the mesh cell containing `s` is eventually
+`p`: both `p` and `s` are isolated on one side, hence belong to the meshes. -/
+lemma eventually_pred_meshCell_eq {p : ι} (hps : p ⋖ s) :
+    ∀ᶠ n in atTop, ((pred (meshCell n s) : mesh ι n) : ι) = p := by
+  have hp : p ∈ denseSet ι :=
+    mem_denseSet_of_nhdsGT_eq_bot (nhdsGT_eq_bot_iff.2 (.inr ⟨s, hps⟩))
+  have hs : s ∈ denseSet ι := .inr (nhdsLT_eq_bot_iff.2 (.inr ⟨p, hps⟩))
+  have hs_ne : s ≠ ⊥ := hps.lt.ne_bot
+  filter_upwards [eventually_mem_mesh hp, eventually_mem_mesh hs] with n hpn hsn
+  refine le_antisymm (hps.le_of_lt (pred_meshCell_lt n hs_ne)) ?_
+  have h_cell : meshCell n s = ⟨s, hsn⟩ := Subtype.ext (coe_meshCell_of_mem hsn)
+  rw [h_cell]
+  exact Subtype.coe_le_coe.2 (le_pred_of_lt (show (⟨p, hpn⟩ : mesh ι n) < ⟨s, hsn⟩ from hps.lt))
+
+/-- The values of `f` at the left endpoints of the mesh cells containing `s ≠ ⊥` converge to
+`leftVal f s`, if `f` has a left limit at `s`. -/
+lemma tendsto_leftVal (hf_ll : Tendsto f (𝓝[<] s) (𝓝 (f.leftLim s))) (hs : s ≠ ⊥) :
+    Tendsto (fun n ↦ f ((pred (meshCell n s) : mesh ι n) : ι)) atTop (𝓝 (leftVal f s)) := by
+  by_cases h : ∃ p, p ⋖ s
+  · obtain ⟨p, hps⟩ := h
+    rw [leftVal_of_covBy hps]
+    exact tendsto_const_nhds.congr'
+      ((eventually_pred_meshCell_eq hps).mono fun n hn ↦ by simp only [hn])
+  · rw [leftVal_of_not_exists_covBy h]
+    exact hf_ll.comp (tendsto_pred_meshCell hs h)
+
 /-- Pointwise convergence of the step integrands `stepInt n f` for a right-continuous function
 with left limits. -/
 lemma tendsto_stepInt (hf_rc : ContinuousWithinAt f (Set.Ioi s) s)
     (hf_ll : Tendsto f (𝓝[<] s) (𝓝 (f.leftLim s))) (hs : s ≠ ⊥) :
-    Tendsto (fun n ↦ stepInt n f s) atTop (𝓝 (φ (f.leftLim s) (f s))) := by
+    Tendsto (fun n ↦ stepInt n f s) atTop (𝓝 (φ (leftVal f s) (f s))) := by
   have h1 : Tendsto (fun n ↦ f ((pred (meshCell n s) : mesh ι n) : ι)) atTop
-      (𝓝 (f.leftLim s)) := hf_ll.comp (tendsto_pred_meshCell hs)
+      (𝓝 (leftVal f s)) := tendsto_leftVal hf_ll hs
   have h2 : Tendsto (fun n ↦ f ((meshCell n s : mesh ι n) : ι)) atTop (𝓝 (f s)) :=
     (continuousWithinAt_Ioi_iff_Ici.1 hf_rc).tendsto.comp (tendsto_meshCell s)
-  refine ((continuous_uncurry_φ.tendsto (f.leftLim s, f s)).comp (h1.prodMk_nhds h2)).congr
+  refine ((continuous_uncurry_φ.tendsto (leftVal f s, f s)).comp (h1.prodMk_nhds h2)).congr
     fun n ↦ ?_
   rw [stepInt_of_ne_bot n f hs]
   rfl
@@ -392,10 +464,10 @@ lemma tendsto_stepInt (hf_rc : ContinuousWithinAt f (Set.Ioi s) s)
 /-- Pointwise convergence of the step integrands `stepInt' n f` for a function with left
 limits. -/
 lemma tendsto_stepInt' (hf_ll : Tendsto f (𝓝[<] s) (𝓝 (f.leftLim s))) (hs : s ≠ ⊥) :
-    Tendsto (fun n ↦ stepInt' n f s) atTop (𝓝 (φ (f.leftLim s) (f s))) := by
+    Tendsto (fun n ↦ stepInt' n f s) atTop (𝓝 (φ (leftVal f s) (f s))) := by
   have h1 : Tendsto (fun n ↦ f ((pred (meshCell n s) : mesh ι n) : ι)) atTop
-      (𝓝 (f.leftLim s)) := hf_ll.comp (tendsto_pred_meshCell hs)
-  refine (((continuous_φ_left (f s)).tendsto (f.leftLim s)).comp h1).congr fun n ↦ ?_
+      (𝓝 (leftVal f s)) := tendsto_leftVal hf_ll hs
+  refine (((continuous_φ_left (f s)).tendsto (leftVal f s)).comp h1).congr fun n ↦ ?_
   rw [stepInt'_of_ne_bot n f hs]
   rfl
 
@@ -404,7 +476,7 @@ function with left limits, with respect to a measure which does not charge `⊥`
 lemma ae_tendsto_stepInt {mι : MeasurableSpace ι} {μ : Measure ι} (hμ : μ {⊥} = 0)
     (hf_rc : ∀ t, ContinuousWithinAt f (Set.Ioi t) t)
     (hf_ll : ∀ t, Tendsto f (𝓝[<] t) (𝓝 (f.leftLim t))) :
-    ∀ᵐ s ∂μ, Tendsto (fun n ↦ stepInt n f s) atTop (𝓝 (φ (f.leftLim s) (f s))) := by
+    ∀ᵐ s ∂μ, Tendsto (fun n ↦ stepInt n f s) atTop (𝓝 (φ (leftVal f s) (f s))) := by
   filter_upwards [compl_mem_ae_iff.2 hμ] with s hs
   exact tendsto_stepInt (hf_rc s) (hf_ll s) hs
 
@@ -412,7 +484,7 @@ lemma ae_tendsto_stepInt {mι : MeasurableSpace ι} {μ : Measure ι} (hμ : μ 
 limits, with respect to a measure which does not charge `⊥`. -/
 lemma ae_tendsto_stepInt' {mι : MeasurableSpace ι} {μ : Measure ι} (hμ : μ {⊥} = 0)
     (hf_ll : ∀ t, Tendsto f (𝓝[<] t) (𝓝 (f.leftLim t))) :
-    ∀ᵐ s ∂μ, Tendsto (fun n ↦ stepInt' n f s) atTop (𝓝 (φ (f.leftLim s) (f s))) := by
+    ∀ᵐ s ∂μ, Tendsto (fun n ↦ stepInt' n f s) atTop (𝓝 (φ (leftVal f s) (f s))) := by
   filter_upwards [compl_mem_ae_iff.2 hμ] with s hs
   exact tendsto_stepInt' (hf_ll s) hs
 
@@ -608,19 +680,17 @@ end MeasureTheory
 
 /-! ## Uniqueness of the Doob-Meyer decomposition -/
 
-/-- Two right-continuous functions which agree on a dense set containing `⊤` are equal. The
-assumption `⊤ ∈ D` is necessary since right-continuity gives no information at `⊤`. -/
-lemma Dense.eq_of_isRightContinuous {α β : Type*} [LinearOrder α] [OrderTop α]
-    [TopologicalSpace α] [OrderTopology α] [DenselyOrdered α] [TopologicalSpace β] [T2Space β]
-    {f g : α → β} {D : Set α} (hD : Dense D) (htop : ⊤ ∈ D) (h : ∀ d ∈ D, f d = g d)
+/-- Two right-continuous functions which agree on a dense set containing the points isolated on
+their right (for example `⊤`) are equal. Right-continuity gives no information at those points. -/
+lemma Dense.eq_of_isRightContinuous {α β : Type*} [LinearOrder α] [TopologicalSpace α]
+    [OrderTopology α] [TopologicalSpace β] [T2Space β] {f g : α → β} {D : Set α} (hD : Dense D)
+    (hD_iso : ∀ a, 𝓝[>] a = ⊥ → a ∈ D) (h : ∀ d ∈ D, f d = g d)
     (hf : IsRightContinuous f) (hg : IsRightContinuous g) :
     f = g := by
   ext a
-  by_cases! ha : a = ⊤
-  · rw [ha]
-    exact h ⊤ htop
-  · have : (comap ((↑) : D → α) (𝓝[>] a)).NeBot := hD.comap_val_nhdsWithin_Ioi_neBot
-      (nhdsGT_neBot_of_exists_gt ⟨⊤, ha.lt_top⟩)
+  rcases eq_or_neBot (𝓝[>] a) with ha | ha
+  · exact h a (hD_iso a ha)
+  · have : (comap ((↑) : D → α) (𝓝[>] a)).NeBot := hD.comap_val_nhdsWithin_Ioi_neBot ha
     have hf' := (hf a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
     have hg' := (hg a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
     exact tendsto_nhds_unique hf' (hg'.congr fun d ↦ (h d d.2).symm)
@@ -634,14 +704,14 @@ section LimInt
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι] {s : ι} {f : ι → ℝ}
 
 /-- The pointwise limit of the step integrands `stepInt n f` and `stepInt' n f`: it takes the value
-`φ (f.leftLim s) (f s)` at `s ≠ ⊥`, and vanishes at `⊥`. -/
+`φ (leftVal f s) (f s)` at `s ≠ ⊥`, and vanishes at `⊥`. -/
 noncomputable def limInt (f : ι → ℝ) (s : ι) : ℝ :=
-  if s = ⊥ then 0 else φ (f.leftLim s) (f s)
+  if s = ⊥ then 0 else φ (leftVal f s) (f s)
 
 @[simp]
 lemma limInt_bot (f : ι → ℝ) : limInt f ⊥ = 0 := ite_eq_left rfl
 
-lemma limInt_of_ne_bot (f : ι → ℝ) (hs : s ≠ ⊥) : limInt f s = φ (f.leftLim s) (f s) :=
+lemma limInt_of_ne_bot (f : ι → ℝ) (hs : s ≠ ⊥) : limInt f s = φ (leftVal f s) (f s) :=
   ite_eq_right hs
 
 /-- The limit integrand `limInt f` is bounded by `1`, for any function `f`. -/
@@ -652,7 +722,6 @@ lemma abs_limInt_le_one (f : ι → ℝ) (s : ι) : |limInt f s| ≤ 1 := by
     exact abs_φ_le_one _ _
 
 variable [OrderTop ι] [TopologicalSpace ι] [SecondCountableTopology ι] [OrderTopology ι]
-  [DenselyOrdered ι]
 
 /-- The step integrands `stepInt n f` converge to `limInt f` at every `s ≠ ⊥`, for a
 right-continuous function with left limits. -/
@@ -726,8 +795,7 @@ lemma stronglyMeasurable_predictable_stepInt'_path (n : ℕ) (hN : IsStronglyPre
     ((stronglyMeasurable_predictable_indicator_Ioi (hN_ad _)).prodMk hN)
 
 /-- The limit integrand of the paths of a predictable process with left limits is predictable. -/
-lemma stronglyMeasurable_predictable_limInt_path [DenselyOrdered ι]
-    (hN : IsStronglyPredictable 𝓕 N)
+lemma stronglyMeasurable_predictable_limInt_path (hN : IsStronglyPredictable 𝓕 N)
     (hN_ll : ∀ ω s, Tendsto (N · ω) (𝓝[<] s) (𝓝 ((N · ω).leftLim s))) :
     StronglyMeasurable[𝓕.predictable] fun p : ι × Ω ↦ limInt (N · p.2) p.1 :=
   stronglyMeasurable_of_tendsto atTop
@@ -832,8 +900,8 @@ theorem indistinguishable_of_martingale_sub_of_orderTop
   have h_dense : ∀ᵐ ω ∂P, ∀ t ∈ denseSet ι, A t ω = B t ω :=
     (ae_ball_iff (denseSet_countable ι)).2 fun t _ ↦ h_ae t
   filter_upwards [h_dense] with ω hω t
-  exact congr_fun ((denseSet_dense ι).eq_of_isRightContinuous (top_mem_denseSet ι) hω
-    (hA_rc ω) (hB_rc ω)) t
+  exact congr_fun ((denseSet_dense ι).eq_of_isRightContinuous
+    (fun _ ha ↦ mem_denseSet_of_nhdsGT_eq_bot ha) hω (hA_rc ω) (hB_rc ω)) t
 
 end DoobMeyerUnique
 
