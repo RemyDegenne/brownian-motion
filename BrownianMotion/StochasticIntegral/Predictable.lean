@@ -25,9 +25,13 @@ This file complements `Mathlib.Probability.Process.Predictable`, which defines t
   contain the null sets.
 * `Filtration.predictableRectangles`: the predictable rectangles `(i, j] ×ˢ A` with `A ∈ 𝓕 i`, and
   `{⊥} ×ˢ A` with `A ∈ 𝓕 ⊥`.
+* `ProbabilityTheory.leftStep s t`: the largest point of `insert ⊥ s` strictly below `t` (or `⊥` if
+  `t = ⊥`).
 
 ## Main statements
 
+* `StronglyAdapted.isStronglyPredictable_comp_leftStep`: for a finite set `s`, the step process
+  `t ↦ X (leftStep s t)` of an adapted process is predictable.
 * `StronglyAdapted.isStronglyPredictable_of_leftContinuous`: a left-continuous adapted process is
   predictable, if the index set is a densely ordered separable linear order.
 * `IsStronglyPredictable.stoppedProcess`: a predictable process stopped at a stopping time is
@@ -48,7 +52,50 @@ open Filter Function MeasureTheory Order Set TopologicalSpace
 
 open scoped NNReal ENNReal Topology
 
+namespace ProbabilityTheory
+
+section LeftStep
+
+variable {ι : Type*} [LinearOrder ι] [OrderBot ι]
+
+/-- `leftStep s t` is the largest point of `insert ⊥ s` strictly below `t`, or `⊥` if there is
+none (that is, if `t = ⊥`). -/
+def leftStep (s : Finset ι) (t : ι) : ι := (insert ⊥ {j ∈ s | j < t}).max' (by simp)
+
+@[simp]
+lemma leftStep_bot (s : Finset ι) : leftStep s ⊥ = ⊥ :=
+  eq_bot_iff.mpr <| Finset.max'_le _ _ _ (by simp)
+
+lemma leftStep_lt {s : Finset ι} {t : ι} (ht : t ≠ ⊥) : leftStep s t < t := by
+  refine lt_of_le_of_ne (Finset.max'_le _ _ _ fun _ _ ↦ by grind) fun h_eq ↦ ht ?_
+  simp only [leftStep, Finset.max'_eq_iff, Finset.mem_insert, Finset.mem_filter] at h_eq
+  aesop
+
+lemma le_leftStep {s : Finset ι} {t d : ι} (hd : d ∈ s) (hdt : d < t) : d ≤ leftStep s t :=
+  Finset.le_max' _ _ (by simp [hd, hdt])
+
+lemma leftStep_mono {s s' : Finset ι} (h : s ⊆ s') (t : ι) : leftStep s t ≤ leftStep s' t :=
+  Finset.max'_le _ _ _ fun _ _ ↦ Finset.le_max' _ _ (by aesop)
+
+lemma leftStep_insert_of_lt {D : Finset ι} {a d : ι} (h : d < a) :
+    leftStep (insert a D) d = leftStep D d := by
+  simp only [leftStep, Finset.filter_insert, not_lt.2 h.le, ite_false]
+
+lemma leftStep_insert_of_forall_lt {D : Finset ι} {a : ι} (h : ∀ x ∈ D, x < a) :
+    leftStep (insert a D) a = (insert ⊥ D).max' (by simp) := by
+  simp only [leftStep, Finset.filter_insert, lt_irrefl, ite_false]
+  congr 1
+  ext x
+  simp only [Finset.mem_insert, Finset.mem_filter]
+  exact ⟨fun h' ↦ h'.imp id And.left, fun h' ↦ h'.imp id fun hx ↦ ⟨hx, h x hx⟩⟩
+
+end LeftStep
+
+end ProbabilityTheory
+
 namespace MeasureTheory
+
+open ProbabilityTheory
 
 section IsStronglyPredictable
 
@@ -91,25 +138,6 @@ lemma IsStronglyPredictable.const_smul {𝕜 : Type*} [SMul 𝕜 E] [ContinuousC
 end IsStronglyPredictable
 
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι]
-
-/-- helper function which (strictly) rounds down `i` onto the set `{⊥} ∪ s` -/
-private def roundDown (s : Finset ι) (i : ι) :=
-  (insert ⊥ {j ∈ s | j < i}).max' (by simp)
-
-private lemma roundDown_bot {s : Finset ι} : roundDown s ⊥ = ⊥ :=
-  eq_bot_iff.mpr <| Finset.max'_le _ _ _ (by simp)
-
-private lemma roundDown_lt_of_ne_bot {s : Finset ι} {i : ι} (h : i ≠ ⊥) :
-    roundDown s i < i := by
-  apply lt_of_le_of_ne
-  · apply Finset.max'_le _ _ _ (fun _ _ ↦ by grind)
-  · refine fun h_eq ↦ h ?_
-    simp [roundDown, Finset.max'_eq_iff] at h_eq
-    aesop
-
-private lemma roundDown_le_of_subset {s t : Finset ι} {i : ι} (h : s ⊆ t) :
-    roundDown s i ≤ roundDown t i :=
-  Finset.max'_le _ _ _ <| fun _ _ ↦ by apply Finset.le_max'; aesop
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ}
 
@@ -197,29 +225,26 @@ lemma IsStronglyPredictable.stoppedProcess {E : Type*} [TopologicalSpace E] {X :
 variable {β : Type*} {mβ : MeasurableSpace β} [TopologicalSpace β] [PseudoMetrizableSpace β]
 variable {X : ι → Ω → β}
 
-/- a 'rounded down' function is predictable -/
-private lemma StronglyAdapted.isStronglyPredictable_roundDown {times : Finset ι}
-    (h_adap : StronglyAdapted 𝓕 X) :
-    IsStronglyPredictable 𝓕 (fun i ω ↦ X (roundDown times i) ω) := by
+/-- For a finite set of times `s`, the step process `t ↦ X (leftStep s t)` of an adapted process
+is predictable. -/
+lemma StronglyAdapted.isStronglyPredictable_comp_leftStep
+    (h_adap : StronglyAdapted 𝓕 X) (s : Finset ι) :
+    IsStronglyPredictable 𝓕 (fun t ω ↦ X (leftStep s t) ω) := by
   let : MeasurableSpace (ι × Ω) := 𝓕.predictable
-  -- `X_ap i` approximates X at times `i`
-  let X_ap n i := (h_adap i).approx n
-  -- For `Y` and `Y_ap`, we keep `s` as a variable for use in the induction step
-  -- `Y` is the uncurried version of the rounded down `X`
-  let Y s (x : ι × Ω) := X (roundDown s x.1) x.2
-  -- `Y_ap` approximates `Y`
-  let Y_ap n s (x : ι × Ω) := X_ap n (roundDown s x.1) x.2
-  apply stronglyMeasurable_of_tendsto (u := atTop) (f := fun n x ↦ Y_ap n times x)
+  -- `X_ap n t` approximates `X t` by simple functions
+  let X_ap n t := (h_adap t).approx n
+  let Y_ap n s (x : ι × Ω) := X_ap n (leftStep s x.1) x.2
+  apply stronglyMeasurable_of_tendsto (u := atTop) (f := fun n x ↦ Y_ap n s x)
   · intro n
-    refine SimpleFunc.mk (Y_ap n times) ?_ ?_ |>.stronglyMeasurable
+    refine SimpleFunc.mk (Y_ap n s) ?_ ?_ |>.stronglyMeasurable
     · intro b
-      -- induction on the largest element of `times`
-      refine times.induction_on_max ?_ ?_
+      -- induction on the largest element of `s`
+      refine s.induction_on_max ?_ ?_
       · apply MeasurableSet.congr (s := univ ×ˢ (X_ap n ⊥ ⁻¹' {b})) _ (by aesop)
         exact measurableSet_predictable_univ_prod (by measurability)
-      intro t times ht_max hm
+      intro t s ht_max hm
       apply MeasurableSet.congr
-        (s := ((Y_ap n times ⁻¹' {b}) ∩ (Iic t ×ˢ univ)) ∪ (Ioi t) ×ˢ (X_ap n t ⁻¹' {b}))
+        (s := ((Y_ap n s ⁻¹' {b}) ∩ (Iic t ×ˢ univ)) ∪ (Ioi t) ×ˢ (X_ap n t ⁻¹' {b}))
       · apply MeasurableSet.union
         · apply MeasurableSet.inter (by assumption)
           exact measurableSet_predictable_Iic_prod (by measurability)
@@ -227,20 +252,20 @@ private lemma StronglyAdapted.isStronglyPredictable_roundDown {times : Finset ι
       · ext ⟨i, ω⟩
         simp_rw [Y_ap, mem_preimage]
         by_cases! hi : i ≤ t
-        · have : roundDown (insert t times) i = roundDown times i := by
-            rw [roundDown]; congr 2; grind
+        · have : leftStep (insert t s) i = leftStep s i := by
+            rw [leftStep]; congr 2; grind
           rw [this]; aesop
-        · have : roundDown (insert t times) i = t := by
-            rw [roundDown, Finset.max'_eq_iff]; grind
+        · have : leftStep (insert t s) i = t := by
+            rw [leftStep, Finset.max'_eq_iff]; grind
           rw [this]; aesop
-    · apply Finite.subset (s := (⋃ i ∈ (range (roundDown times)), range (X_ap n i))) _
+    · apply Finite.subset (s := (⋃ i ∈ (range (leftStep s)), range (X_ap n i))) _
         <| fun _ _ ↦ by aesop
       apply Finite.biUnion _ <| fun i _ ↦ by apply @(X_ap n i).finite_range
-      apply Finite.subset (s := insert ⊥ times) (by aesop)
+      apply Finite.subset (s := insert ⊥ s) (by aesop)
       intro i hi
       obtain ⟨j, rfl⟩ := mem_range.mp hi
       rw [← Finset.coe_insert, Finset.mem_coe]
-      apply Finset.mem_of_subset (s₁ := insert ⊥ ({s ∈ times | s < j})) (by simp)
+      apply Finset.mem_of_subset (s₁ := insert ⊥ ({u ∈ s | u < j})) (by simp)
       apply Finset.max'_mem
   · simpa [Y_ap, tendsto_pi_nhds] using fun _ ↦ by apply StronglyMeasurable.tendsto_approx
 
@@ -254,28 +279,28 @@ lemma StronglyAdapted.isStronglyPredictable_of_leftContinuous (h_adap : Strongly
   obtain ⟨d, hd_count, hd_dense⟩ := exists_countable_dense ι
   let times n := Finset.image (enumerateCountable hd_count ⊥) (Finset.range n)
   rw [IsStronglyPredictable]
-  apply stronglyMeasurable_of_tendsto atTop (f := fun n x ↦ X (roundDown (times n) x.1) x.2)
-  · exact fun _ ↦ isStronglyPredictable_roundDown (by aesop)
+  apply stronglyMeasurable_of_tendsto atTop (f := fun n x ↦ X (leftStep (times n) x.1) x.2)
+  · exact fun n ↦ h_adap.isStronglyPredictable_comp_leftStep (times n)
   rw [tendsto_pi_nhds]
   intro ⟨i, ω⟩
   apply (h_cont ω i).insert.tendsto.comp
   simp_rw [insert_Iio, tendsto_nhdsWithin_iff]
   by_cases! hi_bot : i = ⊥
-  · simp [hi_bot, roundDown_bot]
-  refine ⟨?_, .of_forall <| fun _ ↦ le_of_lt <| roundDown_lt_of_ne_bot hi_bot⟩
+  · simp [hi_bot]
+  refine ⟨?_, .of_forall <| fun _ ↦ le_of_lt <| leftStep_lt hi_bot⟩
   apply tendsto_atTop_isLUB
-    (fun _ _ _ ↦ roundDown_le_of_subset <| Finset.image_subset_image (by aesop))
+    (fun _ _ _ ↦ leftStep_mono (Finset.image_subset_image (by aesop)) _)
   apply (isLUB_congr _).mp (isLUB_Iio (a := i))
   ext j; simp_rw [mem_upperBounds, mem_Iio]
   constructor
   · intro hj k hk
     apply hj
     obtain ⟨y, rfl⟩ := mem_range.mp hk
-    apply roundDown_lt_of_ne_bot hi_bot
+    apply leftStep_lt hi_bot
   · intro hj k hk
     obtain ⟨r, hr_mem, hr_lt⟩ := hd_dense.exists_between hk
     obtain ⟨n, h_rn⟩ := mem_range.mp <| subset_range_enumerate hd_count ⊥ hr_mem
-    trans roundDown (times (n + 1)) i
+    trans leftStep (times (n + 1)) i
     · trans r
       · exact le_of_lt (by aesop)
       · apply Finset.le_max' _ _ (by aesop)

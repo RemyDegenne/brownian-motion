@@ -583,3 +583,52 @@ end Gluing
 end StopIndicator
 
 end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+section ConstProcess
+
+open MeasureTheory Filter Set Function
+open scoped ENNReal Topology
+
+variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+
+/-- A process constant in time, whose value `f` is `𝓕 ⊥`-measurable, satisfies locally every
+property `p` which holds for the bounded processes `1_{‖f‖ ≤ n} f`. -/
+lemma locally_const_of_stronglyMeasurable [NormedAddCommGroup E] {p : (ι → Ω → E) → Prop}
+    {f : Ω → E} (hf : StronglyMeasurable[𝓕 ⊥] f)
+    (hp : ∀ n : ℕ, p fun _ ↦ {ω | ‖f ω‖ ≤ n}.indicator f) :
+    Locally p 𝓕 (fun _ ↦ f) P := by
+  classical
+  have hS (n : ℕ) : MeasurableSet[𝓕 ⊥] {ω | ‖f ω‖ ≤ n} :=
+    measurableSet_le hf.norm.measurable measurable_const
+  set τ : ℕ → Ω → WithTop ι := fun n ω ↦ if ‖f ω‖ ≤ n then ⊤ else ⊥ with hτ_def
+  have hτ : IsLocalizingSequence 𝓕 τ P := by
+    refine ⟨⟨fun n i ↦ ?_, ae_of_all _ fun ω ↦ ?_⟩, ae_of_all _ fun ω m n hmn ↦ ?_⟩
+    · have h_eq : {ω | τ n ω ≤ i} = {ω | ‖f ω‖ ≤ n}ᶜ := by
+        ext ω
+        by_cases h : ‖f ω‖ ≤ n <;> simp [τ, h]
+      rw [h_eq]
+      exact 𝓕.mono bot_le _ (hS n).compl
+    · refine tendsto_atTop_of_eventually_const (i₀ := ⌈‖f ω‖⌉₊) fun n hn ↦ ?_
+      simp only [τ, ite_eq_left_iff, not_le]
+      intro h
+      exact absurd ((Nat.le_ceil _).trans (Nat.cast_le.2 hn)) (not_le.2 h)
+    · simp only [τ]
+      by_cases h : ‖f ω‖ ≤ m
+      · rw [ite_eq_left h, ite_eq_left (h.trans (Nat.cast_le.2 hmn))]
+      · rw [ite_eq_right h]
+        exact bot_le
+  refine ⟨τ, hτ, fun n ↦ ?_⟩
+  have h_eq : stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator ((fun _ ↦ f) i)) (τ n)
+      = fun _ ↦ {ω | ‖f ω‖ ≤ n}.indicator f := by
+    ext t ω
+    rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_apply]
+    by_cases h : ‖f ω‖ ≤ n <;> simp [τ, h]
+  rw [h_eq]
+  exact hp n
+
+end ConstProcess
+
+end ProbabilityTheory

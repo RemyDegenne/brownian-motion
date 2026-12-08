@@ -706,13 +706,17 @@ Thus $\mathbb{E}[X_t \mid \mathcal{F}_s] \ge X_s$ almost surely, which concludes
 
 \begin{lemma}\label{lem:martingale_iff_integral_elemStochIntegral_eq_zero}
   \uses{def:elemStochIntegral, def:Martingale}
-An adapted integrable process $X$ is a martingale if and only if for every bounded simple process $V$ with values in $\mathbb{R}$, $\mathbb{E}[(V \bullet_{\mathbb{R}} X)_\infty] = 0$.
+  \lean{ProbabilityTheory.martingale_iff_integral_integral_eq_zero}
+  \leanok
+An adapted real process $X$ with $X_t$ integrable for all $t$ is a martingale if and only if for every bounded simple process $V$ with values in $\mathbb{R}$ and every $t \in T$, $\mathbb{E}[(V \bullet_{\mathbb{R}} X)_t] = 0$.
 \end{lemma}
 
 \begin{proof}
-  \uses{lem:tendsto_elemStochIntegral_limitProcess, def:Martingale}
-There might not be an order on the type $E$ of values of $X$, so we cannot just say that $X$ is a martingale if and only if both $X$ and $-X$ are submartingales and conclude with Lemma~\ref{lem:submartingale_iff_integral_elemStochIntegral_nonneg}.
-But we can use almost the same proof as in Lemma~\ref{lem:submartingale_iff_integral_elemStochIntegral_nonneg}, replacing inequalities by equalities?
+  \uses{lem:Martingale.elemStochIntegral}
+If $X$ is a martingale, then $V \bullet_{\mathbb{R}} X$ is a martingale by Lemma~\ref{lem:Martingale.elemStochIntegral}, hence $\mathbb{E}[(V \bullet_{\mathbb{R}} X)_t] = \mathbb{E}[(V \bullet_{\mathbb{R}} X)_\bot] = 0$.
+Conversely, let $s \le t$ and $A \in \mathcal{F}_s$.
+For $V = \mathbb{1}_{(s, t] \times A}$ we get $(V \bullet_{\mathbb{R}} X)_t = \mathbb{1}_A (X_t - X_s)$, so $\mathbb{E}[\mathbb{1}_A X_t] = \mathbb{E}[\mathbb{1}_A X_s]$.
+Since $X_s$ is $\mathcal{F}_s$-measurable, this characterizes $X_s$ as $\mathbb{E}[X_t \mid \mathcal{F}_s]$.
 \end{proof}
 
 
@@ -741,27 +745,48 @@ The inequality follows from Lemma~\ref{lem:submartingale_iff_integral_elemStochI
 
 \begin{lemma}\label{lem:Submartingale.elemStochIntegral}
   \uses{def:elemStochIntegral, def:Submartingale}
-Let $X$ be a submartingale and $V$ be a nonnegative bounded simple process.
+  \lean{ProbabilityTheory.SimpleProcess.submartingale_integral}
+  \leanok
+Let $X$ be a real submartingale and $V$ be a nonnegative bounded simple process.
 Then the elementary stochastic integral $V \bullet_{\mathbb{R}} X$ is a submartingale.
 \end{lemma}
 
 \begin{proof}
-  \uses{lem:submartingale_iff_integral_elemStochIntegral_nonneg, lem:elemStochIntegral_assoc}
-We use Lemma~\ref{lem:submartingale_iff_integral_elemStochIntegral_nonneg} and have to show that for every nonnegative bounded simple process $W$, $\mathbb{E}[(W \bullet_{\mathbb{R}} (V \bullet_{\mathbb{R}} X))_\infty] \ge 0$.
-By Lemma~\ref{lem:elemStochIntegral_assoc}, this is $\mathbb{E}[((W \times V) \bullet_{\mathbb{R}} X)_\infty]$.
-Since $W \times V$ is a nonnegative bounded simple process, this is nonnegative by Lemma~\ref{lem:submartingale_iff_integral_elemStochIntegral_nonneg} applied to $X$.
+  \leanok
+The integral is a finite sum of processes $t \mapsto v (X_{t \wedge b} - X_{t \wedge a})$ with $a \le b$ and $v \ge 0$ bounded and $\mathcal{F}_a$-measurable, and a finite sum of submartingales is a submartingale.
+Let $s \le t$.
+If $a \le s$, then $v$ is $\mathcal{F}_s$-measurable and $X_{\cdot \wedge b}$ is a submartingale, so $\mathbb{E}[v (X_{t \wedge b} - X_{t \wedge a}) \mid \mathcal{F}_s] = v (\mathbb{E}[X_{t \wedge b} \mid \mathcal{F}_s] - X_a) \ge v (X_{s \wedge b} - X_{s \wedge a})$.
+If $s < a$, the process vanishes at $s$, and the tower property through $\mathcal{F}_a$ together with the previous case gives a nonnegative conditional expectation.
 \end{proof}
 
 
 \begin{lemma}\label{lem:Martingale.elemStochIntegral}
   \uses{def:elemStochIntegral, def:Martingale}
-Let $X$ be a martingale and $V$ be a bounded simple process.
+  \lean{ProbabilityTheory.SimpleProcess.martingale_integral}
+  \leanok
+Let $X$ be a martingale with values in a Banach space $F$, $B : E \times F \to G$ a continuous bilinear map into a Banach space $G$ and $V$ a bounded simple process with values in $E$.
 Then the elementary stochastic integral $V \bullet_B X$ is a martingale.
 \end{lemma}
 
 \begin{proof}
-  \uses{lem:martingale_iff_integral_elemStochIntegral_eq_zero, cor:elemStochIntegral_assoc_real_bilin}
-We use Lemma~\ref{lem:martingale_iff_integral_elemStochIntegral_eq_zero} and have to show that for every bounded simple process $W$, $\mathbb{E}[(W \bullet_{\mathbb{R}} (V \bullet_B X))_\infty] = 0$.
-By Lemma~\ref{cor:elemStochIntegral_assoc_real_bilin}, this is $\mathbb{E}[((W \bullet_{\mathbb{R}} V) \bullet_B X)_\infty]$.
-Since $W \bullet_{\mathbb{R}} V$ is a bounded simple process, this is zero by Lemma~\ref{lem:martingale_iff_integral_elemStochIntegral_eq_zero} applied to $X$.
+  \leanok
+The integral is a finite sum of processes $t \mapsto B(v, X_{t \wedge b} - X_{t \wedge a})$ with $a \le b$ and $v$ bounded and $\mathcal{F}_a$-measurable, and a finite sum of martingales is a martingale.
+Let $s \le t$.
+If $a \le s$, then $v$ is $\mathcal{F}_s$-measurable and the pull-out property of the conditional expectation for bilinear maps gives $\mathbb{E}[B(v, X_{t \wedge b} - X_{t \wedge a}) \mid \mathcal{F}_s] = B(v, X_{s \wedge b} - X_{s \wedge a})$, since stopped martingales are martingales.
+If $s < a$, the process vanishes at $s$, and the tower property through $\mathcal{F}_a$ together with the previous case shows that the conditional expectation vanishes too.
+\end{proof}
+
+
+\begin{lemma}\label{lem:jump_elemStochIntegral}
+  \uses{def:elemStochIntegral}
+  \lean{ProbabilityTheory.SimpleProcess.jump_integral}
+  \leanok
+Let $X$ be a process whose paths have left limits and $V$ a simple process.
+Then the jump of $V \bullet_B X$ at $t$ is $B(V_t, \Delta X_t)$, where at a time $t$ which covers some $s$ (as for $T = \mathbb{N}$) the jump is $X_t - X_s$.
+\end{lemma}
+
+\begin{proof}
+  \leanok
+The integral is a finite sum of terms $B(v, X_{t \wedge b} - X_{t \wedge a})$, the jump is additive and commutes with continuous linear maps for paths with left limits, and the jump of $t \mapsto X_{t \wedge b}$ at $t$ is $\Delta X_t$ if $t \le b$ and $0$ otherwise.
+The coefficient of $B(v, \Delta X_t)$ is therefore $\mathbb{1}_{(a, b]}(t)$, which is the value of $V$ at $t$.
 \end{proof}

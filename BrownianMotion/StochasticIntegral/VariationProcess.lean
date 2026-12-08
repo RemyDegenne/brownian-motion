@@ -9,6 +9,7 @@ public import BrownianMotion.Auxiliary.EVariationOn
 public import Mathlib.Probability.Process.Adapted
 public import Mathlib.Topology.EMetricSpace.VariationOnFromTo
 public import Mathlib.Topology.Order.Separable
+public import BrownianMotion.StochasticIntegral.Cadlag
 
 /-!
 # The variation process
@@ -81,6 +82,61 @@ lemma monotone_variationProcess {X : ι → Ω → E} {ω : Ω}
     (hX : LocallyBoundedVariationOn (X · ω) univ) (a : ι) :
     Monotone fun t ↦ variationProcess X a t ω :=
   fun _ _ hst ↦ variationOnFromTo.monotoneOn hX (mem_univ a) (mem_univ _) (mem_univ _) hst
+
+/-- The variation process vanishes at its starting time. -/
+@[simp] lemma variationProcess_self (X : ι → Ω → E) (a : ι) (ω : Ω) :
+    variationProcess X a a ω = 0 :=
+  variationOnFromTo.self _ _ _
+
+/-- The increments of a path are bounded by the increments of the variation process. -/
+lemma edist_le_variationProcess_sub {X : ι → Ω → E} {ω : Ω}
+    (hX : LocallyBoundedVariationOn (X · ω) univ) (a : ι) {s t : ι} (hst : s ≤ t) :
+    edist (X t ω) (X s ω) ≤
+      ENNReal.ofReal (variationProcess X a t ω - variationProcess X a s ω) := by
+  have hfin : BoundedVariationOn (X · ω) (Icc s t) := by
+    simpa using hX s t (mem_univ _) (mem_univ _)
+  rw [variationProcess, variationProcess, ← variationOnFromTo.add hX (mem_univ a) (mem_univ s)
+    (mem_univ t), add_sub_cancel_left, variationOnFromTo.eq_of_le _ _ hst, univ_inter,
+    ENNReal.ofReal_toReal hfin]
+  exact eVariationOn.edist_le (X · ω) (s := Icc s t) ⟨hst, le_rfl⟩ ⟨le_rfl, hst⟩
+
+section RightContinuous
+
+variable [TopologicalSpace ι] [OrderTopology ι] [OrderBot ι]
+
+/-- The variation process from `⊥` of a process with right-continuous paths of locally bounded
+variation has right-continuous paths. -/
+lemma isRightContinuous_variationProcess {X : ι → Ω → E} {ω : Ω}
+    (hX_rc : IsRightContinuous (X · ω)) (hX : LocallyBoundedVariationOn (X · ω) univ) :
+    IsRightContinuous (fun t ↦ variationProcess X ⊥ t ω) := by
+  intro x
+  rcases (Ioi x).eq_empty_or_nonempty with h | ⟨T, hT⟩
+  · simp [ContinuousWithinAt, h]
+  -- the path stopped at `T` has bounded variation and the same variation process on `Iic T`
+  set g : ι → E := fun s ↦ X (min s T) ω with hg_def
+  have hg : BoundedVariationOn g univ := by
+    refine ne_top_of_le_ne_top (hX ⊥ T (mem_univ _) (mem_univ _)) ?_
+    exact eVariationOn.comp_le_of_monotoneOn (X · ω) (fun s ↦ min s T)
+      (fun x _ y _ hxy ↦ min_le_min_right T hxy)
+      (fun x _ ↦ ⟨mem_univ _, bot_le, min_le_right _ _⟩)
+  have h_eq : ∀ t ≤ T, variationOnFromTo g univ ⊥ t = variationProcess X ⊥ t ω := by
+    intro t htT
+    rw [variationProcess, variationOnFromTo.eq_of_le _ _ bot_le,
+      variationOnFromTo.eq_of_le _ _ bot_le]
+    congr 1
+    refine eVariationOn.eq_of_eqOn fun y hy ↦ ?_
+    simp [hg_def, min_eq_left (hy.2.2.trans htT)]
+  have hg_rc : ContinuousWithinAt g (Ici x) x := by
+    have : ContinuousWithinAt (fun s ↦ X (min s T) ω) (Ioi x) x :=
+      (show IsRightContinuous fun s ↦ X (min s T) ω from
+        hX_rc.comp_of_monotone_of_continuous (fun _ _ h ↦ min_le_min_right T h)
+          (continuous_id.min continuous_const)) x
+    exact continuousWithinAt_Ioi_iff_Ici.1 this
+  refine ((hg.continuousWithinAt_variationOnFromTo_Ici (a := ⊥) hg_rc).mono
+    Ioi_subset_Ici_self).congr_of_eventuallyEq ?_ (h_eq x hT.le).symm
+  filter_upwards [Ioo_mem_nhdsGT hT] with y hy using (h_eq y hy.2.le).symm
+
+end RightContinuous
 
 section Measurability
 
@@ -192,3 +248,26 @@ lemma MeasureTheory.StronglyAdapted.adapted_variationProcess_of_continuousWithin
 end SecondCountableTopology
 
 end Measurability
+
+namespace ProbabilityTheory
+
+section VariationIncrement
+
+open Set
+
+variable {ι Ω F : Type*} [LinearOrder ι] [NormedAddCommGroup F] {X : ι → Ω → F}
+
+/-- The variation of a path on `[s, t]` is the increment of the variation process. -/
+lemma eVariationOn_Icc_eq_ofReal_variationProcess_sub {ω : Ω}
+    (hX : LocallyBoundedVariationOn (X · ω) univ) (a : ι) {s t : ι} (hst : s ≤ t) :
+    eVariationOn (X · ω) (Icc s t) =
+      ENNReal.ofReal (variationProcess X a t ω - variationProcess X a s ω) := by
+  have hfin : BoundedVariationOn (X · ω) (Icc s t) := by
+    simpa using hX s t (mem_univ _) (mem_univ _)
+  rw [variationProcess, variationProcess, ← variationOnFromTo.add hX (mem_univ a) (mem_univ s)
+    (mem_univ t), add_sub_cancel_left, variationOnFromTo.eq_of_le _ _ hst, univ_inter,
+    ENNReal.ofReal_toReal hfin]
+
+end VariationIncrement
+
+end ProbabilityTheory

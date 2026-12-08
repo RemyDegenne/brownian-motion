@@ -90,22 +90,6 @@ lemma MeasureTheory.Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countab
 
 section DenseMesh
 
-/-- A choice of enumeration of the countable dense set used to construct finite meshes. -/
-noncomputable def denseEnum (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
-    [OrderTopology ι] [SecondCountableTopology ι] : ℕ → ι :=
-  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
-  Subtype.val ∘ (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose
-
-/-- Every element of the dense set is attained by the enumeration. -/
-lemma exists_denseEnum_eq (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
-    [OrderTopology ι] [SecondCountableTopology ι] {d : ι}
-    (hd : d ∈ denseSet ι) :
-    ∃ k, denseEnum ι k = d := by
-  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
-  obtain ⟨k, hk⟩ :=
-    (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose_spec ⟨d, hd⟩
-  exact ⟨k, congrArg Subtype.val hk⟩
-
 /-- The `n`-th finite mesh: the first `n` points of the dense enumeration, plus endpoints. -/
 noncomputable def mesh (ι : Type*) [LinearOrder ι] [OrderBot ι] [OrderTop ι]
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] (n : ℕ) : Finset ι :=
@@ -1809,7 +1793,7 @@ lemma tendsto_integral_stoppedValue_meshCeil
     (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp one_ne_zero n)) hL1
 
 end MeshCeil
-
+-- The mesh discretizations of a stopping time form a discrete approximation sequence.
 -- The mesh discretizations make the time index approximable, which gives optional sampling.
 section MeshApprox
 
@@ -1840,6 +1824,7 @@ lemma tendsto_meshCeil (τ : Ω → WithTop ι) (ω : Ω) :
     refine h_tendsto.congr fun n ↦ ?_
     simp [WithTop.coe_untopA (meshCeil_ne_top n hτ)]
 
+-- TODO: unused
 /-- The mesh discretizations of a stopping time form a discrete approximation sequence. -/
 noncomputable def MeasureTheory.IsStoppingTime.meshCeilApproxSequence {τ : Ω → WithTop ι}
     (hτ : IsStoppingTime 𝓕 τ) (μ : Measure Ω) :
@@ -1850,14 +1835,6 @@ noncomputable def MeasureTheory.IsStoppingTime.meshCeilApproxSequence {τ : Ω �
   antitone := meshCeil_anti τ
   le n ω := le_meshCeil n ω
   tendsto := ae_of_all _ (tendsto_meshCeil τ)
-
-/-- A second-countable time index with a bottom and a top element is approximable: every stopping
-time is the limit of its mesh discretizations. -/
-noncomputable instance approximable_of_mesh {ι Ω : Type*} [TopologicalSpace ι]
-    [SecondCountableTopology ι] [LinearOrder ι] [OrderBot ι] [OrderTop ι] [OrderTopology ι]
-    {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ} {μ : Measure Ω} :
-    Approximable 𝓕 μ :=
-  ⟨fun _ hτ ↦ hτ.meshCeilApproxSequence μ⟩
 
 end MeshApprox
 

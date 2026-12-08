@@ -30,6 +30,12 @@ coordinate with `σ` and `τ`. Note these are subsets of `ι × Ω`, *not* of
 
 ## Main results
 
+* `stochIco_eq_diff`, `stochIcc_eq_diff`, `stochIoc_eq_diff`, `stochIoo_eq_diff`,
+  `stochGraph_eq_diff`: expressions of the stochastic intervals as differences of the intervals
+  `[[τ, ∞[[` and `]]τ, ∞[[`, which are the generators used for the optional and predictable
+  σ-algebras.
+* `snd_image_stochGraph_inter`: the projection of `[[τ]] ∩ B` on `Ω`.
+
 * `stochIoc.exists_elementaryPredictableSet` — for stopping times `σ, τ` with
   `τ` bounded by `n` on `ℕ`, the interval `]]σ,τ]]` is an `ElementaryPredictableSet`.
   It decomposes as the finite disjoint union `⋃_{i < n} (i, i+1] × {σ ≤ i < τ}`
@@ -88,6 +94,91 @@ lemma stochGraph_eq_stochIcc [PartialOrder ι] (σ : Ω → WithTop ι) :
     stochGraph σ = stochIcc σ σ := by
   ext ⟨t, ω⟩
   exact ⟨fun h ↦ ⟨h.ge, h.le⟩, fun h ↦ h.2.antisymm h.1⟩
+
+/-! ### Expressions of the stochastic intervals in terms of `[[τ, ∞[[` and `]]τ, ∞[[` -/
+
+section LinearOrder
+
+variable [LinearOrder ι]
+
+/-- `[[τ, ∞[[ = {(t, ω) | τ ω ≤ t}`. -/
+lemma stochIco_top_eq (τ : Ω → WithTop ι) :
+    stochIco τ (fun _ ↦ ⊤) = {p : ι × Ω | τ p.2 ≤ p.1} := by
+  ext ⟨t, ω⟩; simp
+
+/-- `]]τ, ∞[[ = {(t, ω) | τ ω < t}`. -/
+lemma stochIoo_top_eq (τ : Ω → WithTop ι) :
+    stochIoo τ (fun _ ↦ ⊤) = {p : ι × Ω | τ p.2 < p.1} := by
+  ext ⟨t, ω⟩; simp
+
+lemma stochIco_eq_diff (σ τ : Ω → WithTop ι) :
+    stochIco σ τ = stochIco σ (fun _ ↦ ⊤) \ stochIco τ (fun _ ↦ ⊤) := by
+  ext ⟨t, ω⟩; simp
+
+lemma stochIcc_eq_diff (σ τ : Ω → WithTop ι) :
+    stochIcc σ τ = stochIco σ (fun _ ↦ ⊤) \ stochIoo τ (fun _ ↦ ⊤) := by
+  ext ⟨t, ω⟩; simp
+
+lemma stochIoc_eq_diff (σ τ : Ω → WithTop ι) :
+    stochIoc σ τ = stochIoo σ (fun _ ↦ ⊤) \ stochIoo τ (fun _ ↦ ⊤) := by
+  ext ⟨t, ω⟩; simp
+
+lemma stochIoo_eq_diff (σ τ : Ω → WithTop ι) :
+    stochIoo σ τ = stochIoo σ (fun _ ↦ ⊤) \ stochIco τ (fun _ ↦ ⊤) := by
+  ext ⟨t, ω⟩; simp
+
+/-- `[[τ]] = [[τ, ∞[[ \ ]]τ, ∞[[`. -/
+lemma stochGraph_eq_diff (τ : Ω → WithTop ι) :
+    stochGraph τ = stochIco τ (fun _ ↦ ⊤) \ stochIoo τ (fun _ ↦ ⊤) := by
+  ext ⟨t, ω⟩
+  simp only [mem_stochGraph, Set.mem_sdiff, mem_stochIco, WithTop.coe_lt_top, and_true,
+    mem_stochIoo, not_lt]
+  exact ⟨fun h ↦ ⟨h.ge, h.le⟩, fun h ↦ le_antisymm h.2 h.1⟩
+
+lemma stochIco_inter_stochIco (σ τ σ' τ' : Ω → WithTop ι) :
+    stochIco σ τ ∩ stochIco σ' τ'
+      = stochIco (fun ω ↦ max (σ ω) (σ' ω)) (fun ω ↦ min (τ ω) (τ' ω)) := by
+  ext ⟨t, ω⟩
+  simp only [mem_inter_iff, mem_stochIco, max_le_iff, lt_min_iff]
+  tauto
+
+end LinearOrder
+
+/-! ### Projections of intersections with graphs -/
+
+section Projection
+
+/-- The projection on `Ω` of `[[τ]] ∩ B` is the set of `ω` such that `τ ω < ∞` and
+`(τ ω, ω) ∈ B`. -/
+lemma snd_image_stochGraph_inter (τ : Ω → WithTop ι) (B : Set (ι × Ω)) :
+    Prod.snd '' (stochGraph τ ∩ B) = {ω | ∃ t : ι, τ ω = t ∧ (t, ω) ∈ B} := by
+  ext ω
+  simp only [mem_image, mem_inter_iff, Prod.exists, exists_eq_right,
+    mem_ofPred_eq, mem_stochGraph]
+  exact ⟨fun ⟨t, h1, h2⟩ ↦ ⟨t, h1.symm, h2⟩, fun ⟨t, h1, h2⟩ ↦ ⟨t, h1.symm, h2⟩⟩
+
+/-- The projection on `Ω` of the intersection of two graphs is `{σ = τ < ∞}`. -/
+lemma snd_image_stochGraph_inter_stochGraph (σ τ : Ω → WithTop ι) :
+    Prod.snd '' (stochGraph σ ∩ stochGraph τ) = {ω | σ ω = τ ω ∧ τ ω ≠ ⊤} := by
+  ext ω
+  simp only [mem_image, mem_inter_iff, mem_stochGraph, Prod.exists, exists_eq_right,
+    mem_ofPred_eq]
+  refine ⟨fun ⟨t, h1, h2⟩ ↦ ⟨h1 ▸ h2, h2 ▸ WithTop.coe_ne_top⟩, fun ⟨h1, h2⟩ ↦ ?_⟩
+  lift τ ω to ι using h2 with t ht
+  exact ⟨t, h1.symm, rfl⟩
+
+/-- If the graph of `τ` is contained in `A`, the projection of `[[τ]] ∩ A` on `Ω` is `{τ < ∞}`. -/
+lemma snd_image_stochGraph_inter_of_subset {τ : Ω → WithTop ι} {A : Set (ι × Ω)}
+    (h : stochGraph τ ⊆ A) :
+    Prod.snd '' (stochGraph τ ∩ A) = {ω | τ ω ≠ ⊤} := by
+  rw [inter_eq_left.2 h]
+  ext ω
+  simp only [mem_image, mem_stochGraph, Prod.exists, exists_eq_right, mem_ofPred_eq]
+  refine ⟨fun ⟨t, ht⟩ ↦ ht ▸ WithTop.coe_ne_top, fun h ↦ ?_⟩
+  lift τ ω to ι using h with t ht
+  exact ⟨t, rfl⟩
+
+end Projection
 
 /-! ### `]]σ,τ]]` on `ℕ`: an elementary predictable set
 

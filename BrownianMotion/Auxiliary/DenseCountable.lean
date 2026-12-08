@@ -13,7 +13,8 @@ public import Mathlib.Topology.Order.LeftRightNhds
 
 `denseCountable T` is a countable dense subset of a second-countable space. For an ordered space,
 `denseSet ι` adds the points isolated from the right or from the left, which the values of a
-right-continuous (or left-continuous) function on a dense set do not control.
+right-continuous (or left-continuous) function on a dense set do not control. If `ι` has a least
+element, `denseEnum ι : ℕ → ι` is an enumeration of `denseSet ι`.
 -/
 
 @[expose] public section
@@ -79,3 +80,19 @@ lemma exists_mem_denseSet_Ico {ι : Type*} [LinearOrder ι] [TopologicalSpace ι
     exact ⟨d, hd_mem, hd.1.le, hd.2⟩
   · exact ⟨a, mem_denseSet_of_nhdsGT_eq_bot
       (nhdsGT_eq_bot_iff.2 (.inr ⟨b, hab, fun c hac hcb ↦ h ⟨c, hac, hcb⟩⟩)), le_rfl, hab⟩
+
+/-- A choice of enumeration of the countable dense set `denseSet ι`. -/
+noncomputable def denseEnum (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
+    [OrderTopology ι] [SecondCountableTopology ι] : ℕ → ι :=
+  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
+  Subtype.val ∘ (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose
+
+/-- Every element of the dense set is attained by the enumeration. -/
+lemma exists_denseEnum_eq (ι : Type*) [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
+    [OrderTopology ι] [SecondCountableTopology ι] {d : ι}
+    (hd : d ∈ denseSet ι) :
+    ∃ k, denseEnum ι k = d := by
+  have : Nonempty (denseSet ι) := ⟨⟨⊥, bot_mem_denseSet ι⟩⟩
+  obtain ⟨k, hk⟩ :=
+    (countable_iff_exists_surjective.mp (denseSet_countable ι)).choose_spec ⟨d, hd⟩
+  exact ⟨k, congrArg Subtype.val hk⟩

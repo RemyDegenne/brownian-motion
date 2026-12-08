@@ -18,7 +18,9 @@ public import Mathlib.Probability.Process.Predictable
 - `SimpleProcess`: the type of simple processes, as a Module over ℝ
 - `SimpleProcess.toFun`: simple process interpreted as a stochastic process, with a CoeFun instance
 - `SimpleProcess.integral`: elementary stochastic integral
-- `SimpleProcess.isPredictable`: simple processes are predictable
+- `SimpleProcess.isStronglyPredictable`: simple processes are predictable
+- `SimpleProcess.endTime`, `SimpleProcess.restrictIoi`: the time after which a simple process
+  vanishes, and the restriction `1_{(s, ∞) × S} W` of a simple process `W`
 
 ## Implementation notes
 
@@ -54,9 +56,7 @@ noncomputable section
 namespace ProbabilityTheory
 
 variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] {mΩ : MeasurableSpace Ω}
-variable [NormedAddCommGroup E] [mE : MeasurableSpace E]
--- Note: separable space is needed for `ContinuousAdd.measurableMul₂` (which has the wrong name)
-variable [NormedSpace ℝ E] [BorelSpace E] [SecondCountableTopology E]
+variable [NormedAddCommGroup E] [NormedSpace ℝ E]
 variable {𝓕 : Filtration ι mΩ}
 
 attribute [local measurability]
@@ -145,28 +145,31 @@ def IocProd (i j : ι) {B : Set Ω} (hB : MeasurableSet[𝓕 i] B) :
 end ElementaryPredictableSet
 
 /-- A **simple process** is defined as a finite sum of indicator functions of intervals `(s, t]`,
-each assigned to a bounded `𝓕 s`-measurable random variable `value`, plus a `valueBot` at ⊥. -/
+each assigned to a bounded `𝓕 s`-measurable random variable `value`, plus a `valueBot` at ⊥.
+The values are strongly measurable, so that a simple process can take values in a non-separable
+space (for example a space of operators `E →L[ℝ] F`). -/
 @[ext]
-structure SimpleProcess (F : Type*) [NormedAddCommGroup F] [MeasurableSpace F] [NormedSpace ℝ F]
-    [BorelSpace F] [SecondCountableTopology F] (𝓕 : Filtration ι mΩ) where
+structure SimpleProcess (F : Type*) [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (𝓕 : Filtration ι mΩ) where
   /-- The value at ⊥. -/
   valueBot : Ω → F
   /-- The value on each interval. Note that intervals are not necessarily disjoint. -/
   value : ι × ι →₀ Ω → F
   /-- The intervals in the support of `value` are ordered. -/
   le_of_mem_support_value : ∀ p ∈ value.support, p.1 ≤ p.2
-  /-- The value at ⊥ is measurable with respect to the filtration at ⊥. -/
-  measurable_valueBot : Measurable[𝓕 ⊥] valueBot := by
-    first | measurability | eta_expand; measurability
-  /-- The value on each interval is measurable with respect to the filtration at the left endpoint.
+  /-- The value at ⊥ is strongly measurable with respect to the filtration at ⊥. -/
+  stronglyMeasurable_valueBot : StronglyMeasurable[𝓕 ⊥] valueBot := by
+    first | fun_prop | eta_expand; fun_prop
+  /-- The value on each interval is strongly measurable with respect to the filtration at the left
+  endpoint.
 
-  Do not use this lemma directly. Use `SimpleProcess.measurable_value` instead. -/
-  measurable_value' : ∀ p ∈ value.support, Measurable[𝓕 p.1] (value p) := by
-    -- Note: Most of the time we need to eta-expand to make `fun_prop` find the right lemma,
-    -- such as `Measurability.neg` that can only recognize `fun x ↦ -f x` rather than `-f`.
-    -- On the other hand, some other lemmas like `Measurable.const_smul` can only recognize `c • f`
-    -- rather than `fun x ↦ c • f x`, so we also need to try directly applying `measurability`.
-    first | measurability | eta_expand; measurability
+  Do not use this lemma directly. Use `SimpleProcess.stronglyMeasurable_value` instead. -/
+  stronglyMeasurable_value' : ∀ p ∈ value.support, StronglyMeasurable[𝓕 p.1] (value p) := by
+    -- Note: some lemmas, like `StronglyMeasurable.neg`, are only recognized by `fun_prop` on
+    -- eta-expanded functions `fun x ↦ -f x`, while others need `c • f` rather than
+    -- `fun x ↦ c • f x`, so we try both forms.
+    intro p hp
+    first | fun_prop | eta_expand; fun_prop
   /-- The value at ⊥ is bounded. -/
   bounded_valueBot : ∃ C : ℝ, ∀ ω : Ω, ‖valueBot ω‖ ≤ C
   /-- The value on each interval is bounded. -/
@@ -174,11 +177,11 @@ structure SimpleProcess (F : Type*) [NormedAddCommGroup F] [MeasurableSpace F] [
 
 namespace SimpleProcess
 
-attribute [fun_prop] measurable_valueBot
+attribute [fun_prop] stronglyMeasurable_valueBot
 
 -- todo: replace the condition on W by IsPredictable
 def ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C) :
     SimpleProcess E 𝓕 where
   valueBot := W 0
@@ -193,12 +196,12 @@ def ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n : ℕ)
       ite_eq_right_iff, and_imp, Classical.not_imp, Prod.forall, forall_eq_apply_imp_iff, and_true]
     use C
     grind
-  measurable_value' p hp := by
+  stronglyMeasurable_value' p hp := by
     simp only [Finsupp.onFinset_apply]
     split_ifs with h
     · rw [h.2]
       exact hW p.1 h.1
-    · exact measurable_const
+    · exact stronglyMeasurable_const
 
 /-- A bound on the value at ⊥. -/
 noncomputable def valueBotBound (V : SimpleProcess E 𝓕) : ℝ := max 0 V.bounded_valueBot.choose
@@ -210,17 +213,18 @@ noncomputable def valueBotBound (V : SimpleProcess E 𝓕) : ℝ := max 0 V.boun
 
 @[simp] lemma valueBotBound_nonneg (V : SimpleProcess E 𝓕) : 0 ≤ V.valueBotBound := le_max_left _ _
 
-/-- The value of the simple process at the left endpoint of an interval is measurable
-with respect to the filtration at the left endpoint.
+/-- The value of the simple process on an interval is strongly measurable with respect to the
+filtration at the left endpoint.
 
 Note that we do not require `p ∈ V.value.support`, because the value is 0 otherwise,
 which is measurable. -/
 @[fun_prop]
-lemma measurable_value (V : SimpleProcess E 𝓕) (p : ι × ι) : Measurable[𝓕 p.1] (V.value p) := by
+lemma stronglyMeasurable_value (V : SimpleProcess E 𝓕) (p : ι × ι) :
+    StronglyMeasurable[𝓕 p.1] (V.value p) := by
   by_cases hp : p ∈ V.value.support
-  · exact V.measurable_value' p hp
+  · exact V.stronglyMeasurable_value' p hp
   · rw [show V.value p = 0 by simpa using hp]
-    exact measurable_const
+    exact stronglyMeasurable_const
 
 /-- A nonnegative bound on the value on each interval. -/
 noncomputable def valueBound (V : SimpleProcess E 𝓕) : ℝ := max 0 (V.bounded_value.choose)
@@ -245,6 +249,8 @@ instance instZero : Zero (SimpleProcess E 𝓕) where
     valueBot := 0,
     value := 0,
     le_of_mem_support_value := by simp,
+    stronglyMeasurable_valueBot := stronglyMeasurable_const,
+    stronglyMeasurable_value' := by simp,
     bounded_valueBot := ⟨0, by simp⟩,
     bounded_value := ⟨0, by simp⟩ }
 
@@ -254,6 +260,8 @@ instance instNeg : Neg (SimpleProcess E 𝓕) where
     valueBot := -V.valueBot,
     value := -V.value,
     le_of_mem_support_value := by simpa using V.le_of_mem_support_value,
+    stronglyMeasurable_valueBot := V.stronglyMeasurable_valueBot.neg,
+    stronglyMeasurable_value' p _ := by simpa using (V.stronglyMeasurable_value p).neg,
     bounded_valueBot := ⟨V.valueBotBound, by simp⟩,
     bounded_value := ⟨V.valueBound, by simp⟩ }
 
@@ -264,9 +272,9 @@ instance instAdd : Add (SimpleProcess E 𝓕) where
     value := V.value + W.value,
     le_of_mem_support_value := fun p hp ↦ (mem_union.1 (Finsupp.support_add hp)).elim
       (V.le_of_mem_support_value p) (W.le_of_mem_support_value p),
-    measurable_value' p hp := by
-      simp only [Finsupp.coe_add, Pi.add_apply]
-      exact Measurable.add (by fun_prop) (by fun_prop)
+    stronglyMeasurable_value' p hp := by
+      simp only [Finsupp.coe_add]
+      exact (V.stronglyMeasurable_value p).add (W.stronglyMeasurable_value p)
     bounded_valueBot := ⟨V.valueBotBound + W.valueBotBound, fun ω ↦ by
       dsimp
       grw [norm_add_le, V.valueBot_le_valueBotBound, W.valueBot_le_valueBotBound]⟩,
@@ -281,9 +289,9 @@ instance instSub : Sub (SimpleProcess E 𝓕) where
     value := V.value - W.value,
     le_of_mem_support_value := fun p hp ↦ (mem_union.1 (Finsupp.support_sub hp)).elim
       (V.le_of_mem_support_value p) (W.le_of_mem_support_value p),
-    measurable_value' p hp := by
-      simp only [Finsupp.coe_sub, Pi.sub_apply]
-      exact Measurable.sub (by fun_prop) (by fun_prop)
+    stronglyMeasurable_value' p hp := by
+      simp only [Finsupp.coe_sub]
+      exact (V.stronglyMeasurable_value p).sub (W.stronglyMeasurable_value p)
     bounded_valueBot := ⟨V.valueBotBound + W.valueBotBound, fun ω ↦ by
       dsimp
       grw [norm_sub_le, V.valueBot_le_valueBotBound, W.valueBot_le_valueBotBound]⟩,
@@ -297,6 +305,9 @@ instance instSMul : SMul ℝ (SimpleProcess E 𝓕) where
     valueBot := c • V.valueBot,
     value := c • V.value,
     le_of_mem_support_value := by simpa using fun p _ ↦ V.le_of_mem_support_value p,
+    stronglyMeasurable_valueBot := V.stronglyMeasurable_valueBot.const_smul c,
+    stronglyMeasurable_value' p _ := by
+      simpa using (V.stronglyMeasurable_value p).const_smul c,
     bounded_valueBot := ⟨|c| * V.valueBotBound, fun ω ↦ by
       dsimp
       grw [norm_smul, V.valueBot_le_valueBotBound, Real.norm_eq_abs]⟩,
@@ -322,6 +333,7 @@ instance instModule : Module ℝ (SimpleProcess E 𝓕) where
   one_smul V := by ext <;> simp
   mul_smul U V W := by ext <;> simp [mul_smul]
 
+-- TODO: unused
 -- TODO: Mathlib's Finset.measurable_prod is wrong because it is currently an exact duplicate of
 -- Finset.measurable_fun_sum; we want the following version instead.
 @[to_additive (attr := fun_prop)]
@@ -389,11 +401,11 @@ def integral (B : E →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕) (X : ι 
     B (v ω) (stoppedProcess X (fun _ ↦ i) p.2 ω - stoppedProcess X (fun _ ↦ i) p.1 ω)
 
 @[inherit_doc]
-scoped notation:25 V " ●[" B "]" X => integral B V X
+scoped notation:25 V " ●[" B "] " X => integral B V X
 
 /-- The **linear elementary stochastic integral** where the simple process takes values in
 `E →L[ℝ] F`, as a special case of `integral` with `B` the evaluation map. -/
-abbrev integralEval [SecondCountableTopology (E →L[ℝ] F)] (V : SimpleProcess (E →L[ℝ] F) 𝓕)
+abbrev integralEval (V : SimpleProcess (E →L[ℝ] F) 𝓕)
     (X : ι → Ω → E) : ι → Ω → F :=
   V ●[(.id ℝ (E →L[ℝ] F))] X
 
@@ -450,6 +462,13 @@ variable {B : E →L[ℝ] F →L[ℝ] G}
 -- @[simp] lemma integral_top (V : SimpleProcess E 𝓕) (X : ι → Ω → F) (ω : Ω) :
 --     integral B V X ⊤ ω = V.value.sum fun p v ↦ B (v ω) (X p.2 ω - X p.1 ω) := by simp [integral]
 
+/-- The elementary integral at time `i`, as a finite sum over the intervals of `V`. -/
+lemma integral_apply_eq_sum (V : SimpleProcess E 𝓕) (X : ι → Ω → F) (i : ι) (ω : Ω) :
+    (V ●[B] X) i ω =
+      ∑ p ∈ V.value.support, B (V.value p ω) (X (min p.2 i) ω - X (min p.1 i) ω) := by
+  simp only [integral, Finsupp.sum, stoppedProcess, ← WithTop.coe_min, WithTop.untopA,
+    WithTop.untopD_coe]
+
 lemma stoppedProcess_integral (V : SimpleProcess E 𝓕) (X : ι → Ω → F) (τ : Ω → WithTop ι) :
     stoppedProcess (V ●[B] X) τ = (V ●[B] stoppedProcess X τ) := by
   ext i ω
@@ -459,7 +478,7 @@ lemma stoppedProcess_integral (V : SimpleProcess E 𝓕) (X : ι → Ω → F) (
   simp [stoppedProcess, WithTop.untopA_eq_untop]
 
 lemma integral_ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C)
     (X : ℕ → Ω → F) :
     (SimpleProcess.ofNat W n hW0 hW hC ●[B] X) =
@@ -479,7 +498,7 @@ lemma integral_ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n : ℕ
     congr
 
 lemma integral_ofNat_apply {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C)
     (X : ℕ → Ω → F) (i : ℕ) (ω : Ω) :
     (SimpleProcess.ofNat W n hW0 hW hC ●[B] X) i ω =
@@ -492,7 +511,7 @@ lemma integral_ofNat_apply {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → E) (n
     simp
 
 lemma integral_real_ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → ℝ) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C)
     (X : ℕ → Ω → ℝ) :
     (SimpleProcess.ofNat W n hW0 hW hC ● X) =
@@ -500,7 +519,7 @@ lemma integral_real_ofNat {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → ℝ) (
   simp [integral_ofNat]
 
 lemma integral_real_ofNat_apply {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → ℝ) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C)
     (X : ℕ → Ω → ℝ) (i : ℕ) (ω : Ω) :
     (SimpleProcess.ofNat W n hW0 hW hC ● X) i ω =
@@ -508,13 +527,97 @@ lemma integral_real_ofNat_apply {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → 
   simp [integral_ofNat_apply]
 
 lemma integral_real_ofNat_apply_self {𝓕 : Filtration ℕ mΩ} (W : ℕ → Ω → ℝ) (n : ℕ)
-    (hW0 : Measurable[𝓕 0] (W 0)) (hW : ∀ k < n, Measurable[𝓕 k] (W (k + 1)))
+    (hW0 : StronglyMeasurable[𝓕 0] (W 0)) (hW : ∀ k < n, StronglyMeasurable[𝓕 k] (W (k + 1)))
     {C : ℝ} (hC : ∀ k ≤ n, ∀ ω, ‖W k ω‖ ≤ C)
     (X : ℕ → Ω → ℝ) (ω : Ω) :
     (SimpleProcess.ofNat W n hW0 hW hC ● X) n ω =
       ∑ k ∈ range n, W (k + 1) ω * (X (k + 1) ω - X k ω) := by
   rw [integral_real_ofNat_apply, sum_filter_of_ne]
   grind
+
+section IntegralProperties
+
+variable {X : ι → Ω → F}
+
+/-- The elementary integrals against two processes with the same path are equal. -/
+lemma integral_apply_congr (W : SimpleProcess E 𝓕) {Y Y' : ι → Ω → F} {ω : Ω}
+    (h : ∀ t, Y t ω = Y' t ω) (t : ι) :
+    (W ●[B] Y) t ω = (W ●[B] Y') t ω := by
+  simp_rw [integral_apply_eq_sum, h]
+
+/-- The elementary integral is continuous for the pointwise convergence of the integrators. -/
+lemma tendsto_integral_apply (W : SimpleProcess E 𝓕) {κ : Type*} {p : Filter κ}
+    {Y : κ → ι → Ω → F} {Y' : ι → Ω → F} {ω : Ω}
+    (h : ∀ t, Tendsto (fun n ↦ Y n t ω) p (𝓝 (Y' t ω))) (t : ι) :
+    Tendsto (fun n ↦ (W ●[B] Y n) t ω) p (𝓝 ((W ●[B] Y') t ω)) := by
+  simp_rw [integral_apply_eq_sum]
+  exact tendsto_finsetSum _ fun q _ ↦ ((B (W.value q ω)).continuous.tendsto _).comp
+    ((h _).sub (h _))
+
+/-- The elementary integral of a process with strongly measurable values has strongly measurable
+values. -/
+lemma stronglyMeasurable_integral (V : SimpleProcess E 𝓕) (hX : ∀ t, StronglyMeasurable (X t))
+    (t : ι) :
+    StronglyMeasurable ((V ●[B] X) t) := by
+  have h_eq : (V ●[B] X) t = fun ω ↦ ∑ p ∈ V.value.support,
+      B (V.value p ω) (X (min p.2 t) ω - X (min p.1 t) ω) := by
+    ext ω
+    exact integral_apply_eq_sum V X t ω
+  rw [h_eq]
+  refine Finset.stronglyMeasurable_fun_sum _ fun p _ ↦ ?_
+  exact B.continuous₂.comp_stronglyMeasurable
+    (((V.stronglyMeasurable_value p).mono (𝓕.le _)).prodMk ((hX _).sub (hX _)))
+
+/-- The elementary integral of a process with right-continuous paths has right-continuous
+paths. -/
+lemma isRightContinuous_integral [TopologicalSpace ι] [OrderTopology ι]
+    (hX : ∀ ω, IsRightContinuous (X · ω)) (V : SimpleProcess E 𝓕) (ω : Ω) :
+    IsRightContinuous ((V ●[B] X) · ω) := by
+  have h_eq : (fun t ↦ (V ●[B] X) t ω) = fun t ↦ ∑ p ∈ V.value.support,
+      B (V.value p ω) (X (min p.2 t) ω - X (min p.1 t) ω) := by
+    ext t
+    exact integral_apply_eq_sum V X t ω
+  have h_min (a : ι) : IsRightContinuous (fun t ↦ X (min a t) ω) :=
+    (hX ω).comp_of_monotone_of_continuous (fun _ _ h ↦ min_le_min_left a h)
+      (continuous_const.min continuous_id)
+  rw [h_eq]
+  intro t
+  refine tendsto_finsetSum _ fun p _ ↦ ?_
+  exact (B (V.value p ω)).continuous.continuousAt.comp_continuousWithinAt
+    (((h_min p.2) t).sub ((h_min p.1) t))
+
+/-- The elementary integral against an adapted process is adapted. -/
+lemma stronglyAdapted_integral (hX : StronglyAdapted 𝓕 X)
+    (V : SimpleProcess E 𝓕) :
+    StronglyAdapted 𝓕 (V ●[B] X) := by
+  intro t
+  have h_eq : (V ●[B] X) t = fun ω ↦ ∑ p ∈ V.value.support,
+      B (V.value p ω) (X (min p.2 t) ω - X (min p.1 t) ω) := by
+    ext ω
+    exact integral_apply_eq_sum V X t ω
+  rw [h_eq]
+  refine Finset.stronglyMeasurable_fun_sum _ fun p hp ↦ ?_
+  by_cases hpt : p.1 ≤ t
+  · exact B.continuous₂.comp_stronglyMeasurable
+      (((V.stronglyMeasurable_value p).mono (𝓕.mono hpt)).prodMk
+        (((hX _).mono (𝓕.mono (min_le_right _ _))).sub ((hX _).mono (𝓕.mono (min_le_right _ _)))))
+  · have h1 : min p.1 t = t := min_eq_right (not_le.1 hpt).le
+    have h2 : min p.2 t = t :=
+      min_eq_right ((not_le.1 hpt).le.trans (V.le_of_mem_support_value p hp))
+    simp_rw [h1, h2, sub_self, map_zero]
+    exact stronglyMeasurable_const
+
+/-- The elementary integral commutes with the stopping `X ↦ 1_{τ > ⊥} X^τ` of the integrator. -/
+lemma integral_stopIndicator (V : SimpleProcess E 𝓕) (X : ι → Ω → F) (τ : Ω → WithTop ι) :
+    (V ●[B] stopIndicator τ X) = stopIndicator τ (V ●[B] X) := by
+  rw [stopIndicator, ← stoppedProcess_integral, stopIndicator]
+  congr 1
+  ext t ω
+  by_cases hω : ⊥ < τ ω
+  · simp [integral_apply_eq_sum, Set.indicator_of_mem (show ω ∈ {ω | ⊥ < τ ω} from hω)]
+  · simp [integral_apply_eq_sum, Set.indicator_of_notMem (show ω ∉ {ω | ⊥ < τ ω} from hω)]
+
+end IntegralProperties
 
 end Integral
 
@@ -523,9 +626,6 @@ section Assoc
 section Bilin
 
 section map₂
-
-variable [MeasurableSpace F] [BorelSpace F] [SecondCountableTopology F]
-variable [MeasurableSpace G] [BorelSpace G] [SecondCountableTopology G]
 
 /-- Application of a bounded bilinear map pointwise to two simple processes. -/
 @[simps] def map₂ (B : E →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕) (W : SimpleProcess F 𝓕) :
@@ -560,21 +660,22 @@ variable [MeasurableSpace G] [BorelSpace G] [SecondCountableTopology G]
       exact mul_nonneg B.opNorm_nonneg V.valueBound_nonneg
     all_goals
       simpa using mul_nonneg (mul_nonneg B.opNorm_nonneg V.valueBound_nonneg) W.valueBound_nonneg
-  measurable_valueBot := by
-    exact (show Continuous fun (v, w) ↦ B v w by fun_prop).measurable.comp
-      (V.measurable_valueBot.prodMk (W.measurable_valueBot))
-  measurable_value' := by
+  stronglyMeasurable_valueBot :=
+    B.continuous₂.comp_stronglyMeasurable
+      (V.stronglyMeasurable_valueBot.prodMk W.stronglyMeasurable_valueBot)
+  stronglyMeasurable_value' := by
     simp only [Finsupp.sum_apply]
-    refine fun p' hp' ↦ Finset.measurable_sum' _ fun p hp ↦ Finset.measurable_sum' _ fun q hq ↦ ?_
+    refine fun p' hp' ↦ Finset.stronglyMeasurable_sum _ fun p hp ↦
+      Finset.stronglyMeasurable_sum _ fun q hq ↦ ?_
     simp_rw [Finsupp.single_apply]
     split_ifs with h h_le
-    · have hV : Measurable[𝓕 p'.1] (V.value p) :=
-        (V.measurable_value p).mono (𝓕.mono (by simp [← h])) le_rfl
-      have hW : Measurable[𝓕 p'.1] (W.value q) :=
-        (W.measurable_value q).mono (𝓕.mono (by simp [← h])) le_rfl
-      exact (show Continuous fun (v, w) ↦ B v w by fun_prop).measurable.comp (hV.prodMk hW)
-    · exact measurable_const
-    · exact measurable_const
+    · have hV : StronglyMeasurable[𝓕 p'.1] (V.value p) :=
+        (V.stronglyMeasurable_value p).mono (𝓕.mono (by simp [← h]))
+      have hW : StronglyMeasurable[𝓕 p'.1] (W.value q) :=
+        (W.stronglyMeasurable_value q).mono (𝓕.mono (by simp [← h]))
+      exact B.continuous₂.comp_stronglyMeasurable (hV.prodMk hW)
+    · exact stronglyMeasurable_const
+    · exact stronglyMeasurable_const
 
 lemma map₂_swap (B : E →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕) (W : SimpleProcess F 𝓕) :
     map₂ B V W = map₂ B.flip W V := by
@@ -624,11 +725,9 @@ lemma _root_.ContinuousLinearMap.finsuppSum_apply {R₁ R₂ : Type*} [Semiring 
 
 end map₂
 
-variable [MeasurableSpace F] [BorelSpace F] [SecondCountableTopology F]
 variable {H : Type*} [NormedAddCommGroup H] [NormedSpace ℝ H]
 variable {I : Type*} [NormedAddCommGroup I] [NormedSpace ℝ I]
 variable {J : Type*} [NormedAddCommGroup J] [NormedSpace ℝ J]
-variable [MeasurableSpace J] [BorelSpace J] [SecondCountableTopology J]
 
 /-- The most general case of associativity of the elementary stochastic integral. -/
 theorem integral_assoc {B₁ : E →L[ℝ] H →L[ℝ] I} {B₂ : F →L[ℝ] G →L[ℝ] H} {B₃ : E →L[ℝ] F →L[ℝ] J}
@@ -667,11 +766,6 @@ theorem integral_assoc {B₁ : E →L[ℝ] H →L[ℝ] I} {B₂ : F →L[ℝ] G 
 end Bilin
 
 section Comp
-
-variable [SecondCountableTopology (F →L[ℝ] G)]
-variable [SecondCountableTopology (E →L[ℝ] F)]
-variable [SecondCountableTopology (E →L[ℝ] G)]
-omit mE [SecondCountableTopology E]
 
 /-- Composition of simple processes taking values in continuous linear maps. -/
 @[simps!] def comp (V : SimpleProcess (F →L[ℝ] G) 𝓕) (W : SimpleProcess (E →L[ℝ] F) 𝓕) :
@@ -717,9 +811,12 @@ def indicator (S : ElementaryPredictableSet 𝓕) (e : E) : SimpleProcess E 𝓕
     split_ifs
     · exact norm_indicator_le_norm_self _ _
     · simp⟩
-  measurable_value' := fun p hp ↦ by
+  stronglyMeasurable_valueBot := stronglyMeasurable_const.indicator S.measurableSet_setBot
+  stronglyMeasurable_value' := fun p hp ↦ by
     rw [Finsupp.onFinset_apply]
-    measurability
+    split_ifs with hpI
+    · exact stronglyMeasurable_const.indicator (S.measurableSet_set p hpI)
+    · exact stronglyMeasurable_const
 
 @[simp] lemma coe_indicator (S : ElementaryPredictableSet 𝓕) (e : E) :
     ⇑(S.indicator e) = Function.curry ((S : Set (ι × Ω)).indicator fun _ ↦ e) := by
@@ -849,39 +946,41 @@ end ElementaryPredictableSet
 
 namespace SimpleProcess
 
+-- TODO: move to Mathlib
+/-- If `v` is strongly measurable for `mβ` and `T ×ˢ A` is measurable for every `mβ`-measurable set
+`A`, then `(t, ω) ↦ 1_T(t) v(ω)` is strongly measurable. -/
+lemma _root_.MeasureTheory.StronglyMeasurable.indicator_of_measurableSet_prod {α β F : Type*}
+    [TopologicalSpace F] [TopologicalSpace.PseudoMetrizableSpace F] [Zero F]
+    {m : MeasurableSpace (α × β)}
+    {mβ : MeasurableSpace β} {T : Set α} {v : β → F} (hv : StronglyMeasurable[mβ] v)
+    (hT : ∀ A, MeasurableSet[mβ] A → MeasurableSet[m] (T ×ˢ A)) :
+    StronglyMeasurable[m] fun p : α × β ↦ T.indicator (fun _ ↦ v p.2) p.1 := by
+  classical
+  borelize F
+  refine stronglyMeasurable_iff_measurable_separable.2 ⟨fun U hU ↦ ?_, ?_⟩
+  · have h_eq : (fun p : α × β ↦ T.indicator (fun _ ↦ v p.2) p.1) ⁻¹' U =
+        T ×ˢ (v ⁻¹' U) ∪ if (0 : F) ∈ U then (T ×ˢ Set.univ)ᶜ else ∅ := by
+      ext p
+      by_cases hp : p.1 ∈ T <;> by_cases h0 : (0 : F) ∈ U <;> simp [hp, h0]
+    rw [h_eq]
+    refine (hT _ (hv.measurable hU)).union ?_
+    split_ifs
+    · exact (hT _ MeasurableSet.univ).compl
+    · exact MeasurableSet.empty
+  · refine (hv.isSeparable_range.union (Set.finite_singleton (0 : F)).isSeparable).mono ?_
+    rintro _ ⟨p, rfl⟩
+    by_cases hp : p.1 ∈ T <;> simp [hp]
+
 lemma isStronglyPredictable (V : SimpleProcess E 𝓕) : IsStronglyPredictable 𝓕 V := by
-  apply Measurable.stronglyMeasurable
-  apply Measurable.add
-  · change Measurable[𝓕.predictable] ({a : ι × Ω | a.1 = ⊥}.indicator fun a ↦ V.valueBot a.2)
-    apply Measurable.indicator
-    · intro s hs
-      suffices MeasurableSet[𝓕.predictable] (({⊥} ∪ Set.Ioi ⊥) ×ˢ (V.valueBot ⁻¹' s)) by
-        convert this
-        ext; simp
-      rw [Set.union_prod]
-      measurability
-    · suffices MeasurableSet[𝓕.predictable] ({⊥} ×ˢ Set.univ) by
-        convert this
-        simp
-      measurability
-  · apply measurable_sum
-    intro p hp s hs
-    suffices MeasurableSet[𝓕.predictable]
-        ((Set.Ioc p.1 p.2)ᶜ ×ˢ ((fun _ ↦ 0) ⁻¹' s) ∪ Set.Ioc p.1 p.2 ×ˢ (V.value p ⁻¹' s)) by
-      convert this
-      ext ⟨i, ω⟩
-      simp only [Set.indicator, Set.mem_preimage, Set.mem_union, Set.mem_prod, Set.mem_compl_iff]
-      split_ifs with h <;> simp [h]
-    apply MeasurableSet.union
-    · have : (Set.Ioc p.1 p.2)ᶜ = {⊥} ∪ Set.Ioc ⊥ p.1 ∪ Set.Ioi p.2 := by
-        rw [Set.compl_Ioc, ← Set.Icc_bot, ← Set.Ioc_union_left bot_le, Set.union_comm {⊥}]
-      rw [this, Set.union_prod, Set.union_prod]
-      measurability
-    · measurability
+  refine StronglyMeasurable.add ?_ (Finset.stronglyMeasurable_fun_sum _ fun p _ ↦ ?_)
+  · exact V.stronglyMeasurable_valueBot.indicator_of_measurableSet_prod
+      fun _ ↦ measurableSet_predictable_singleton_bot_prod
+  · exact (V.stronglyMeasurable_value p).indicator_of_measurableSet_prod
+      fun _ ↦ measurableSet_predictable_Ioc_prod p.1 p.2
 
 variable (E 𝓕) in
 lemma iSup_comap_eq_predictable [(Filter.atTop : Filter ι).IsCountablyGenerated]
-    [MeasurableSingletonClass E] [Nontrivial E] :
+    [mE : MeasurableSpace E] [BorelSpace E] [MeasurableSingletonClass E] [Nontrivial E] :
     (⨆ V : SimpleProcess E 𝓕, mE.comap (Function.uncurry ⇑V)) = 𝓕.predictable := by
   apply le_antisymm
   · rw [iSup_le_iff]
@@ -903,5 +1002,93 @@ lemma iSup_comap_eq_predictable [(Filter.atTop : Filter ι).IsCountablyGenerated
 end SimpleProcess
 
 end Predictable
+
+end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+open scoped SimpleProcess
+open Set Function
+
+section Restrict
+
+/-! ### Restriction of a simple process to `(s, ∞) × F` -/
+
+variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] {mΩ : MeasurableSpace Ω}
+  {𝓕 : Filtration ι mΩ}
+  [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [NormedAddCommGroup F] [NormedSpace ℝ F]
+  [NormedAddCommGroup G] [NormedSpace ℝ G] {B : E →L[ℝ] F →L[ℝ] G}
+
+namespace SimpleProcess
+
+/-- The supremum of the right endpoints of the intervals of a simple process: the process vanishes
+after it. -/
+noncomputable def endTime (W : SimpleProcess E 𝓕) : ι := W.value.support.sup Prod.snd
+
+/-- The right endpoints of the intervals of a simple process are before its end time. -/
+lemma le_endTime (W : SimpleProcess E 𝓕) {p : ι × ι} (hp : p ∈ W.value.support) :
+    p.2 ≤ W.endTime :=
+  Finset.le_sup (f := Prod.snd) hp
+
+/-- A simple process vanishes after its end time. -/
+lemma apply_eq_zero_of_endTime_lt (W : SimpleProcess E 𝓕) {t : ι} (ht : W.endTime < t) (ω : Ω) :
+    W t ω = 0 := by
+  have ht_bot : t ≠ ⊥ := (bot_le.trans_lt ht).ne'
+  rw [apply_eq, indicator_of_notMem (by simpa using ht_bot), zero_add, Finsupp.sum]
+  refine Finset.sum_eq_zero fun p hp ↦ indicator_of_notMem ?_ _
+  exact fun h ↦ (h.2.trans (W.le_endTime hp)).not_gt ht
+
+/-- The elementary integral of a simple process is constant after its end time. -/
+lemma integral_min_of_endTime_le (W : SimpleProcess E 𝓕) (X : ι → Ω → F) {u : ι}
+    (hu : W.endTime ≤ u) (t : ι) :
+    (W ●[B] X) (min u t) = (W ●[B] X) t := by
+  ext ω
+  rw [integral_apply_eq_sum, integral_apply_eq_sum]
+  refine Finset.sum_congr rfl fun p hp ↦ ?_
+  have h2 : p.2 ≤ u := (W.le_endTime hp).trans hu
+  have h1 : p.1 ≤ u := (W.le_of_mem_support_value p hp).trans h2
+  rw [← min_assoc, min_eq_left h2, ← min_assoc, min_eq_left h1]
+
+/-- The simple process `1_{(s, ∞) × S} W`, for `S ∈ 𝓕 s`. -/
+noncomputable def restrictIoi (W : SimpleProcess E 𝓕) (s : ι) {S : Set Ω}
+    (hS : MeasurableSet[𝓕 s] S) : SimpleProcess E 𝓕 :=
+  map₂ (ContinuousLinearMap.lsmul ℝ ℝ)
+    ((ElementaryPredictableSet.IocProd s (max s W.endTime) hS).indicator (1 : ℝ)) W
+
+open scoped Classical in
+/-- The value of `1_{(s, ∞) × S} W` at `(t, ω)`. -/
+lemma restrictIoi_apply (W : SimpleProcess E 𝓕) (s : ι) {S : Set Ω}
+    (hS : MeasurableSet[𝓕 s] S) (t : ι) (ω : Ω) :
+    W.restrictIoi s hS t ω = if ω ∈ S ∧ s < t then W t ω else 0 := by
+  rw [restrictIoi, coe_map₂, ElementaryPredictableSet.coe_indicator,
+    ElementaryPredictableSet.coe_IocProd]
+  simp only [curry_apply, ContinuousLinearMap.lsmul_apply, indicator, mem_prod, Set.mem_Ioc]
+  by_cases hωS : ω ∈ S
+  · by_cases hst : s < t
+    · by_cases htT : t ≤ max s W.endTime
+      · simp [hωS, hst, htT]
+      · rw [W.apply_eq_zero_of_endTime_lt ((le_max_right _ _).trans_lt (not_le.1 htT))]
+        simp
+    · simp [hωS, hst]
+  · simp [hωS]
+
+/-- The elementary integral of `1_{(s, ∞) × S} W` is `1_S ((W ● X)_t - (W ● X)_{t ∧ s})`. -/
+lemma integral_restrictIoi (W : SimpleProcess E 𝓕) (s : ι) {S : Set Ω}
+    (hS : MeasurableSet[𝓕 s] S) (X : ι → Ω → F) (t : ι) (ω : Ω) :
+    (W.restrictIoi s hS ●[B] X) t ω =
+      S.indicator (fun ω ↦ (W ●[B] X) t ω - (W ●[B] X) (min t s) ω) ω := by
+  have hB (x : ℝ) (y : E) (z : F) : ContinuousLinearMap.lsmul ℝ ℝ x (B y z) =
+      B (ContinuousLinearMap.lsmul ℝ ℝ x y) z := by
+    simp [map_smul]
+  rw [restrictIoi, ← integral_assoc hB, ElementaryPredictableSet.integral_indicator_apply]
+  simp only [ElementaryPredictableSet.IocProd, le_max_left, ↓reduceIte, Finset.sum_singleton,
+    stoppedProcess, ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe,
+    ContinuousLinearMap.lsmul_apply, one_smul]
+  rw [integral_min_of_endTime_le W X (le_max_right _ _), min_comm s t]
+
+end SimpleProcess
+
+end Restrict
 
 end ProbabilityTheory

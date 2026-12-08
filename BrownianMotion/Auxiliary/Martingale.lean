@@ -171,3 +171,49 @@ lemma Martingale.stoppedProcess_const (hX : Martingale X 𝓕 P) (s : ι) :
 end LinearOrder
 
 end MeasureTheory
+
+namespace ProbabilityTheory
+
+section Monotone
+
+open MeasureTheory
+
+variable {ι Ω : Type*} [LinearOrder ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+  {𝓕 : Filtration ι mΩ}
+
+/-- An adapted integrable process with monotone paths is a submartingale. -/
+lemma submartingale_of_monotone [IsFiniteMeasure P] {X : ι → Ω → ℝ} (hX : StronglyAdapted 𝓕 X)
+    (hX_mono : ∀ ω, Monotone (X · ω)) (hX_int : ∀ t, Integrable (X t) P) :
+    Submartingale X 𝓕 P := by
+  refine ⟨hX, fun i j hij ↦ ?_, hX_int⟩
+  rw [← condExp_of_stronglyMeasurable (𝓕.le i) (hX i) (hX_int i)]
+  exact condExp_mono (hX_int i) (hX_int j) (ae_of_all _ fun ω ↦ hX_mono ω hij)
+
+end Monotone
+
+end ProbabilityTheory
+
+section ContinuousLinearMap
+
+open MeasureTheory
+
+variable {ι Ω E F : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+
+/-- An adapted process which is, at each time, almost everywhere equal to the value of a martingale
+is a martingale. -/
+lemma _root_.MeasureTheory.Martingale.congr_ae [Preorder ι] [CompleteSpace E]
+    {𝓕 : Filtration ι mΩ} {X Y : ι → Ω → E} (hX : Martingale X 𝓕 P) (hY : StronglyAdapted 𝓕 Y)
+    (hXY : ∀ t, X t =ᵐ[P] Y t) :
+    Martingale Y 𝓕 P :=
+  ⟨hY, fun i j hij ↦ (condExp_congr_ae (hXY j)).symm.trans ((hX.2 i j hij).trans (hXY i))⟩
+
+/-- The image of a martingale by a continuous linear map is a martingale. -/
+lemma _root_.MeasureTheory.Martingale.continuousLinearMap_comp [Preorder ι] [CompleteSpace E]
+    [CompleteSpace F] {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} (hX : Martingale X 𝓕 P)
+    (L : E →L[ℝ] F) :
+    Martingale (fun t ω ↦ L (X t ω)) 𝓕 P :=
+  ⟨fun t ↦ L.continuous.comp_stronglyMeasurable (hX.stronglyAdapted t), fun i j hij ↦
+    (L.comp_condExp_comm (hX.integrable j)).symm.trans ((hX.2 i j hij).fun_comp L)⟩
+
+end ContinuousLinearMap

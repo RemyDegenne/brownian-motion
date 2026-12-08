@@ -130,3 +130,117 @@ lemma isStable_submartingale :
     isStable_isCadlag X hC τ hτ⟩
 
 end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+section ConstProcess
+
+open MeasureTheory Filter Set Function
+open scoped ENNReal Topology
+
+variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+
+omit [TopologicalSpace ι] [OrderTopology ι] in
+/-- The bounded process `1_{‖f‖ ≤ n} f`, for an `𝓕 ⊥`-measurable `f`, is integrable. -/
+lemma integrable_indicator_norm_le [NormedAddCommGroup E] [IsFiniteMeasure P] {f : Ω → E}
+    (hf : StronglyMeasurable[𝓕 ⊥] f) (n : ℕ) :
+    Integrable ({ω | ‖f ω‖ ≤ n}.indicator f) P := by
+  have hS : MeasurableSet[𝓕 ⊥] {ω | ‖f ω‖ ≤ n} :=
+    measurableSet_le hf.norm.measurable measurable_const
+  refine Integrable.of_bound ((hf.indicator hS).mono (𝓕.le ⊥)).aestronglyMeasurable n
+    (ae_of_all _ fun ω ↦ ?_)
+  by_cases h : ‖f ω‖ ≤ n
+  · simpa [Set.indicator_of_mem (show ω ∈ {ω | ‖f ω‖ ≤ n} from h)] using h
+  · simp [Set.indicator_of_notMem (show ω ∉ {ω | ‖f ω‖ ≤ n} from h)]
+
+/-- A process constant in time, whose value is `𝓕 ⊥`-measurable, is a local martingale. -/
+lemma isLocalMartingale_const_of_stronglyMeasurable [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [IsFiniteMeasure P] {f : Ω → E} (hf : StronglyMeasurable[𝓕 ⊥] f) :
+    IsLocalMartingale (fun _ ↦ f) 𝓕 P := by
+  refine locally_const_of_stronglyMeasurable hf fun n ↦
+    ⟨martingale_const_fun 𝓕 P (hf.indicator ?_) (integrable_indicator_norm_le hf n),
+      fun _ ↦ IsCadlag.const⟩
+  exact measurableSet_le hf.norm.measurable measurable_const
+
+end ConstProcess
+
+end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+section ContinuousLinearMap
+
+open MeasureTheory Filter Set Function
+open scoped ENNReal Topology
+
+variable {ι Ω E F : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+  {M N : ι → Ω → E}
+
+/-- The image of a local martingale by a continuous linear map is a local martingale. -/
+lemma IsLocalMartingale.continuousLinearMap_comp [CompleteSpace E] [CompleteSpace F]
+    (hM : IsLocalMartingale M 𝓕 P) (L : E →L[ℝ] F) :
+    IsLocalMartingale (fun t ω ↦ L (M t ω)) 𝓕 P := by
+  refine ⟨hM.localSeq, hM.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_comp (map_zero L)]
+  have hX := hM.stoppedProcess_localSeq n
+  rw [stoppedProcess_indicator_eq_stopIndicator] at hX
+  exact ⟨hX.1.continuousLinearMap_comp L, fun ω ↦ (hX.2 ω).continuous_comp L.continuous⟩
+
+end ContinuousLinearMap
+
+end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+section Congr
+
+open MeasureTheory Filter Set Function
+open scoped ENNReal Topology
+
+variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] {M N : ι → Ω → E}
+
+/-- An adapted process with càdlàg paths which is indistinguishable from a local martingale is a
+local martingale. -/
+lemma IsLocalMartingale.congr [CompleteSpace E] (hM : IsLocalMartingale M 𝓕 P)
+    (hN : StronglyAdapted 𝓕 N) (hN_cadlag : ∀ ω, IsCadlag (N · ω))
+    (hMN : ∀ᵐ ω ∂P, ∀ t, M t ω = N t ω) :
+    IsLocalMartingale N 𝓕 P := by
+  obtain ⟨τ, hτ, h⟩ := hM
+  refine ⟨τ, hτ, fun n ↦ ⟨?_, isCadlag_stopIndicator hN_cadlag (hτ.isStoppingTime n)⟩⟩
+  refine (h n).1.congr_ae (stronglyAdapted_stopIndicator hN
+    (fun ω ↦ (hN_cadlag ω).isRightContinuous) (hτ.isStoppingTime n)) fun t ↦ ?_
+  filter_upwards [hMN] with ω hω
+  exact stopIndicator_apply_congr rfl fun s _ ↦ hω s
+
+end Congr
+
+end ProbabilityTheory
+
+namespace ProbabilityTheory
+
+section StopIndicator
+
+open MeasureTheory Filter Set Function
+open scoped ENNReal Topology
+
+variable {ι Ω F : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+  [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F] [IsFiniteMeasure P]
+  [Approximable 𝓕 P] {M : ι → Ω → F} {τ : Ω → WithTop ι}
+
+/-- A local martingale stopped at a stopping time `τ` and multiplied by `1_{τ > ⊥}` is a local
+martingale. -/
+lemma IsLocalMartingale.stopIndicator (hM : IsLocalMartingale M 𝓕 P) (hτ : IsStoppingTime 𝓕 τ) :
+    IsLocalMartingale (stopIndicator τ M) 𝓕 P :=
+  isStable_martingale.locally M hM τ hτ
+
+end StopIndicator
+
+end ProbabilityTheory

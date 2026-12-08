@@ -14,7 +14,7 @@ open scoped Topology
 
 namespace MeasureTheory
 
-variable {ι Ω : Type*} [mΩ : MeasurableSpace Ω]
+variable {ι Ω : Type*} {mΩ : MeasurableSpace Ω}
   {τ σ : Ω → WithTop ι} {A : Set Ω}
 
 section Preorder
@@ -57,22 +57,43 @@ lemma IsPredictableTime.isStoppingTime (hτ : IsPredictableTime 𝓕 τ) :
     · exact (𝓕.mono h.le) A hA
     · convert MeasurableSet.empty
 
-/-- An accessible time is a stopping time whose graph is contained in the union of the graphs
+/-- An accessible time is a stopping time whose graph is contained in the union of the graphs of
 a sequence of predictable times. -/
 structure IsAccessibleTime (𝓕 : Filtration ι mΩ) (τ : Ω → WithTop ι) : Prop where
   isStoppingTime : IsStoppingTime 𝓕 τ
   stochIco_subset : ∃ σ : ℕ → Ω → WithTop ι,
     (∀ n, IsPredictableTime 𝓕 (σ n)) ∧ stochGraph τ ⊆ ⋃ n, stochGraph (σ n)
 
-/-- An inaccessible time is a stopping time `τ` such that for any predictable time `σ`,
+/-- A totally inaccessible time is a stopping time `τ` such that for any predictable time `σ`,
 `P(σ = τ < ⊤) = 0`. -/
-structure IsInacessibleTime (𝓕 : Filtration ι mΩ) (τ : Ω → WithTop ι) (P : Measure Ω) : Prop where
+structure IsTotallyInaccessibleTime (𝓕 : Filtration ι mΩ) (τ : Ω → WithTop ι) (P : Measure Ω) :
+    Prop where
   isStoppingTime : IsStoppingTime 𝓕 τ
   measure_eq_lt_top_eq_zero : ∀ σ, IsPredictableTime 𝓕 σ → P {ω | τ ω = σ ω ∧ σ ω < ⊤} = 0
 
 end Preorder
 
 variable [LinearOrder ι] [OrderBot ι] {𝓕 : Filtration ι mΩ}
+
+/-- The minimum of two predictable times is a predictable time. -/
+protected lemma IsPredictableTime.min (hσ : IsPredictableTime 𝓕 σ) (hτ : IsPredictableTime 𝓕 τ) :
+    IsPredictableTime 𝓕 (fun ω ↦ min (σ ω) (τ ω)) := by
+  have : stochIco (fun ω ↦ min (σ ω) (τ ω)) (fun _ ↦ ⊤)
+      = stochIco σ (fun _ ↦ ⊤) ∪ stochIco τ (fun _ ↦ ⊤) := by
+    ext ⟨t, ω⟩
+    simp [min_le_iff]
+  rw [IsPredictableTime, this]
+  exact hσ.union hτ
+
+/-- The maximum of two predictable times is a predictable time. -/
+protected lemma IsPredictableTime.max (hσ : IsPredictableTime 𝓕 σ) (hτ : IsPredictableTime 𝓕 τ) :
+    IsPredictableTime 𝓕 (fun ω ↦ max (σ ω) (τ ω)) := by
+  have : stochIco (fun ω ↦ max (σ ω) (τ ω)) (fun _ ↦ ⊤)
+      = stochIco σ (fun _ ↦ ⊤) ∩ stochIco τ (fun _ ↦ ⊤) := by
+    ext ⟨t, ω⟩
+    simp [max_le_iff]
+  rw [IsPredictableTime, this]
+  exact hσ.inter hτ
 
 theorem Set.iInter_prod {α β ι : Type*} {s : Set α} {t : ι → Set β} [hι : Nonempty ι] :
     (⋂ (i : ι), t i) ×ˢ s = ⋂ (i : ι), t i ×ˢ s := by
@@ -111,7 +132,7 @@ lemma IsPredictableTime.const [TopologicalSpace ι] [OrderTopology ι] [FirstCou
       convert measurableSet_predictable_Ioi_prod (i := s) .univ
       grind [CovBy]
 
-variable {mΩ} {P : Measure Ω}
+variable {P : Measure Ω}
 
 lemma IsStoppingTime.measurableSet_lt_top (hτ : IsStoppingTime 𝓕 τ) [TopologicalSpace ι]
     [OrderTopology ι] [TopologicalSpace.SeparableSpace ι] :
@@ -130,15 +151,16 @@ lemma IsStoppingTime.measurableSet_lt_top (hτ : IsStoppingTime 𝓕 τ) [Topolo
   rw [this]
   exact .iUnion fun n ↦ hτ.measurableSet_le' (u n)
 
+open scoped Classical in
 /-- For a stopping time `τ`, there exists a set `A` that is `𝓕 τ`-measurable and such that
-`τ_A` is accessible while `τ_Aᶜ` is inaccessible, where `τ_A` is the stopping time which
+`τ_A` is accessible while `τ_Aᶜ` is totally inaccessible, where `τ_A` is the stopping time which
 coincides with `τ` over `A` and is infinite elsewhere. -/
-theorem IsStoppingTime.decompositon
-    [∀ ω (s : Set Ω), Decidable (ω ∈ s)] [TopologicalSpace ι] [OrderTopology ι]
+theorem IsStoppingTime.exists_isAccessibleTime_isTotallyInaccessibleTime
+    [TopologicalSpace ι] [OrderTopology ι]
     [SecondCountableTopology ι] [IsFiniteMeasure P] (hτ : IsStoppingTime 𝓕 τ) :
     ∃ A, MeasurableSet[hτ.measurableSpace] A ∧ A ⊆ {ω | τ ω < ⊤} ∧
       IsAccessibleTime 𝓕 (A.piecewise τ (fun _ ↦ ⊤)) ∧
-      IsInacessibleTime 𝓕 (Aᶜ.piecewise τ (fun _ ↦ ⊤)) P := by
+      IsTotallyInaccessibleTime 𝓕 (Aᶜ.piecewise τ (fun _ ↦ ⊤)) P := by
   classical
   let S := {x : ℝ≥0∞ | ∃ σ : ℕ → Ω → WithTop ι, (∀ n, IsPredictableTime 𝓕 (σ n)) ∧
     x = P (⋃ n, {ω | τ ω = σ n ω ∧ σ n ω < ⊤})}
@@ -229,5 +251,16 @@ theorem IsStoppingTime.decompositon
           rintro - ⟨_, _, rfl⟩
           exact measure_mono (by simp)
     _ ≤ sSup S := final
+
+/-- The supremum of a countable family of predictable times is a predictable time. -/
+protected lemma IsPredictableTime.iSup {ι : Type*} [ConditionallyCompleteLinearOrderBot ι]
+    {𝓕 : Filtration ι mΩ} {κ : Type*} [Countable κ] {τ : κ → Ω → WithTop ι}
+    (hτ : ∀ n, IsPredictableTime 𝓕 (τ n)) :
+    IsPredictableTime 𝓕 (fun ω ↦ ⨆ n, τ n ω) := by
+  have : stochIco (fun ω ↦ ⨆ n, τ n ω) (fun _ ↦ ⊤) = ⋂ n, stochIco (τ n) (fun _ ↦ ⊤) := by
+    ext ⟨t, ω⟩
+    simp [iSup_le_iff]
+  rw [IsPredictableTime, this]
+  exact .iInter hτ
 
 end MeasureTheory

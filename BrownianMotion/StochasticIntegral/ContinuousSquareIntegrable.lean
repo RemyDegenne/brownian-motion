@@ -5,12 +5,23 @@ Authors: Etienne Marion
 -/
 module
 
+public import BrownianMotion.StochasticIntegral.ElementaryIntegralJump
 public import BrownianMotion.StochasticIntegral.SquareIntegrable
 
 /-!
-
 # Continuous square integrable martingales
 
+A square integrable martingale is *continuous* if its paths have no jumps: `Δ (X · ω) t = 0` for
+all `t` and `ω`, with the order convention of `Function.jump`. For càdlàg paths on a densely
+ordered index this is continuity of the paths; on `ℕ` it means that the martingale is constant,
+which is the right notion there (every path on `ℕ` is continuous for the discrete topology).
+
+## Main definitions
+
+* `continuousSquareIntegrable`: the closed subspace `ℳ²_c` of square integrable martingales
+  without jumps.
+* `IsPurelyDiscontinuous`: square integrable martingales orthogonal to `ℳ²_c`.
+* `continuousPart`, `discontinuousPart`: the decomposition `X = Xᶜ + Xᵈ`.
 -/
 
 @[expose] public section
@@ -21,8 +32,90 @@ open MeasureTheory Filter Function TopologicalSpace MeasureTheory.AEEqProcess
 open scoped Topology ENNReal RealInnerProductSpace
 
 variable {ι Ω E : Type*} [NormedAddCommGroup E] {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-  [LinearOrder ι] [TopologicalSpace ι] {X Y Z : ι → Ω → E} {𝓕 : Filtration ι mΩ}
-  {τ : Ω → WithTop ι} [CompleteSpace E] [IsFiniteMeasure P]
+  [ConditionallyCompleteLinearOrder ι] [TopologicalSpace ι] [OrderTopology ι] {X Y Z : ι → Ω → E}
+  {𝓕 : Filtration ι mΩ} {τ : Ω → WithTop ι} [CompleteSpace E] [IsFiniteMeasure P]
+
+section ToContinuous
+
+omit [CompleteSpace E] [IsFiniteMeasure P]
+
+variable [NormedSpace ℝ E]
+
+open scoped Classical in
+/-- If `hX : IsAESquareIntegrable X 𝓕 P` and the paths of `X` almost surely have no jumps, then
+`hX.toContinuous X` has no jumps for every `ω`, satisfies `IsSquareIntegrable` and is
+indistinguishable from `X`. "Continuous" processes are processes without jumps (`Δ = 0`): this is
+continuity for càdlàg paths on a densely ordered index, and the right notion on `ℕ`. -/
+noncomputable def IsAESquareIntegrable.toContinuous
+    (X : ι → Ω → E) (hX : IsAESquareIntegrable X 𝓕 P) (t : ι) (ω : Ω) : E :=
+  if ∀ s, Δ (hX.choose · ω) s = 0 then hX.choose t ω else 0
+
+lemma IsAESquareIntegrable.jump_toContinuous_eq_zero
+    (hX : IsAESquareIntegrable X 𝓕 P) (ω : Ω) (t : ι) :
+    Δ (hX.toContinuous X · ω) t = 0 := by
+  by_cases h : ∀ s, Δ (hX.choose · ω) s = 0
+  · simp [toContinuous, h]
+  · simp [toContinuous, h]
+
+omit [OrderTopology ι] in
+lemma IsAESquareIntegrable.isCadlag_toContinuous (hX : IsAESquareIntegrable X 𝓕 P) (ω : Ω) :
+    IsCadlag (hX.toContinuous X · ω) := by
+  by_cases h : ∀ s, Δ (hX.choose · ω) s = 0
+  · simpa [toContinuous, h] using hX.choose_spec.1.cadlag ω
+  · simp [toContinuous, h]
+
+omit [OrderTopology ι] in
+lemma IsAESquareIntegrable.indist_toContinuous (hX1 : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0)
+    (hX2 : IsAESquareIntegrable X 𝓕 P) :
+    X ≡ᵐ[P] hX2.toContinuous X := by
+  filter_upwards [hX1, hX2.choose_spec.2] with ω h1 h2
+  simp_rw [h2] at h1
+  simp [toContinuous, h1, h2]
+
+end ToContinuous
+
+section PurelyDiscontinuous
+
+omit [CompleteSpace E] [IsFiniteMeasure P]
+
+/-- A process is a purely discontinuous square integrable martingale if it is square integrable
+and orthogonal to every continuous square integrable martingale in the Hilbert space of
+square integrable martingales. Continuous martingales are those without jumps (`Δ = 0`), which
+for càdlàg paths on a densely ordered index means continuous paths. -/
+def IsPurelyDiscontinuous [InnerProductSpace ℝ E]
+  (X : ι → Ω → E) (𝓕 : Filtration ι mΩ) (P : Measure Ω) : Prop :=
+  IsAESquareIntegrable X 𝓕 P ∧
+  ∀ Y, IsAESquareIntegrable Y 𝓕 P → (∀ᵐ ω ∂P, ∀ t, Δ (Y · ω) t = 0) →
+    P[fun ω ↦ ⟪𝓕.limitProcess X P ω, 𝓕.limitProcess Y P ω⟫] = 0
+
+omit [OrderTopology ι] in
+lemma IsPurelyDiscontinuous.congr [InnerProductSpace ℝ E]
+    (hX : IsPurelyDiscontinuous X 𝓕 P) (h : X ≡ᵐ[P] Y) :
+    IsPurelyDiscontinuous Y 𝓕 P := by
+  refine ⟨hX.1.congr h, fun Z hZ1 hZ2 ↦ ?_⟩
+  rw [← hX.2 Z hZ1 hZ2]
+  apply integral_congr_ae
+  filter_upwards [𝓕.limitProcess_congr h] with ω h
+  rw [h]
+
+end PurelyDiscontinuous
+
+omit [CompleteSpace E] in
+/-- Stopping a path without jumps gives a path without jumps.
+TODO: move to `BrownianMotion/StochasticIntegral/Jump.lean`. -/
+lemma jump_stoppedProcess_eq_zero [Nonempty ι] {ω : Ω} (h : ∀ t, Δ (X · ω) t = 0)
+    (τ : Ω → WithTop ι) (t : ι) :
+    Δ (stoppedProcess X τ · ω) t = 0 := by
+  cases hτ : τ ω with
+  | top =>
+    rw [show (stoppedProcess X τ · ω) = (X · ω) from funext fun s ↦ by simp [stoppedProcess, hτ]]
+    exact h t
+  | coe a =>
+    rw [show (stoppedProcess X τ · ω) = fun s ↦ X (min a s) ω from funext fun s ↦ by
+        simp only [stoppedProcess, hτ, ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe,
+          min_comm],
+      jump_comp_min (f := fun s ↦ X s ω) a]
+    split_ifs <;> simp [h t]
 
 /-! ### Continuous square integrable martingales -/
 
@@ -34,42 +127,47 @@ variable (E P 𝓕) in
 /-- The set of continuous square integrable martingales, as a submodule of the type of
 square-integrable martingales, see `SquareIntegrable`. -/
 def continuousSquareIntegrable : Submodule ℝ (SquareIntegrable E P 𝓕) where
-  carrier := {X | ∃ Y : ι → Ω → E, (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X ≡ᵐ[P] Y}
+  carrier :=
+    {X | ∃ Y : ι → Ω → E, (∀ ω t, Δ (Y · ω) t = 0) ∧ IsSquareIntegrable Y 𝓕 P ∧ X ≡ᵐ[P] Y}
   add_mem' := by
     rintro X Y ⟨X', hX1, hX2, hX3⟩ ⟨Y', hY1, hY2, hY3⟩
-    refine ⟨X' + Y', fun ω ↦ (hX1 ω).add (hY1 ω), hX2.add hY2, ?_⟩
-    grw [← hX3, ← hY3, SquareIntegrable.coe_add]
-  zero_mem' := ⟨0, by fun_prop, .const, SquareIntegrable.coe_zero E P 𝓕⟩
+    refine ⟨X' + Y', fun ω t ↦ ?_, hX2.add hY2, ?_⟩
+    · rw [show (fun s ↦ (X' + Y') s ω) = (X' · ω) + (Y' · ω) from rfl,
+        jump_add ((hX2.cadlag ω).tendsto_nhdsLT t) ((hY2.cadlag ω).tendsto_nhdsLT t), hX1, hY1,
+        add_zero]
+    · grw [← hX3, ← hY3, SquareIntegrable.coe_add]
+  zero_mem' := ⟨0, fun _ _ ↦ jump_zero', .const, SquareIntegrable.coe_zero E P 𝓕⟩
   smul_mem' := by
     rintro c X ⟨X', hX1, hX2, hX3⟩
-    refine ⟨c • X', fun ω ↦ (hX1 ω).const_smul c, hX2.smul c, ?_⟩
-    grw [SquareIntegrable.coe_smul X c, hX3]
+    refine ⟨c • X', fun ω t ↦ ?_, hX2.smul c, ?_⟩
+    · rw [show (fun s ↦ (c • X') s ω) = fun s ↦ (c • ContinuousLinearMap.id ℝ E) (X' s ω) from rfl,
+        ContinuousLinearMap.jump_comp _ ((hX2.cadlag ω).tendsto_nhdsLT t), hX1, map_zero]
+    · grw [SquareIntegrable.coe_smul X c, hX3]
 
-lemma continuous_coe {X : SquareIntegrable E P 𝓕} (hX : X ∈ continuousSquareIntegrable E P 𝓕)
-    (ω : Ω) :
-    Continuous (X · ω) := by
-  have : ∃ Y : ι → Ω → E,
-      (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.val ≡ᵐ[P] Y := by
-    obtain ⟨Y, hY1, hY2, hY3⟩ := hX
-    exact ⟨Y, hY1, hY2, by grw [X.val_indist_coe, hY3]⟩
-  rw [SquareIntegrable.out, dite_eq_left this]
-  exact this.choose_spec.1 ω
+/-- The paths of an element of `ℳ²_c` almost surely have no jumps. -/
+lemma ae_jump_coe_eq_zero {X : SquareIntegrable E P 𝓕}
+    (hX : X ∈ continuousSquareIntegrable E P 𝓕) :
+    ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0 := by
+  obtain ⟨Y, hY1, -, hY3⟩ := hX
+  filter_upwards [hY3] with ω h t
+  rw [show (X · ω) = (Y · ω) from funext h]
+  exact hY1 ω t
 
-omit [IsFiniteMeasure P] in
+omit [IsFiniteMeasure P] [OrderTopology ι] in
 lemma IsAESquareIntegrable.isSquareIntegrable_toContinuous [h𝓕 : 𝓕.IsComplete P]
-    (hX1 : ∀ᵐ ω ∂P, Continuous (X · ω)) (hX2 : IsAESquareIntegrable X 𝓕 P) :
+    (hX1 : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) (hX2 : IsAESquareIntegrable X 𝓕 P) :
     IsSquareIntegrable (hX2.toContinuous X) 𝓕 P := by
-  have obv : ∀ᵐ ω ∂P, Continuous (hX2.choose · ω) := by
+  have obv : ∀ᵐ ω ∂P, ∀ t, Δ (hX2.choose · ω) t = 0 := by
     filter_upwards [hX2.choose_spec.2, hX1] with ω h h'
     simpa [← h]
   refine ⟨hX2.choose_spec.1.martingale.congr (fun t ↦ ?_) (fun t ↦ ?_),
-    fun ω ↦ (hX2.continuous_toContinuous ω).isCadlag, ?_⟩
+    fun ω ↦ hX2.isCadlag_toContinuous ω, ?_⟩
   · obtain ⟨f, hf⟩ := hX2.choose_spec.1.martingale.stronglyAdapted t
-    let s := {ω | Continuous (hX2.choose · ω)}
+    let s := {ω | ∀ t, Δ (hX2.choose · ω) t = 0}
     have hs : MeasurableSet[𝓕 t] s := (h𝓕.measurableSet_of_null obv t).of_compl
     refine ⟨fun n ↦ @SimpleFunc.piecewise Ω E (𝓕 t) s hs (f n) (@SimpleFunc.const Ω E (𝓕 t) 0),
       fun ω ↦ ?_⟩
-    by_cases hω : Continuous (hX2.choose · ω)
+    by_cases hω : ∀ t, Δ (hX2.choose · ω) t = 0
     · simpa [s, hω, toContinuous] using hf ω
     · simp [s, hω, toContinuous]
   · filter_upwards [obv] with ω h
@@ -81,25 +179,24 @@ lemma IsAESquareIntegrable.isSquareIntegrable_toContinuous [h𝓕 : 𝓕.IsCompl
     rw [h_eq]
     exact hX2.choose_spec.1.bounded
 
-/-- A square integrable martingale that is almost surely continuous is indistinguishable
-from a square integrable martingale that is continuous everywhere. -/
+/-- A square integrable martingale whose paths almost surely have no jumps belongs to `ℳ²_c`. -/
 lemma mem_continuousSquareIntegrable [𝓕.IsComplete P] {X : SquareIntegrable E P 𝓕}
-    (hX : ∀ᵐ ω ∂P, Continuous (X · ω)) : X ∈ continuousSquareIntegrable E P 𝓕 :=
+    (hX : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) : X ∈ continuousSquareIntegrable E P 𝓕 :=
   ⟨X.isAESquareIntegrable_coe.toContinuous X,
-    X.isAESquareIntegrable_coe.continuous_toContinuous,
+    X.isAESquareIntegrable_coe.jump_toContinuous_eq_zero,
     X.isAESquareIntegrable_coe.isSquareIntegrable_toContinuous hX,
     X.isAESquareIntegrable_coe.indist_toContinuous hX⟩
 
-/-- A square integrable martingale that is almost surely continuous is indistinguishable
-from a square integrable martingale that is continuous everywhere. -/
+/-- A square integrable martingale whose paths almost surely have no jumps belongs to `ℳ²_c`. -/
 lemma IsAESquareIntegrable.mk_mem_continuousSquareIntegrable [𝓕.IsComplete P]
-    (hX1 : IsAESquareIntegrable X 𝓕 P) (hX2 : ∀ᵐ ω ∂P, Continuous (X · ω)) :
+    (hX1 : IsAESquareIntegrable X 𝓕 P) (hX2 : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) :
     .mk X hX1 ∈ continuousSquareIntegrable E P 𝓕 := by
   apply mem_continuousSquareIntegrable
-  filter_upwards [hX2, SquareIntegrable.mk_indist hX1] with ω h1 h2
-  simpa [h2]
+  filter_upwards [hX2, SquareIntegrable.mk_indist hX1] with ω h1 h2 t
+  rw [show (SquareIntegrable.mk X hX1 · ω) = (X · ω) from funext fun s ↦ h2 s]
+  exact h1 t
 
-variable [SecondCountableTopology ι] [OrderTopology ι] [HasRadonNikodymProp E]
+variable [SecondCountableTopology ι] [HasRadonNikodymProp E]
 
 /-- If `M` is a sequence of square integrable martingales that converges to `N` in
 `SquareIntegrable E P 𝓕`, then there exists `φ : ℕ → ℕ` increasing such that almost surely,
@@ -186,14 +283,15 @@ instance [𝓕.IsComplete P] [Nonempty ι] :
   obtain ⟨φ, mφ, hφ⟩ := exists_subsequence_ae_tendsto_uniformly
       (fun n ↦ (M n).isAESquareIntegrable_coe) N.isAESquareIntegrable_coe this
   apply mem_continuousSquareIntegrable
-  filter_upwards [hφ] with ω h
-  exact h.continuous <| .of_forall fun n ↦ continuous_coe (hM1 (φ n)) ω
+  filter_upwards [hφ, ae_all_iff.2 fun n ↦ ae_jump_coe_eq_zero (hM1 (φ n))] with ω h h_jump t
+  exact jump_eq_zero_of_tendstoUniformly h
+    (fun n ↦ ((M (φ n)).isSquareIntegrable_coe.cadlag ω).tendsto_nhdsLT t) fun n ↦ h_jump n t
 
 end NormedSpace
 
 section InnerProductSpace
 
-variable [InnerProductSpace ℝ E] [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι]
+variable [InnerProductSpace ℝ E] [OrderBot ι] [SecondCountableTopology ι]
   [𝓕.IsRightContinuous]
 
 open scoped Classical in
@@ -218,12 +316,13 @@ lemma continuousPart_congr (hXY : X ≡ᵐ[P] Y) :
     rwa [SquareIntegrable.mk_eq_mk]
   simp [continuousPart, hX, (isAESquareIntegrable_congr hXY).not.1 hX]
 
-lemma continuous_continuousPart (X : ι → Ω → E) (ω : Ω) :
-    Continuous (continuousPart X 𝓕 P · ω) := by
+/-- The paths of the continuous part almost surely have no jumps. -/
+lemma ae_jump_continuousPart_eq_zero (X : ι → Ω → E) :
+    ∀ᵐ ω ∂P, ∀ t, Δ (continuousPart X 𝓕 P · ω) t = 0 := by
   rw [continuousPart]
   split_ifs
-  · exact continuous_coe ((continuousSquareIntegrable E P 𝓕).starProjection_apply_mem _) ω
-  simp [continuous_const]
+  · exact ae_jump_coe_eq_zero ((continuousSquareIntegrable E P 𝓕).starProjection_apply_mem _)
+  · exact ae_of_all _ fun _ _ ↦ jump_zero
 
 lemma isSquareIntegrable_continuousPart :
     IsSquareIntegrable (continuousPart X 𝓕 P) 𝓕 P := by
@@ -275,7 +374,7 @@ lemma mem_discontinuousSquareIntegrable {Y : SquareIntegrable E P 𝓕}
   intro X hX
   rw [SquareIntegrable.inner_def, hY.2]
   · exact X.isAESquareIntegrable_coe
-  · exact ae_of_all _ <| continuous_coe hX
+  · exact ae_jump_coe_eq_zero hX
 
 omit [𝓕.IsRightContinuous] in
 /-- A purely discontinuous square integrable martingale is in the submodule of purely discontinuous
@@ -308,7 +407,7 @@ a discontinuous part: If a square integrable martingale `Z` is indistinguishable
 where `X` is continuous and `Y` is discontinuous, then `X` is indistinguishable from the
 continuous part of `Z`. -/
 lemma indist_continuousPart (hX1 : IsAESquareIntegrable X 𝓕 P)
-    (hX2 : ∀ᵐ ω ∂P, Continuous (X · ω)) (hY : IsPurelyDiscontinuous Y 𝓕 P)
+    (hX2 : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) (hY : IsPurelyDiscontinuous Y 𝓕 P)
     (hZ1 : IsAESquareIntegrable Z 𝓕 P) (hZ2 : Z ≡ᵐ[P] X + Y) :
     X ≡ᵐ[P] continuousPart Z 𝓕 P := by
   rw [← SquareIntegrable.mk_eq_mk (hX := hZ1) (hY := hX1.add hY.1),
@@ -323,7 +422,7 @@ a discontinuous part: If a square integrable martingale `Z` is indistinguishable
 where `X` is continuous and `Y` is discontinuous, then `Y` is indistinguishable from the
 discontinuous part of `Z`. -/
 lemma indist_discontinuousPart {X Y Z : ι → Ω → E} (hX1 : IsAESquareIntegrable X 𝓕 P)
-    (hX2 : ∀ᵐ ω ∂P, Continuous (X · ω)) (hY2 : IsPurelyDiscontinuous Y 𝓕 P)
+    (hX2 : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) (hY2 : IsPurelyDiscontinuous Y 𝓕 P)
     (hZ1 : IsAESquareIntegrable Z 𝓕 P) (hZ2 : Z ≡ᵐ[P] X + Y) :
     Y ≡ᵐ[P] discontinuousPart Z 𝓕 P := by
   grw [discontinuousPart, ← indist_continuousPart hX1 hX2 hY2 hZ1 hZ2, hZ2]
@@ -355,7 +454,7 @@ lemma IsPurelyDiscontinuous.stoppedProcess [Approximable 𝓕 P]
     · exact integrable_inner (hX.1.stoppedProcess hτ).memLp_limitProcess hY1.memLp_limitProcess
     · exact hY1.memLp_limitProcess.integrable (by simp)
   · exact hY1.stoppedProcess hτ
-  · filter_upwards [hY2] with ω h using h.stoppedProcess τ
+  · filter_upwards [hY2] with ω h t using jump_stoppedProcess_eq_zero h τ t
 
 /-- The continuous part of the stopped process is the stopped process of the continuous part. -/
 lemma continuousPart_stoppedProcess [Approximable 𝓕 P]
@@ -368,7 +467,8 @@ lemma continuousPart_stoppedProcess [Approximable 𝓕 P]
   symm
   apply indist_continuousPart
     (isSquareIntegrable_continuousPart.isAESquareIntegrable.stoppedProcess hτ)
-    (ae_of_all _ (fun ω ↦ (continuous_continuousPart X ω).stoppedProcess τ))
+    (by filter_upwards [ae_jump_continuousPart_eq_zero (𝓕 := 𝓕) (P := P) X] with ω h t
+        using jump_stoppedProcess_eq_zero h τ t)
     ((isPurelyDiscontinuous_discontinuousPart hX).stoppedProcess hτ)
     (hX.stoppedProcess hτ) (by rw [this])
 
@@ -387,7 +487,8 @@ lemma discontinuousPart_stoppedProcess [Approximable 𝓕 P]
   symm
   apply indist_discontinuousPart
     (isSquareIntegrable_continuousPart.isAESquareIntegrable.stoppedProcess hτ)
-    (ae_of_all _ (fun ω ↦ (continuous_continuousPart X ω).stoppedProcess τ))
+    (by filter_upwards [ae_jump_continuousPart_eq_zero (𝓕 := 𝓕) (P := P) X] with ω h t
+        using jump_stoppedProcess_eq_zero h τ t)
     ((isPurelyDiscontinuous_discontinuousPart hX).stoppedProcess hτ)
     (hX.stoppedProcess hτ) (by rw [this])
 

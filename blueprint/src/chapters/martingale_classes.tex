@@ -430,8 +430,10 @@ This follows from the fact that $M_\tau = M^\tau_\infty$ by Lemma~\ref{lem:limit
   \uses{def:IsSquareIntegrable}
   \leanok
   \lean{ProbabilityTheory.IsPurelyDiscontinuous}
-A stochastic process $X$ is purely discontinuous if it is a square integrable martingale such that for any continuous square integrable martingale $Y$,
+A stochastic process $X$ is purely discontinuous if it is a square integrable martingale such that for any square integrable martingale $Y$ whose paths almost surely have no jumps,
 $$P[\langle X_\infty, Y_\infty\rangle] = 0.$$
+Here and below, a process is \emph{continuous} if its paths have no jumps: $\Delta X_t = 0$ for all $t$, where at a time $t$ which covers some $s$ (as in $T = \mathbb{N}$) the jump is $X_t - X_s$.
+For càdlàg paths on a densely ordered index this is continuity of the paths; on $\mathbb{N}$ it means that the path is constant.
 \end{definition}
 
 
@@ -575,7 +577,7 @@ By Lemma~\ref{lem:eLpNorm_elemStochIntegralBilin_le}, this supremum is bounded b
   \uses{def:L2Martingales}
   \leanok
   \lean{ProbabilityTheory.continuousSquareIntegrable}
-We denote by $\mathcal{M}^{2,c}$ the submodule of $\mathcal{M}^2$ made of continuous square integrable martingales.
+We denote by $\mathcal{M}^{2,c}$ the submodule of $\mathcal{M}^2$ made of square integrable martingales without jumps (continuous ones, in the sense of Definition~\ref{def:IsPurelyDiscontinuous}).
 \end{definition}
 
 
@@ -609,7 +611,7 @@ The submodule $\mathcal{M}^{2,c}$ is closed in the Hilbert space $\mathcal{M}^2$
 \begin{proof}
   \leanok
   \uses{lem:exists_subsequence_ae_tendsto_uniformly}
-Take $M^{(n)}$ a sequence of continuous square integrable martingales that converges to $N$ in $\mathcal{M}^2$. This means that $\|M^{(n)}_\infty - N_\infty\|$ goes to zero as $n$ goes to infinity, which means that there exists $\phi$ increasing such that, almost surely, $M^{(\phi(n))}_\cdot(\omega)$ converges uniformly to $N_\cdot(\omega)$ as $n$ goes to infinity (Lemma~\ref{lem:exists_subsequence_ae_tendsto_uniformly}). As each $M^{(\phi(n))}(\omega)$ is continuous, $N(\omega)$ is also continuous.
+Take $M^{(n)}$ a sequence of continuous square integrable martingales that converges to $N$ in $\mathcal{M}^2$. This means that $\|M^{(n)}_\infty - N_\infty\|$ goes to zero as $n$ goes to infinity, which means that there exists $\phi$ increasing such that, almost surely, $M^{(\phi(n))}_\cdot(\omega)$ converges uniformly to $N_\cdot(\omega)$ as $n$ goes to infinity (Lemma~\ref{lem:exists_subsequence_ae_tendsto_uniformly}). As each $M^{(\phi(n))}(\omega)$ has left limits and no jumps, so does the uniform limit $N(\omega)$: at a time covering some $s$ this is a pointwise limit, and elsewhere a uniform limit of functions continuous from the left is continuous from the left.
 \end{proof}
 
 
@@ -624,8 +626,8 @@ If $M$ is a square integrable martingale, we define its \emph{continuous part} a
 \begin{lemma}\label{lem:continuous_continuousPart}
   \uses{def:continuousPartSquareIntegrable}
   \leanok
-  \lean{ProbabilityTheory.continuous_continuousPart}
-The continuous part of a square integrable martingale is continuous.
+  \lean{ProbabilityTheory.ae_jump_continuousPart_eq_zero}
+The paths of the continuous part of a square integrable martingale almost surely have no jumps.
 \end{lemma}
 
 \begin{proof}

@@ -236,28 +236,6 @@ lemma IsAESquareIntegrable.sub [CompleteSpace E] (hX : IsAESquareIntegrable X �
     IsAESquareIntegrable (X - Y) 𝓕 P := by
   simpa [sub_eq_add_neg] using (hX.add hY.neg)
 
-open scoped Classical in
-/-- If `hX : IsAESquareIntegrable X 𝓕 P` and `∀ᵐ ω ∂P, Continuous (X · ω)`, then
-`hX.toContinuous X` is continuous everywhere, satisfies `IsSquareIntegrable` and
-is indistinguishable from `X`. -/
-noncomputable def IsAESquareIntegrable.toContinuous
-    (X : ι → Ω → E) (hX : IsAESquareIntegrable X 𝓕 P) (t : ι) (ω : Ω) : E :=
-  if Continuous (hX.choose · ω) then hX.choose t ω else 0
-
-lemma IsAESquareIntegrable.continuous_toContinuous (hX : IsAESquareIntegrable X 𝓕 P) (ω : Ω) :
-    Continuous (hX.toContinuous X · ω) := by
-  simp_rw [toContinuous]
-  split_ifs with h
-  · exact h
-  · exact continuous_const
-
-lemma IsAESquareIntegrable.indist_toContinuous (hX1 : ∀ᵐ ω ∂P, Continuous (X · ω))
-    (hX2 : IsAESquareIntegrable X 𝓕 P) :
-    X ≡ᵐ[P] hX2.toContinuous X := by
-  filter_upwards [hX1, hX2.choose_spec.2] with ω h1 h2
-  simp_rw [h2] at h1
-  simp [toContinuous, h1, h2]
-
 lemma IsSquareIntegrable.submartingale_sq_norm [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) :
     Submartingale (fun i ω ↦ ‖X i ω‖ ^ 2) 𝓕 P := by
@@ -554,24 +532,6 @@ section SquareIntegrable
 
 /-! ### The Hilbert space of square integrable martingales -/
 
-/-- A process is a purely discontinuous square integrable martingale if it is square integrable
-and orthogonal to every continuous square integrable martingale in the Hilbert space of
-square integrable martingales. -/
-def IsPurelyDiscontinuous [InnerProductSpace ℝ E]
-  (X : ι → Ω → E) (𝓕 : Filtration ι mΩ) (P : Measure Ω) : Prop :=
-  IsAESquareIntegrable X 𝓕 P ∧
-  ∀ Y, IsAESquareIntegrable Y 𝓕 P → (∀ᵐ ω ∂P, Continuous (Y · ω)) →
-    P[fun ω ↦ ⟪𝓕.limitProcess X P ω, 𝓕.limitProcess Y P ω⟫] = 0
-
-lemma IsPurelyDiscontinuous.congr [InnerProductSpace ℝ E]
-    (hX : IsPurelyDiscontinuous X 𝓕 P) (h : X ≡ᵐ[P] Y) :
-    IsPurelyDiscontinuous Y 𝓕 P := by
-  refine ⟨hX.1.congr h, fun Z hZ1 hZ2 ↦ ?_⟩
-  rw [← hX.2 Z hZ1 hZ2]
-  apply integral_congr_ae
-  filter_upwards [𝓕.limitProcess_congr h] with ω h
-  rw [h]
-
 variable [CompleteSpace E] [IsFiniteMeasure P]
 
 section NormedSpace
@@ -627,34 +587,25 @@ noncomputable def SquareIntegrable.mk (X : ι → Ω → E) (hX : IsAESquareInte
     SquareIntegrable E P 𝓕 :=
   ⟨.mk X hX.aestronglyAdapted, hX.congr (coeFn_mk X _).symm⟩
 
-open scoped Classical in
 /-- Given an equivalence class of square integrable martingales, this is a version that satisfies
 `IsSquareIntegrable`. Don't use this directly, use the coercion system instead. -/
 @[coe]
 noncomputable def SquareIntegrable.out (X : SquareIntegrable E P 𝓕) : ι → Ω → E :=
-  if h : ∃ Y, (∀ ω, Continuous (Y · ω)) ∧ IsSquareIntegrable Y 𝓕 P ∧ X.val ≡ᵐ[P] Y
-    then h.choose
-    else X.property.choose
+  X.property.choose
 
 noncomputable instance : CoeFun (SquareIntegrable E P 𝓕) (fun _ ↦ ι → Ω → E) where
   coe := SquareIntegrable.out
 
 lemma SquareIntegrable.isSquareIntegrable_coe (X : SquareIntegrable E P 𝓕) :
-    IsSquareIntegrable X 𝓕 P := by
-  rw [out]
-  split_ifs with h
-  · exact h.choose_spec.2.1
-  · exact X.property.choose_spec.1
+    IsSquareIntegrable X 𝓕 P :=
+  X.property.choose_spec.1
 
 lemma SquareIntegrable.isAESquareIntegrable_coe (X : SquareIntegrable E P 𝓕) :
     IsAESquareIntegrable X 𝓕 P := X.isSquareIntegrable_coe.isAESquareIntegrable
 
 lemma SquareIntegrable.val_indist_coe (X : SquareIntegrable E P 𝓕) :
-    X.val ≡ᵐ[P] ↑X := by
-  rw [out]
-  split_ifs with h
-  · exact h.choose_spec.2.2
-  · exact X.property.choose_spec.2
+    X.val ≡ᵐ[P] ↑X :=
+  X.property.choose_spec.2
 
 @[ext]
 lemma SquareIntegrable.ext {X Y : SquareIntegrable E P 𝓕} (h : ↑X ≡ᵐ[P] ↑Y) :
@@ -1019,6 +970,14 @@ lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_jump_le
     gcongr
     exact h_jump _ _
 
+/-- A càdlàg martingale without jumps is locally square integrable. -/
+lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_jump_eq_zero
+    [PolishSpace ι] [CompleteSpace E]
+    (hX : Martingale X 𝓕 P) (h_cadlag : ∀ ω, IsCadlag (X · ω))
+    (h_jump : ∀ t ω, Δ (X · ω) t = 0) :
+    IsLocallySquareIntegrable X 𝓕 P :=
+  hX.isLocallySquareIntegrable_of_jump_le h_cadlag (C := 0) fun t ω ↦ by simp [h_jump t ω]
+
 lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_continuous
     [PolishSpace ι] [CompleteSpace E] [DenselyOrdered ι]
     (hX : Martingale X 𝓕 P) (h_cont : ∀ ω, Continuous (X · ω)) :
@@ -1104,6 +1063,13 @@ lemma IsLocalMartingale.isLocallySquareIntegrable_of_jump_le
     (isStable_jump_le hC) isStable_isSquareIntegrable hX h_jump
   intro X hX hX_jump
   exact hX.1.isLocallySquareIntegrable_of_jump_le hX.2 hX_jump
+
+/-- A local martingale whose paths almost surely have no jumps is locally square integrable. -/
+lemma IsLocalMartingale.isLocallySquareIntegrable_of_jump_eq_zero
+    [PolishSpace ι] [CompleteSpace E]
+    (hX : IsLocalMartingale X 𝓕 P) (h_jump : ∀ᵐ ω ∂P, ∀ t, Δ (X · ω) t = 0) :
+    IsLocallySquareIntegrable X 𝓕 P :=
+  hX.isLocallySquareIntegrable_of_jump_le le_rfl (by filter_upwards [h_jump] with ω h t; simp [h t])
 
 lemma IsLocalMartingale.isLocallySquareIntegrable_of_continuous [DenselyOrdered ι]
     [PolishSpace ι] [CompleteSpace E]
