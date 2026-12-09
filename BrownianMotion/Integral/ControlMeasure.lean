@@ -173,7 +173,8 @@ lemma controlNormSq_mono_left (h_le : ∀ t ω, A t ω ≤ A' t ω)
   lintegral_mono fun ω ↦ mul_le_mul' (leftValue_mono (h_le · ω))
     (lintegral_mono' (Measure.restrict_mono subset_rfl (h_meas ω)) le_rfl)
 
-lemma controlNormSq_mono_process (h : ∀ t ω, ‖V t ω‖ₑ ≤ ‖W t ω‖ₑ) :
+lemma controlNormSq_mono_process {F : Type*} [NormedAddCommGroup F] {W : ι → Ω → F}
+    (h : ∀ t ω, ‖V t ω‖ₑ ≤ ‖W t ω‖ₑ) :
     controlNormSq P A τ V ≤ controlNormSq P A τ W :=
   lintegral_mono fun ω ↦ mul_le_mul' le_rfl (lintegral_mono fun s ↦ by gcongr; exact h s ω)
 

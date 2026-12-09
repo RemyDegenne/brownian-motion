@@ -107,6 +107,13 @@ lemma IsControlIntegrable.of_bddAbove (hV : IsStronglyPredictable 𝓕 V)
       rw [← ofReal_norm]
       exact ENNReal.ofReal_le_ofReal (hC ⟨s, hs.2, rfl⟩)
 
+/-- On an index whose intervals `Iic t` are finite (such as `ℕ`), every predictable process is
+integrable with respect to every process: its paths are bounded on each `Iic t`. -/
+lemma IsControlIntegrable.of_locallyFiniteOrderBot [LocallyFiniteOrderBot ι]
+    (hV : IsStronglyPredictable 𝓕 V) :
+    IsControlIntegrable 𝓕 A V :=
+  .of_bddAbove hV fun _ t ↦ ((Set.finite_Iic t).image _).bddAbove
+
 end ControlNorm
 
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]

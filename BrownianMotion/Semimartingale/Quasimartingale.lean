@@ -28,12 +28,15 @@ values of the negative variation `λ⁻((t, T] × F)`. Then
 
 ## Implementation notes
 
-The decomposition is not regularized: the supermartingales are not shown to have càdlàg paths.
-For a càdlàg quasimartingale and a filtration satisfying the usual conditions, the càdlàg
-modifications of the right limits along a countable dense set of times
-(`ProbabilityTheory.cadlagModifReal`) give a decomposition into càdlàg supermartingales; this
-regularization step and the consequence that a càdlàg quasimartingale is a special semimartingale
-are not formalized yet.
+The decomposition is not regularized here: the supermartingales are not shown to have càdlàg
+paths. For a càdlàg quasimartingale and a filtration satisfying the usual conditions, the càdlàg
+regularizations of the supermartingales along a countable dense set of times
+(`ProbabilityTheory.cadlagModifReal`) are supermartingales, and give a decomposition into càdlàg
+supermartingales: this is done in `BrownianMotion.Semimartingale.QuasimartingaleSemimartingale`,
+which proves that a càdlàg quasimartingale is a semimartingale. That it is a special
+semimartingale is `IsRealQuasimartingale.isSpecialSemimartingale`, in
+`BrownianMotion.HilbertSemimartingale.RealQuasimartingale`, through quasimartingales with values in
+a Hilbert space.
 
 ## References
 

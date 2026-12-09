@@ -178,6 +178,15 @@ theorem isStochIntegrable_of_bddAbove (hX : IsSemimartingale X 𝓕 P)
   obtain ⟨C, hC⟩ := hX.exists_isControlProcess B
   exact ProbabilityTheory.isStochIntegrable_of_bddAbove hC hV h_bdd
 
+/-- **On a locally finite index, every predictable process is integrable**: on `ℕ`, for instance,
+every predictable process is `X`-integrable for every adapted `X` (every adapted process is then a
+semimartingale, `isSemimartingale_of_locallyFiniteOrder`), so the integral is defined on the
+largest possible class of integrands and integrators. -/
+theorem isStochIntegrable_of_locallyFiniteOrderBot [LocallyFiniteOrderBot ι]
+    (hX : IsSemimartingale X 𝓕 P) (hV : IsStronglyPredictable 𝓕 V) :
+    IsStochIntegrable B V X 𝓕 P :=
+  hX.isStochIntegrable_of_bddAbove hV fun _ t ↦ ((Set.finite_Iic t).image _).bddAbove
+
 /-- **The stochastic integral extends the elementary integral**: for a simple process `V`,
 `∫ B (V, dX) = V ●[B] X`, up to indistinguishability. -/
 theorem stochIntegral_simpleProcess (hX : IsSemimartingale X 𝓕 P)
@@ -354,5 +363,11 @@ example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplet
     ∀ᵐ ω ∂P, ∀ t, Function.jump (stochIntegral (ContinuousLinearMap.id ℝ (F →L[ℝ] G)) V X 𝓕 P
       · ω) t = V t ω (Function.jump (X · ω) t) :=
   hX.ae_jump_stochIntegral (hX.isStochIntegrable_of_bddAbove hV h_bdd)
+
+/-- On `ℕ`, every predictable process is integrable against every adapted process. -/
+example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℕ → Ω → F}
+    (hX : StronglyAdapted 𝓕 X) {V : ℕ → Ω → F →L[ℝ] G} (hV : IsStronglyPredictable 𝓕 V) :
+    IsStochIntegrable (ContinuousLinearMap.id ℝ (F →L[ℝ] G)) V X 𝓕 P :=
+  (isSemimartingale_of_locallyFiniteOrder hX).isStochIntegrable_of_locallyFiniteOrderBot hV
 
 end Examples
