@@ -6,25 +6,21 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.MartingaleStructure.LocalQuadVariation
-public import BrownianMotion.Semimartingale.QuasimartingaleSemimartingale
 public import BrownianMotion.SemimartingaleIntegral.Main
 public import BrownianMotion.StochasticIntegral.ElementaryIntegralJump
 
 /-!
-# Processes with a control process are semimartingales
+# Processes stopped strictly before a stopping time
 
-A real process with càdlàg paths which admits a control process is a semimartingale
-(Métivier, 23.11). Together with the existence of control processes for semimartingales
-(`IsSemimartingale.exists_isControlProcess`), this characterizes real semimartingales as the
-adapted càdlàg processes against which the elementary integral satisfies the control inequality:
-the class of integrators of the control-process construction of the stochastic integral cannot be
-enlarged.
+The process `X^{τ-} = X^τ - ΔX_τ 1_{[[τ, ∞[[}` stopped strictly before a stopping time `τ`
+(`stoppedProcessBefore`) has càdlàg paths when `X` has, and its elementary integrals are bounded by
+the supremum of the elementary integrals against `X` on `[[⊥, τ[[`. For a control process `A` of
+`X` and `τ` at most the first time at which `A` reaches `k`, the elementary integrals of the
+simple processes bounded by `1` against `X^{τ-}` are then bounded in `L¹` by `(1 + k²) P(Ω)`.
 
-The proof stops the process strictly before the first time `σ_k` at which the control process
-reaches `k`. The control inequality bounds the elementary integrals of the stopped process by `k` in
-`L²`, so that it is a quasimartingale, hence a semimartingale
-(`IsRealQuasimartingale.isSemimartingale`). Adding back the jump at `σ_k` and localizing gives the
-result.
+This is the first step of the proof that processes with a control process are semimartingales
+(`IsControlProcess.isSemimartingale_eval`, and `IsControlProcess.isSemimartingale` for real
+processes), in `BrownianMotion.HilbertSemimartingale.Control`.
 
 ## Main definitions
 
@@ -35,10 +31,8 @@ result.
 
 * `SimpleProcess.enorm_integral_stoppedProcessBefore_le`: the elementary integral against `X^{τ-}`
   is bounded by the supremum of the elementary integral against `X` on `[[⊥, τ[[`.
-* `IsControlProcess.isSemimartingale`: a real adapted càdlàg process with a control process is a
-  semimartingale.
-* `isSemimartingale_iff_exists_isControlProcess`: a real adapted càdlàg process is a semimartingale
-  if and only if it has a control process.
+* `IsControlProcess.lintegral_enorm_integral_stoppedProcessBefore_le`: the `L¹` bound for a control
+  process.
 
 ## References
 
@@ -294,117 +288,6 @@ lemma IsControlProcess.lintegral_enorm_integral_stoppedProcessBefore_le {E F G :
     _ ≤ P univ + (k : ℝ≥0∞) ^ 2 * P univ := by grw [controlNormSq_controlTime_le]
     _ = (1 + (k : ℝ≥0∞) ^ 2) * P univ := by ring
 
-variable [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-
-variable [IsFiniteMeasure P]
-
-/-- For a control process `A` of a real adapted càdlàg process `X`, the process `X - X ⊥` stopped
-strictly before the first time at which `A` reaches `k` is a quasimartingale. -/
-lemma IsControlProcess.isRealQuasimartingale_stoppedProcessBefore
-    (hA : IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P) (hX : StronglyAdapted 𝓕 X)
-    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) (k : ℕ) :
-    IsRealQuasimartingale 𝓕 (fun t ω ↦
-      stoppedProcessBefore X (controlTime A (fun _ _ ↦ (1 : ℝ)) k) t ω - X ⊥ ω) P := by
-  set σ := controlTime A (fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) k
-  have hσ : IsStoppingTime 𝓕 σ := isStoppingTime_controlTime hA.adapted hA.monotone
-    hA.isRightContinuous (isStronglyProgressive_const _ _)
-    (lintegral_one_Ioc_ne_top hA.monotone hA.isRightContinuous) k
-  set Z : ι → Ω → ℝ := fun t ω ↦ stoppedProcessBefore X σ t ω - X ⊥ ω
-  have hZ_adapted : StronglyAdapted 𝓕 Z := by
-    have h_stop : StronglyAdapted 𝓕 (MeasureTheory.stoppedProcess X σ) :=
-      (hX.isStronglyProgressive_of_rightContinuous fun ω ↦
-        (hX_cadlag ω).isRightContinuous).stronglyAdapted_stoppedProcess hσ
-    have h_jump : StronglyAdapted 𝓕 (singleJump σ (jumpAt X σ)) :=
-      stronglyAdapted_singleJump hσ (hX.stronglyMeasurable_jumpAt P hX_cadlag hσ)
-    exact fun t ↦ ((h_stop t).sub (h_jump t)).sub ((hX ⊥).mono (𝓕.mono bot_le))
-  -- the elementary integrals against `Z` are bounded in `L¹`
-  have h_bound (V : SimpleProcess ℝ 𝓕) (hV : ∀ t ω, ‖V t ω‖ ≤ 1) (t : ι) :
-      ∫⁻ ω, ‖(V ● Z) t ω‖ₑ ∂P ≤ (1 + (k : ℝ≥0∞) ^ 2) * P univ := by
-    simp_rw [Z, V.integral_apply_sub_const]
-    exact hA.lintegral_enorm_integral_stoppedProcessBefore_le hX_cadlag k hσ (fun _ ↦ le_rfl) V hV t
-  have h_ne_top : (1 + (k : ℝ≥0∞) ^ 2) * P univ ≠ ∞ := by finiteness
-  have h_indicator (S : ElementaryPredictableSet 𝓕) (t : ι) (ω : Ω) :
-      ‖(S.indicator (1 : ℝ)) t ω‖ ≤ 1 := by
-    rw [ElementaryPredictableSet.coe_indicator]
-    exact (norm_indicator_le_norm_self _ _).trans (by simp)
-  refine ⟨fun t ↦ (hZ_adapted t).measurable, fun t ↦ ?_,
-    fun t ↦ ⟨((1 + (k : ℝ≥0∞) ^ 2) * P univ).toReal, fun S ↦ ?_⟩⟩
-  · -- `Z t` is the elementary integral of `1_{(⊥, t]}` against `Z`
-    have h_eq : Z t = ((ElementaryPredictableSet.IocProd (𝓕 := 𝓕) ⊥ t MeasurableSet.univ).indicator
-        (1 : ℝ) ● Z) t := by
-      ext ω
-      simp [ElementaryPredictableSet.integral_indicator_apply,
-        ElementaryPredictableSet.IocProd, Z, stoppedProcessBefore_bot]
-    refine ⟨((hZ_adapted t).mono (𝓕.le t)).aestronglyMeasurable, ?_⟩
-    rw [hasFiniteIntegral_iff_eNorm, h_eq]
-    exact (h_bound _ (h_indicator _) t).trans_lt h_ne_top.lt_top
-  · calc P[(S.indicator (1 : ℝ) ● Z) t]
-        ≤ ‖P[(S.indicator (1 : ℝ) ● Z) t]‖ := Real.le_norm_self _
-      _ ≤ (∫⁻ ω, ENNReal.ofReal ‖(S.indicator (1 : ℝ) ● Z) t ω‖ ∂P).toReal :=
-          norm_integral_le_lintegral_norm _
-      _ ≤ ((1 + (k : ℝ≥0∞) ^ 2) * P univ).toReal := by
-          simp_rw [ofReal_norm]
-          exact ENNReal.toReal_mono h_ne_top (h_bound _ (h_indicator S) t)
-    exact le_rfl
-
-/-- **A process with a control process is a semimartingale** (Métivier, 23.11): a real adapted
-process with càdlàg paths which has a control process for the elementary integral is a
-semimartingale. -/
-theorem IsControlProcess.isSemimartingale
-    (hA : IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P) (hX : StronglyAdapted 𝓕 X)
-    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P := by
-  set σ : ℕ → Ω → WithTop ι := fun k ↦ controlTime A (fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) k
-  have hσ (k : ℕ) : IsStoppingTime 𝓕 (σ k) := isStoppingTime_controlTime hA.adapted hA.monotone
-    hA.isRightContinuous (isStronglyProgressive_const _ _)
-    (lintegral_one_Ioc_ne_top hA.monotone hA.isRightContinuous) k
-  have h_stop (k : ℕ) : IsSemimartingale (MeasureTheory.stoppedProcess X (σ k)) 𝓕 P := by
-    have hZ := (hA.isRealQuasimartingale_stoppedProcessBefore hX hX_cadlag k).isSemimartingale
-      fun ω ↦ (isCadlag_stoppedProcessBefore (hX_cadlag ω)).sub IsCadlag.const
-    have hJ : IsSemimartingale (singleJump (σ k) (jumpAt X (σ k))) 𝓕 P :=
-      (hasFiniteVariation_singleJump _ _).isSemimartingale
-        (stronglyAdapted_singleJump (hσ k) (hX.stronglyMeasurable_jumpAt P hX_cadlag (hσ k)))
-    have hB : IsSemimartingale (fun _ ↦ X ⊥) 𝓕 P :=
-      (hasFiniteVariation_const_fun (X ⊥)).isSemimartingale fun _ ↦ (hX ⊥).mono (𝓕.mono bot_le)
-    have h_eq : MeasureTheory.stoppedProcess X (σ k)
-        = (fun t ω ↦ stoppedProcessBefore X (σ k) t ω - X ⊥ ω)
-          + singleJump (σ k) (jumpAt X (σ k)) + fun _ ↦ X ⊥ := by
-      ext t ω
-      simp only [stoppedProcessBefore, Pi.add_apply, Pi.sub_apply]
-      abel
-    rw [h_eq]
-    exact (hZ.add hJ).add hB
-  refine isSemimartingale_of_locally hX hX_cadlag ⟨σ, ⟨⟨hσ, ae_of_all _ fun ω ↦ ?_⟩,
-    ae_of_all _ fun ω ↦ monotone_controlTime A _ ω⟩, fun k ↦ ?_⟩
-  · exact (WithTop.tendsto_nhds_top_iff _).2 fun t ↦ eventually_lt_controlTime hA.monotone
-      hA.isRightContinuous (lintegral_one_Ioc_ne_top hA.monotone hA.isRightContinuous) ω t
-  · rw [stoppedProcess_indicator_eq_stopIndicator, ← stopIndicator_stoppedProcess]
-    exact (h_stop k).stopIndicator (hσ k)
-
-/-- **Characterization of real semimartingales by control processes** (Métivier, 23.11 and 23.14):
-a real adapted process with càdlàg paths is a semimartingale if and only if it has a control
-process for the elementary integral. -/
-theorem isSemimartingale_iff_exists_isControlProcess (hX : StronglyAdapted 𝓕 X)
-    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
-  ⟨fun h ↦ h.exists_isControlProcess _, fun ⟨_, hA⟩ ↦ hA.isSemimartingale hX hX_cadlag⟩
-
 end Control
-
-section Examples
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℝ≥0 → Ω → ℝ}
-    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
-  isSemimartingale_iff_exists_isControlProcess hX hX_cadlag
-
-example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℕ → Ω → ℝ}
-    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
-  isSemimartingale_iff_exists_isControlProcess hX hX_cadlag
-
-end Examples
 
 end ProbabilityTheory

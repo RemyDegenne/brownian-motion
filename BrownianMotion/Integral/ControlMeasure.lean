@@ -153,6 +153,18 @@ variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] 
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ} [NormedAddCommGroup E]
   {A A' : ι → Ω → ℝ} {τ σ : Ω → WithTop ι} {V W : ι → Ω → E}
 
+/-- The set of times in `(⊥, u)`, for `u : WithTop ι`, is measurable. -/
+lemma measurableSet_setOf_bot_lt_coe_lt {ι : Type*} [LinearOrder ι] [OrderBot ι]
+    [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] (u : WithTop ι) :
+    MeasurableSet {s : ι | ⊥ < s ∧ (s : WithTop ι) < u} := by
+  cases u with
+  | top =>
+    simp only [WithTop.coe_lt_top, and_true]
+    exact measurableSet_Ioi (a := (⊥ : ι))
+  | coe x =>
+    simp_rw [WithTop.coe_lt_coe]
+    exact measurableSet_Ioi.inter measurableSet_Iio
+
 /-- The squared control seminorm `E[A_{τ-} ∫_{(⊥, τ)} ‖V‖² dA]` of a process `V`, for a process
 `A` with monotone right-continuous paths and a random time `τ`. This is the right-hand side of the
 inequality defining control processes. -/
@@ -160,6 +172,12 @@ noncomputable def controlNormSq (P : Measure Ω) (A : ι → Ω → ℝ) (τ : �
     (V : ι → Ω → E) : ℝ≥0∞ :=
   ∫⁻ ω, leftValue A τ ω * ∫⁻ s in {s | ⊥ < s ∧ (s : WithTop ι) < τ ω}, ‖V s ω‖ₑ ^ 2
     ∂(stieltjesMeasureOfMono (A · ω)) ∂P
+
+/-- The squared control seminorm only depends on the norms of the process. -/
+lemma controlNormSq_congr_enorm {F : Type*} [NormedAddCommGroup F] {W : ι → Ω → F}
+    (h : ∀ t ω, ‖V t ω‖ₑ = ‖W t ω‖ₑ) :
+    controlNormSq P A τ V = controlNormSq P A τ W := by
+  simp only [controlNormSq, h]
 
 lemma controlNormSq_mono_right (h : ∀ ω, τ ω ≤ σ ω) (V : ι → Ω → E) :
     controlNormSq P A τ V ≤ controlNormSq P A σ V :=
@@ -291,6 +309,13 @@ noncomputable def controlBound (A : ι → Ω → ℝ) (V : ι → Ω → E) (t 
 the first time at which `controlBound A V` reaches `k`. -/
 noncomputable def controlTime (A : ι → Ω → ℝ) (V : ι → Ω → E) (k : ℕ) (ω : Ω) : WithTop ι :=
   Function.hittingAfter (controlBound A V · ω) (Ici (k : ℝ≥0∞)) ⊥
+
+/-- The localizing times only depend on the norms of the process. -/
+lemma controlTime_congr_enorm {F : Type*} [NormedAddCommGroup F] {W : ι → Ω → F}
+    (h : ∀ t ω, ‖V t ω‖ₑ = ‖W t ω‖ₑ) :
+    controlTime A V = controlTime A W := by
+  funext k ω
+  simp only [controlTime, controlBound, h]
 
 lemma monotone_controlBound (hA_mono : ∀ ω, Monotone (A · ω)) (ω : Ω) :
     Monotone (controlBound A V · ω) :=

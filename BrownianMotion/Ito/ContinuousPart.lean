@@ -186,7 +186,7 @@ theorem _root_.IsCadlag.tendsto_sum_partitionIic_apply_sub (hf : IsCadlag f) (hg
   -- the large jumps of `f` are finitely many
   have h_big : {s : Set.Iic t | δ / 3 < ‖Δ f s‖}.Finite := by
     refine ((hf.finite_setOf_le_norm_jump_inter_Iic hδ3 t).preimage
-      Subtype.val_injective.injOn).subset fun s (hs : δ / 3 < ‖Δ f s‖) ↦ ⟨hs.le, s.2⟩
+      Subtype.val_injective.injOn).subset fun s (hs : δ / 3 < ‖Δ f s‖) ↦ ⟨hs.le, s.property⟩
   obtain ⟨T, hT_sub, hT_tail⟩ : ∃ T : Finset (Set.Iic t), h_big.toFinset ⊆ T ∧
       ‖∑ s ∈ T, B (Δ f s) (Δ g s) - J‖ < η := by
     have h_tendsto : Tendsto (fun T : Finset (Set.Iic t) ↦ ∑ s ∈ T, B (Δ f s) (Δ g s)) atTop
@@ -363,7 +363,7 @@ theorem IsSemimartingale.ae_monotone_semimartQuadVariation_sub_jumpSqSum
       split_ifs
       · exact hj u
       · rfl
-    show h s - J s ≤ h t - J t
+    change h s - J s ≤ h t - J t
     linarith
   · change Δ (h - J) t = 0
     rw [jump_sub (hc.tendsto_nhdsLT t) ⟨_, hJ_mono.tendsto_nhdsLT t⟩, hj t,
@@ -640,7 +640,7 @@ theorem IsLocalContinuousPart.add (hY₁ : IsLocalContinuousPart M₁ Y₁ 𝓕 
   filter_upwards [hY₁.stopIndicator_eq ρ hρ hρ₁, hY₂.stopIndicator_eq ρ hρ hρ₂, h_add, h_key]
     with ω h1 h2 h3 h4 t
   rw [stopIndicator_stopIndicator, stopIndicator_stopIndicator]
-  show MeasureTheory.stopIndicator ρ (Y₁ + Y₂) t ω
+  change MeasureTheory.stopIndicator ρ (Y₁ + Y₂) t ω
     = MeasureTheory.stopIndicator ρ (continuousPart (MeasureTheory.stopIndicator σ M₀) 𝓕 P) t ω
   calc MeasureTheory.stopIndicator ρ (Y₁ + Y₂) t ω
       = MeasureTheory.stopIndicator ρ Y₁ t ω + MeasureTheory.stopIndicator ρ Y₂ t ω := by

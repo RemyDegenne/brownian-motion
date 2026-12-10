@@ -46,6 +46,8 @@ indistinguishability.
   approximating sequence, the elementary integrals converge almost surely to the stochastic
   integral, for all `t`. In particular the stochastic integral does not depend on the choices made
   in its definition, up to indistinguishability.
+* `ProbabilityTheory.ae_stochIntegral_comp_linearIsometryEquiv`: for a linear isometry equivalence
+  `φ`, the integral of `V` for `B ∘ φ` is the integral of `φ ∘ V` for `B`.
 
 ## Implementation notes
 
@@ -625,6 +627,17 @@ lemma stochIntegral_bot : stochIntegral B V X 𝓕 P ⊥ = 0 := by
     exact tendsto_const_nhds.limUnder_eq
   · rfl
 
+omit [CompleteSpace G] in
+/-- The stochastic integral against a process which is constant in time vanishes. -/
+@[simp]
+lemma stochIntegral_const_right (c : Ω → F) : stochIntegral B V (fun _ ↦ c) 𝓕 P = 0 := by
+  unfold stochIntegral
+  split_ifs with h
+  · ext t ω
+    simp only [SimpleProcess.integral_const_right, Pi.zero_apply]
+    exact tendsto_const_nhds.limUnder_eq
+  · rfl
+
 /-- **Characterization of the stochastic integral**: for every control process of `X` and every
 approximating sequence `W` of `V`, the elementary integrals `W n ●[B] X` converge almost surely to
 the stochastic integral, for all `t`. -/
@@ -648,6 +661,82 @@ theorem IsApproxSeq.ae_tendsto_stochIntegral [IsFiniteMeasure P]
     h₀_tendsto] with ω h1 h2 t
   rw [← h2 t]
   exact h1 t
+
+/-- **Change of integrands by a linear isometry equivalence**: for a linear isometry equivalence
+`φ : E' ≃ₗᵢ[ℝ] E`, the integral of `V` for the bilinear map `B ∘ φ` is the integral of `φ ∘ V` for
+`B`, up to indistinguishability. -/
+theorem ae_stochIntegral_comp_linearIsometryEquiv [IsFiniteMeasure P]
+    (hX_rc : ∀ ω, IsRightContinuous (X · ω)) (hX : ∀ t, StronglyMeasurable (X t))
+    {E' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E'] (φ : E' ≃ₗᵢ[ℝ] E) {V : ι → Ω → E'}
+    (hV : IsStochIntegrable (B.comp (φ : E' →L[ℝ] E)) V X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, stochIntegral (B.comp (φ : E' →L[ℝ] E)) V X 𝓕 P t ω
+      = stochIntegral B (fun t ω ↦ φ (V t ω)) X 𝓕 P t ω := by
+  obtain ⟨A, hA, hVA⟩ := hV
+  obtain ⟨W, hW⟩ := exists_isApproxSeq hA hVA
+  have h_enorm (t : ι) (ω : Ω) : ‖φ (V t ω)‖ₑ = ‖V t ω‖ₑ := φ.eNorm_map _
+  -- `A` is a control process for `B`, and `W n` mapped by `φ` approximate `φ ∘ V`
+  have hA' : IsControlProcess B X A 𝓕 P := by
+    have h := hA.comp_left (φ.symm : E →L[ℝ] E') fun e ↦ (φ.symm.norm_map e).le
+    convert h using 1
+    ext e
+    simp
+  have hW' : IsApproxSeq B X A (fun t ω ↦ φ (V t ω)) (fun n ↦ (W n).map (φ : E' →L[ℝ] E)) P :=
+    { isStronglyPredictable := hVA.isStronglyPredictable.continuous_comp φ.continuous
+      lintegral_ne_top := fun ω t ↦ by simpa only [h_enorm] using hVA.lintegral_ne_top ω t
+      isControlProcess := hA'
+      exists_controlNormSq_le := fun k ↦ by
+        obtain ⟨C, hC, hCW⟩ := hW.exists_controlNormSq_le k
+        refine ⟨C, hC, fun n ↦ ?_⟩
+        rw [controlTime_congr_enorm (W := V) h_enorm, controlNormSq_congr_enorm
+          (W := fun t ω ↦ W n t ω - V t ω) fun t ω ↦ ?_]
+        · exact hCW n
+        · rw [SimpleProcess.coe_map]
+          change ‖φ (W n t ω) - φ (V t ω)‖ₑ = _
+          rw [← map_sub]
+          exact φ.eNorm_map _ }
+  filter_upwards [hW.ae_tendsto_stochIntegral hX_rc hX, hW'.ae_tendsto_stochIntegral hX_rc hX]
+    with ω h₁ h₂ t
+  refine tendsto_nhds_unique (h₁ t) ((h₂ t).congr fun n ↦ ?_)
+  rw [SimpleProcess.integral_map]
+
+omit [CompleteSpace G] in
+/-- An approximating sequence for `V` is an approximating sequence for every predictable process
+which agrees with `V` at all times `t > ⊥`. -/
+lemma IsApproxSeq.congr_of_bot_lt {V' : ι → Ω → E} {W : ℕ → SimpleProcess E 𝓕}
+    (h : IsApproxSeq B X A V W P)
+    (hV' : IsStronglyPredictable 𝓕 V') (hVV' : ∀ t, ⊥ < t → ∀ ω, V' t ω = V t ω) :
+    IsApproxSeq B X A V' W P := by
+  have h_int (ω : Ω) (t : ι) : ∫⁻ s in Set.Ioc ⊥ t, ‖V' s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω))
+      = ∫⁻ s in Set.Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω)) :=
+    setLIntegral_congr_fun measurableSet_Ioc fun s hs ↦ by rw [hVV' s hs.1]
+  have h_time : controlTime A V' = controlTime A V := by
+    ext k ω
+    simp only [controlTime, controlBound, h_int]
+  refine ⟨⟨hV', fun ω t ↦ by rw [h_int]; exact h.lintegral_ne_top ω t⟩, h.isControlProcess,
+    fun k ↦ ?_⟩
+  obtain ⟨C, hC, hle⟩ := h.exists_controlNormSq_le k
+  refine ⟨C, hC, fun n ↦ ?_⟩
+  rw [h_time]
+  convert hle n using 1
+  refine lintegral_congr fun ω ↦ congr_arg (_ * ·) ?_
+  exact setLIntegral_congr_fun (measurableSet_setOf_bot_lt_coe_lt _) fun s hs ↦ by
+    simp only [hVV' s hs.1]
+
+/-- **The stochastic integral does not depend on the value of the integrand at `⊥`**: if `V` is
+`X`-integrable and `V'` is a predictable process which agrees with `V` at all times `t > ⊥`, then
+`V'` is `X`-integrable and the integrals of `V` and `V'` are indistinguishable. -/
+theorem stochIntegral_congr_of_bot_lt [IsFiniteMeasure P] {V' : ι → Ω → E}
+    (hX_rc : ∀ ω, IsRightContinuous (X · ω))
+    (hX : ∀ t, StronglyMeasurable (X t)) (hV : IsStochIntegrable B V X 𝓕 P)
+    (hV' : IsStronglyPredictable 𝓕 V') (hVV' : ∀ t, ⊥ < t → ∀ ω, V' t ω = V t ω) :
+    IsStochIntegrable B V' X 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, stochIntegral B V' X 𝓕 P t ω = stochIntegral B V X 𝓕 P t ω := by
+  obtain ⟨A, W, hW⟩ := hV.exists_isApproxSeq
+  have hW' := hW.congr_of_bot_lt hV' hVV'
+  refine ⟨⟨A, hW'.isControlProcess, hW'.toIsControlIntegrable⟩, ?_⟩
+  filter_upwards [hW.ae_tendsto_stochIntegral hX_rc hX, hW'.ae_tendsto_stochIntegral hX_rc hX]
+    with ω h h' t
+  exact tendsto_nhds_unique (h' t) (h t)
 
 end Definition
 

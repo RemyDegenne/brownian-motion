@@ -270,4 +270,14 @@ lemma eVariationOn_Icc_eq_ofReal_variationProcess_sub {ω : Ω}
 
 end VariationIncrement
 
+/-- The variation process is invariant under composition with an isometry. -/
+lemma _root_.Isometry.variationProcess_comp {ι Ω E E' : Type*} [LinearOrder ι]
+    [PseudoEMetricSpace E] [PseudoEMetricSpace E'] {g : E → E'} (hg : Isometry g)
+    (X : ι → Ω → E) (a : ι) :
+    variationProcess (fun t ω ↦ g (X t ω)) a = variationProcess X a := by
+  ext t ω
+  have h (s : Set ι) : eVariationOn (fun x ↦ g (X x ω)) s = eVariationOn (X · ω) s :=
+    hg.eVariationOn_comp (X · ω) s
+  simp only [variationProcess, variationOnFromTo, h]
+
 end ProbabilityTheory

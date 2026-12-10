@@ -63,12 +63,12 @@ lemma submartingale_cadlagModifReal_add {S Y : ι → Ω → ℝ} (hS : Submarti
     (hSY : Submartingale (S + Y) 𝓕 P) (hY : StronglyAdapted 𝓕 Y)
     (hY_rc : ∀ ω, IsRightContinuous (Y · ω)) :
     Submartingale (cadlagModifReal S + Y) 𝓕 P := by
-  have h_ind := indistinguishable_rightContModifReal_sub hSY.isRealQuasimartingale
-    hS.isRealQuasimartingale hY_rc (fun t _ ↦ ae_of_all _ fun ω ↦ by simp)
+  have h_ind := indistinguishable_rightContModifReal_sub hSY.isQuasimartingale
+    hS.isQuasimartingale hY_rc (fun t _ ↦ ae_of_all _ fun ω ↦ by simp)
   refine hSY.submartingale_cadlagModifReal.congr_ae
-    ((stronglyAdapted_cadlagModifReal hS.isRealQuasimartingale).add hY) fun t ↦ ?_
-  filter_upwards [h_ind, cadlagModifReal_ae_eq_rightContModifReal hS.isRealQuasimartingale,
-    cadlagModifReal_ae_eq_rightContModifReal hSY.isRealQuasimartingale] with ω hω h₁ h₂
+    ((stronglyAdapted_cadlagModifReal hS.isQuasimartingale).add hY) fun t ↦ ?_
+  filter_upwards [h_ind, cadlagModifReal_ae_eq_rightContModifReal hS.isQuasimartingale,
+    cadlagModifReal_ae_eq_rightContModifReal hSY.isQuasimartingale] with ω hω h₁ h₂
   simp only [Pi.add_apply]
   rw [h₁ t, h₂ t, hω t]
   ring

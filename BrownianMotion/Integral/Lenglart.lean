@@ -31,6 +31,8 @@ in probability (ucp): if `Vₙ → V` pointwise with `‖Vₙ‖ ≤ Φ` for an 
   with monotone right-continuous paths reaches a level is a stopping time.
 * `ProbabilityTheory.measure_le_iSup_stochIntegral_le`: the inequality of Lenglart type.
 * `ProbabilityTheory.tendstoUcp_stochIntegral`: dominated convergence theorem in ucp.
+* `ProbabilityTheory.TendstoUcp.continuousLinearMap_comp`: convergence in ucp is preserved by
+  continuous linear maps.
 
 ## References
 
@@ -266,6 +268,41 @@ theorem tendstoUcp_stochIntegral [IsFiniteMeasure P]
     _ = δ := ENNReal.add_halves δ
 
 end Ucp
+
+section ContinuousLinearMap
+
+variable {ι Ω E E' : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+  [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup E'] [NormedSpace ℝ E']
+
+/-- For a continuous linear map `L` and processes with `g = L ∘ f` up to indistinguishability,
+`P(ε ≤ sup_{t ≤ T} ‖g_t‖) ≤ P(ε / (‖L‖ + 1) ≤ sup_{t ≤ T} ‖f_t‖)`. -/
+lemma measure_le_iSup_enorm_le_of_ae_eq_comp [Preorder ι] (L : E →L[ℝ] E') {f : ι → Ω → E}
+    {g : ι → Ω → E'} (h : ∀ᵐ ω ∂P, ∀ t, g t ω = L (f t ω)) (T : ι) (ε : ℝ≥0∞) :
+    P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖g t ω‖ₑ}
+      ≤ P {ω | ε / (‖L‖ₑ + 1) ≤ ⨆ (t : ι) (_ : t ≤ T), ‖f t ω‖ₑ} := by
+  refine measure_mono_ae ?_
+  filter_upwards [h] with ω hω hmem
+  refine ENNReal.div_le_of_le_mul' ((show ε ≤ _ from hmem).trans ?_)
+  rw [ENNReal.mul_iSup]
+  refine iSup_mono fun t ↦ ?_
+  rw [ENNReal.mul_iSup]
+  refine iSup_mono fun _ ↦ ?_
+  rw [hω t]
+  exact (L.le_opENorm _).trans (mul_le_mul_left le_self_add _)
+
+/-- The image of a sequence converging uniformly on compacts in probability by a continuous linear
+map converges uniformly on compacts in probability. -/
+lemma TendstoUcp.continuousLinearMap_comp [Preorder ι] {Y : ℕ → ι → Ω → E} {Y' : ι → Ω → E}
+    (h : TendstoUcp P Y Y') (L : E →L[ℝ] E') :
+    TendstoUcp P (fun n t ω ↦ L (Y n t ω)) (fun t ω ↦ L (Y' t ω)) := by
+  intro T ε hε
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+    (h T (ε / (‖L‖ₑ + 1)) (ENNReal.div_pos hε.ne' (by finiteness))) (fun _ ↦ zero_le) fun n ↦ ?_
+  exact measure_le_iSup_enorm_le_of_ae_eq_comp (f := fun t ω ↦ Y n t ω - Y' t ω)
+    (g := fun t ω ↦ L (Y n t ω) - L (Y' t ω)) L
+    (ae_of_all _ fun ω t ↦ (map_sub L _ _).symm) T ε
+
+end ContinuousLinearMap
 
 end ProbabilityTheory
 

@@ -311,4 +311,33 @@ lemma hasLocallyIntegrableSup_predQuadCovariation :
     (fun ω ↦ ((hAc _ ω).sub (hAc _ ω)).isRightContinuous) (hA _)
     (fun ω ↦ (hAc _ ω).isRightContinuous)
 
+section ContinuousLinearMap
+
+variable {E' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E'] [CompleteSpace E']
+
+omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
+  [𝓕.IsComplete P] [Approximable 𝓕 P] in
+/-- The image of a locally square-integrable process by a continuous linear map is locally
+square-integrable. -/
+lemma IsLocallySquareIntegrable.continuousLinearMap_comp (hX : IsLocallySquareIntegrable X 𝓕 P)
+    (L : E →L[ℝ] E') :
+    IsLocallySquareIntegrable (fun t ω ↦ L (X t ω)) 𝓕 P :=
+  Locally.map (g := L) (map_zero L) (fun _ hY ↦ hY.continuousLinearMap_comp L) hX
+
+/-- The predictable quadratic variation is invariant under composition with a linear isometry. -/
+theorem predQuadVariation_linearIsometry_comp (hX : IsLocallySquareIntegrable X 𝓕 P)
+    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) (L : E →ₗᵢ[ℝ] E') :
+    ∀ᵐ ω ∂P, ∀ t, predQuadVariation (fun t ω ↦ L (X t ω)) P 𝓕 t ω
+      = predQuadVariation X P 𝓕 t ω := by
+  refine predQuadVariation_eq_of_isLocalMartingale
+    (hX.continuousLinearMap_comp L.toContinuousLinearMap)
+    (fun ω ↦ (hX_cadlag ω).continuous_comp L.continuous) ?_
+    isStronglyPredictable_predQuadVariation
+    (fun ω ↦ (isCadlag_predQuadVariation ω).isRightContinuous) monotone_predQuadVariation
+    hasLocallyIntegrableSup_predQuadVariation (ae_of_all _ fun ω ↦ by simp)
+  convert isLocalMartingale_sq_norm_sub_predQuadVariation hX hX_cadlag using 3 with t ω
+  simp
+
+end ContinuousLinearMap
+
 end ProbabilityTheory

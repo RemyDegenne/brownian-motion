@@ -40,27 +40,6 @@ variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSp
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] {mΩ : MeasurableSpace Ω}
   {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
 
-omit [IsFiniteMeasure P] in
-/-- A control process for `X` and the integrands with values in `E` is a control process for the
-integrands with values in `E'`, mapped to `E` by a linear contraction. -/
-lemma IsControlProcess.comp_left {E E' F G : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    [NormedAddCommGroup E'] [NormedSpace ℝ E'] [NormedAddCommGroup F] [NormedSpace ℝ F]
-    [NormedAddCommGroup G] [NormedSpace ℝ G] {B : E →L[ℝ] F →L[ℝ] G} {X : ι → Ω → F}
-    {A : ι → Ω → ℝ} (hA : IsControlProcess B X A 𝓕 P) (L : E' →L[ℝ] E)
-    (hL : ∀ e, ‖L e‖ ≤ ‖e‖) :
-    IsControlProcess (B.comp L) X A 𝓕 P where
-  adapted := hA.adapted
-  nonneg := hA.nonneg
-  monotone := hA.monotone
-  isRightContinuous := hA.isRightContinuous
-  lintegral_iSup_le := fun V {τ} hτ ↦ by
-    have h := hA.lintegral_iSup_le (V.map L) hτ
-    rw [SimpleProcess.integral_map] at h
-    refine h.trans (lintegral_mono fun ω ↦ mul_le_mul' le_rfl (lintegral_mono fun s ↦ ?_))
-    gcongr
-    rw [SimpleProcess.coe_map, ← ofReal_norm, ← ofReal_norm]
-    exact ENNReal.ofReal_le_ofReal (hL _)
-
 variable [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F] {X : ι → Ω → F}
 

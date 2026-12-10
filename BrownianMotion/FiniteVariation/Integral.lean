@@ -222,6 +222,29 @@ lemma stieltjesIntegralProcess_add_right (hA : HasFiniteVariation A) (hA' : HasF
   exact stieltjesIntegral_add_right (hA.locallyBoundedVariationOn ω) (hA.isRightContinuous ω)
     (hA'.locallyBoundedVariationOn ω) (hA'.isRightContinuous ω) (hVA ω t) (hVA' ω t)
 
+/-- Adding a process which is constant in time to `A` does not change the Stieltjes integrals
+against `A`. -/
+lemma stieltjesIntegralProcess_add_const (hA : HasFiniteVariation A) (c : Ω → F) :
+    stieltjesIntegralProcess B V (fun t ω ↦ A t ω + c ω) = stieltjesIntegralProcess B V A := by
+  ext t ω
+  simp only [stieltjesIntegralProcess_apply, stieltjesIntegral,
+    stieltjesMeasureIic_add_const (hA.locallyBoundedVariationOn ω) (hA.isRightContinuous ω)]
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- Integrability against `dA` does not change when a process constant in time is added to `A`. -/
+lemma stieltjesIntegrable_add_const_iff (hA : HasFiniteVariation A) (c : Ω → F) :
+    StieltjesIntegrable V (fun t ω ↦ A t ω + c ω) ↔ StieltjesIntegrable V A := by
+  simp only [StieltjesIntegrable,
+    stieltjesMeasureIic_add_const (hA.locallyBoundedVariationOn _) (hA.isRightContinuous _)]
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- Every process is integrable against a process which is constant in time. -/
+lemma stieltjesIntegrable_const (c : Ω → F) : StieltjesIntegrable V (fun _ ω ↦ c ω) := by
+  intro ω t
+  change Integrable _ (stieltjesMeasureIic (fun _ ↦ c ω) t).variation
+  rw [stieltjesMeasureIic_const, variation_zero]
+  exact integrable_zero_measure
+
 lemma stieltjesIntegralProcess_neg_right (hA : HasFiniteVariation A) :
     stieltjesIntegralProcess B V (-A) = -stieltjesIntegralProcess B V A := by
   ext t ω
@@ -302,6 +325,17 @@ lemma _root_.MeasureTheory.IsStronglyProgressive.aestronglyMeasurable_stieltjesM
   filter_upwards [this] with x hx
   simp only [mem_Ioi, not_lt] at hx
   simp [min_eq_left hx]
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- A progressively measurable process dominated by `c ‖V‖`, for a process `V` integrable against
+`dA`, is integrable against `dA`. -/
+lemma StieltjesIntegrable.of_norm_le (hA : HasFiniteVariation A) (hVA : StieltjesIntegrable V A)
+    {E' : Type*} [NormedAddCommGroup E'] {U : ι → Ω → E'} (hU : IsStronglyProgressive 𝓕 U)
+    (c : ℝ) (hUV : ∀ t ω, ‖U t ω‖ ≤ c * ‖V t ω‖) :
+    StieltjesIntegrable U A := fun ω t ↦
+  ((show Integrable (V · ω) (stieltjesMeasureIic (A · ω) t).variation from
+    hVA ω t).norm.const_mul c).mono' (hU.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
+    (ae_of_all _ fun x ↦ hUV x ω)
 
 omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
 /-- A progressively measurable process whose paths are bounded on each `Iic t` is integrable
@@ -403,6 +437,19 @@ variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace 
   [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [NormedSpace ℝ G]
   {B : E →L[ℝ] F →L[ℝ] G} {V : ι → Ω → E} {A : ι → Ω → F}
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- A process integrable against `dA` is integrable against `d(1_{τ > ⊥} A^τ)`. -/
+lemma StieltjesIntegrable.stopIndicator (hVA : StieltjesIntegrable V A) (τ : Ω → WithTop ι) :
+    StieltjesIntegrable V (stopIndicator τ A) := by
+  intro ω t
+  rcases stopIndicator_path_cases τ A ω with h | h | ⟨a, h⟩ <;> rw [h]
+  · change Integrable _ (stieltjesMeasureIic (fun _ ↦ (0 : F)) t).variation
+    rw [stieltjesMeasureIic_const, variation_zero]
+    exact integrable_zero_measure
+  · exact hVA ω t
+  · convert hVA ω (min t a) using 1
+    exact stieltjesMeasureIic_comp_min (A · ω) a t
 
 variable (hA : HasFiniteVariation A)
 include hA

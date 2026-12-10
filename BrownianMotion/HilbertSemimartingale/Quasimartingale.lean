@@ -7,20 +7,18 @@ module
 
 public import BrownianMotion.BichtelerDellacherie.Approximation
 public import BrownianMotion.BichtelerDellacherie.MeanVariation
-public import BrownianMotion.Semimartingale.Quasimartingale
+public import BrownianMotion.StochasticIntegral.Quasimartingale.Basic
 
 /-!
-# Quasimartingales with values in a normed space
+# Rao's decomposition of quasimartingales
 
-A process `X` with values in a normed space `F` is a *quasimartingale* if it is adapted and
-integrable, and if at each time the expectations of the elementary integrals `(V ●L X)_t` of the
-simple processes `V` with values in the unit ball of the dual `F*` are bounded.
-
-The variation of the content of `X` gives a nonnegative supermartingale `U` which dominates the
-drifts of all the real processes `φ ∘ X` for `‖φ‖ ≤ 1`: `U + φ ∘ X^T` is a supermartingale
-(`IsQuasimartingale.exists_supermartingale_add`). This is the vector-valued counterpart of Rao's
-decomposition (`IsRealQuasimartingale.exists_supermartingale_sub`), and the first step of the proof
-that Hilbert-valued quasimartingales are semimartingales.
+Let `X` be a quasimartingale with values in a normed space `F` (`IsQuasimartingale`). The variation
+of the content of `X` gives a nonnegative supermartingale `U` which dominates the drifts of all the
+real processes `φ ∘ X` for `‖φ‖ ≤ 1`: `U + φ ∘ X^T` is a supermartingale
+(`IsQuasimartingale.exists_supermartingale_add`). This is the first step of the proof that
+Hilbert-valued quasimartingales are semimartingales. For a real quasimartingale, `φ = id` gives
+Rao's decomposition of `X^T` as the difference of two nonnegative supermartingales
+(`IsQuasimartingale.exists_supermartingale_sub`).
 
 For `t ≤ T`, the content `λ((s, u] × G, v) = E[1_G v (X u - X s)]` of `X`, for `G ∈ 𝓕 s` and an
 `𝓕 s`-measurable `v` with `‖v‖ ≤ 1`, is bounded from above on the finite families of disjoint
@@ -28,17 +26,15 @@ predictable rectangles in `(t, T] × S`. Its variation `λ_t(S)`, the supremum o
 is a finite measure in `S ∈ 𝓕 t`, absolutely continuous with respect to `P`, and `U t` is its
 Radon-Nikodym derivative.
 
-## Main definitions
-
-* `IsQuasimartingale 𝓕 X P`: `X` is a quasimartingale.
-
 ## Main statements
 
 * `IsQuasimartingale.exists_supermartingale_add`: a nonnegative supermartingale `U` such that
   `U + φ ∘ X^T` is a supermartingale for every `φ ∈ F*` with `‖φ‖ ≤ 1`.
+* `IsQuasimartingale.exists_supermartingale_sub`: Rao's decomposition of a real quasimartingale.
 
 ## References
 
+* S. He, J. Wang, J. Yan, *Semimartingale Theory and Stochastic Calculus*, Chapter VIII, §2.
 * M. Métivier, *Semimartingales: a Course on Stochastic Processes*, §9 and 10.
 * K. M. Rao, *Quasi-martingales*, Math. Scand. 24 (1969).
 -/
@@ -54,16 +50,6 @@ open scoped SimpleProcess
 
 variable {ι Ω F : Type*} [LinearOrder ι] {mΩ : MeasurableSpace Ω}
   [NormedAddCommGroup F] [NormedSpace ℝ F]
-
-/-- A process `X` with values in a normed space `F` is a **quasimartingale** if it is adapted and
-integrable, and if at each time `t` the expectations of the elementary integrals `(V ● X)_t` of the
-simple processes `V` with values in the unit ball of the dual `F*` are bounded from above. -/
-structure IsQuasimartingale [OrderBot ι] (𝓕 : Filtration ι mΩ) (X : ι → Ω → F) (P : Measure Ω) :
-    Prop where
-  stronglyAdapted : StronglyAdapted 𝓕 X
-  integrable : ∀ t, Integrable (X t) P
-  boundedVariation : ∀ t, ∃ C, ∀ V : SimpleProcess (F →L[ℝ] ℝ) 𝓕, (∀ s ω, ‖V s ω‖ ≤ 1) →
-    P[(V ●L X) t] ≤ C
 
 section Rao
 
@@ -563,6 +549,63 @@ theorem IsQuasimartingale.exists_supermartingale_add (hX : IsQuasimartingale �
     simp only [integral_neg, neg_le_neg_iff]
     exact h_key φ hφ hst hS
 
+/-- **Rao's decomposition** of a real quasimartingale (He-Wang-Yan 8.13): for every time `T`, the
+quasimartingale `X` stopped at `T` is the difference of two nonnegative supermartingales. With the
+supermartingale `U` of `IsQuasimartingale.exists_supermartingale_add` and `M t = E[X_T⁻ | 𝓕 t]`,
+`X^T = (U + X^T + M) - (U + M)`. -/
+theorem IsQuasimartingale.exists_supermartingale_sub {X : ι → Ω → ℝ}
+    (hX : IsQuasimartingale 𝓕 X P) (T : ι) :
+    ∃ Y Z : ι → Ω → ℝ, Supermartingale Y 𝓕 P ∧ Supermartingale Z 𝓕 P ∧
+      (∀ t, 0 ≤ᵐ[P] Y t) ∧ (∀ t, 0 ≤ᵐ[P] Z t) ∧ ∀ t, X (min t T) =ᵐ[P] Y t - Z t := by
+  obtain ⟨U, hU_nonneg, hU, hUX⟩ := hX.exists_supermartingale_add T
+  have hUX' : Supermartingale (fun t ω ↦ U t ω + X (min t T) ω) 𝓕 P := by
+    simpa using hUX (ContinuousLinearMap.id ℝ ℝ) ContinuousLinearMap.norm_id_le
+  set Xn : Ω → ℝ := fun ω ↦ max (-X T ω) 0
+  set M : ι → Ω → ℝ := fun t ↦ P[Xn | 𝓕 t]
+  have hM : Martingale M 𝓕 P := martingale_condExp Xn 𝓕 P
+  have hM_nonneg (t : ι) : 0 ≤ᵐ[P] M t :=
+    condExp_nonneg (ae_of_all _ fun ω ↦ le_max_right _ 0)
+  set Y : ι → Ω → ℝ := (fun t ω ↦ U t ω + X (min t T) ω) + M
+  have hY : Supermartingale Y 𝓕 P := hUX'.add_martingale hM
+  refine ⟨Y, U + M, hY, hU.add_martingale hM, fun t ↦ ?_, fun t ↦ ?_,
+    fun t ↦ ae_of_all _ fun ω ↦ ?_⟩
+  · -- `Y` is nonnegative at `max t T`, where `M = X_T⁻`, hence at `t` as a supermartingale
+    have hTu : T ≤ max t T := le_max_right t T
+    have hM_eq : M (max t T) = Xn := condExp_of_stronglyMeasurable (𝓕.le _)
+      ((((hX.stronglyAdapted T).measurable.neg.max measurable_const).stronglyMeasurable).mono
+        (𝓕.mono hTu)) (hX.integrable T).neg_part
+    have hYu : 0 ≤ᵐ[P] Y (max t T) := ae_of_all _ fun ω ↦ by
+      have h_eq : Y (max t T) ω = U (max t T) ω + X T ω + max (-X T ω) 0 := by
+        change U (max t T) ω + X (min (max t T) T) ω + M (max t T) ω = _
+        rw [min_eq_right hTu, hM_eq]
+      rw [h_eq, Pi.zero_apply]
+      linarith [hU_nonneg (max t T) ω, le_max_left (-X T ω) 0]
+    filter_upwards [hY.condExp_ae_le (le_max_left t T), condExp_nonneg (m := 𝓕 t) hYu] with ω h₁ h₂
+    exact h₂.trans h₁
+  · filter_upwards [hM_nonneg t] with ω h
+    exact add_nonneg (hU_nonneg t ω) h
+  · simp [Y]
+
 end Rao
 
 end ProbabilityTheory
+
+section Examples
+
+open ProbabilityTheory
+open scoped NNReal
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
+
+example {𝓕 : Filtration ℕ mΩ} {X : ℕ → Ω → ℝ} (hX : IsQuasimartingale 𝓕 X P) (T : ℕ) :
+    ∃ Y Z : ℕ → Ω → ℝ, Supermartingale Y 𝓕 P ∧ Supermartingale Z 𝓕 P ∧
+      (∀ t, 0 ≤ᵐ[P] Y t) ∧ (∀ t, 0 ≤ᵐ[P] Z t) ∧ ∀ t, X (min t T) =ᵐ[P] Y t - Z t :=
+  hX.exists_supermartingale_sub T
+
+example {𝓕 : Filtration ℝ≥0 mΩ} {X : ℝ≥0 → Ω → ℝ} (hX : IsQuasimartingale 𝓕 X P)
+    (T : ℝ≥0) :
+    ∃ Y Z : ℝ≥0 → Ω → ℝ, Supermartingale Y 𝓕 P ∧ Supermartingale Z 𝓕 P ∧
+      (∀ t, 0 ≤ᵐ[P] Y t) ∧ (∀ t, 0 ≤ᵐ[P] Z t) ∧ ∀ t, X (min t T) =ᵐ[P] Y t - Z t :=
+  hX.exists_supermartingale_sub T
+
+end Examples

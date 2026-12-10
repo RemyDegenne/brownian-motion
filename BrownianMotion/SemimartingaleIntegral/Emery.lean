@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Auxiliary.Real
 public import BrownianMotion.SemimartingaleIntegral.MaximalClass
 
 /-! # The Émery topology
@@ -23,9 +24,12 @@ converge to `0` uniformly on compacts in probability, uniformly in the predictab
 
 * `ProbabilityTheory.IsSquareIntegrable.lintegral_iSup_stochIntegral_sq_le`: for a
   square-integrable martingale `Z` and `|K| ≤ 1`, `E (sup_t ‖(∫ K dZ)_t‖)² ≤ 4 sup_t E ‖Z_t‖²`.
-* `ProbabilityTheory.IsSemimartingale.tendstoEmery_semimartIntegral`: **dominated convergence in the
-  Émery topology** for the integral of `L(X)`: if `‖V' n‖ ≤ ‖V‖` with `V ∈ L(X)` and `V' n → V`
-  pointwise, then `∫ B (V' n, dX) → ∫ B (V, dX)` in the Émery topology.
+* `ProbabilityTheory.IsSemimartingale.tendstoEmery_decompositionIntegral`: **dominated convergence
+  in the Émery topology** for the decomposition integral: if `‖V' n‖ ≤ ‖U‖` with `U` integrable for
+  a decomposition of `X` and `V' n → V` pointwise, then `∫ B (V' n, dX) → ∫ B (V, dX)` in the Émery
+  topology.
+* `ProbabilityTheory.TendstoEmery.tendstoUcp`: for semimartingales, convergence in the Émery
+  topology implies convergence uniformly on compacts in probability.
 * `ProbabilityTheory.TendstoEmery.cauchyEmery`: a sequence of semimartingales converging in the
   Émery topology is a Cauchy sequence.
 
@@ -301,10 +305,10 @@ lemma IsSemimartingale.aemeasurable_iSup_enorm_stochIntegral (hX : IsSemimarting
   filter_upwards [hY_eq] with ω hω
   simp_rw [hω]
 
-/-- The bound behind `IsSemimartingale.tendstoEmery_semimartIntegral`. Let `D` be a semimartingale
-whose increments are those of `Z + ∫ B (W, dA)`, for a semimartingale `Z` indistinguishable from
-`∫ B (W, dN)`, and let `τ` be a stopping time such that `1_{τ > ⊥} N^τ` is square integrable. For
-`|K| ≤ 1` and `η + η ≤ ε`, `P(sup_{t ≤ T} ‖(∫ K dD)_t‖ ≥ ε)` is at most
+/-- The bound behind `IsSemimartingale.tendstoEmery_decompositionIntegral`. Let `D` be a
+semimartingale whose increments are those of `Z + ∫ B (W, dA)`, for a semimartingale `Z`
+indistinguishable from `∫ B (W, dN)`, and let `τ` be a stopping time such that `1_{τ > ⊥} N^τ` is
+square integrable. For `|K| ≤ 1` and `η + η ≤ ε`, `P(sup_{t ≤ T} ‖(∫ K dD)_t‖ ≥ ε)` is at most
 `P(τ ≤ T) + 4 ‖B‖² ‖W‖²_{L²(N^τ)} / η² + P(|∫ B (W, dA)|_T ≥ η)`. -/
 lemma IsSemimartingale.measure_le_iSup_stochIntegral_le {D Z : ι → Ω → G}
     (hD : IsSemimartingale D 𝓕 P) (hZ : IsSemimartingale Z 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
@@ -479,51 +483,57 @@ lemma tendsto_measure_le_ofReal_variationProcess_stieltjesIntegralProcess
   ext ω
   simp [edist_dist, abs_of_nonneg (variationProcess_nonneg _ bot_le _)]
 
-/-- **Dominated convergence theorem in the Émery topology**: let `V` be integrable with respect to
-`X` in the sense of semimartingales and let `V' n` be predictable processes with `‖V' n‖ ≤ ‖V‖`
-converging pointwise to `V`. If `Y' n` and `Y` are semimartingales indistinguishable from
-`∫ B (V' n, dX)` and `∫ B (V, dX)`, then `Y' n → Y` in the Émery topology.
+/-- **Dominated convergence theorem in the Émery topology**: let `U` be integrable for a
+decomposition of `X` and let `V' n` be predictable processes with `‖V' n‖ ≤ ‖U‖` converging
+pointwise to `V`. If `Y' n` and `Y` are semimartingales indistinguishable from `∫ B (V' n, dX)` and
+`∫ B (V, dX)`, then `Y' n → Y` in the Émery topology.
 
 For `|K| ≤ 1`, `∫ K d(Y' n - Y)` is the sum of `∫ K dZ n`, for a locally square-integrable
 martingale `Z n` indistinguishable from `∫ B (V' n - V, dN)`, and of the Stieltjes integral
-`∫ K dS n` for `S n = ∫ B (V' n - V, dA)`, where `X = X_⊥ + N + A` is a decomposition for `V`. The
-second one is bounded by the variation of `S n`, at most `‖B‖ ∫ ‖V' n - V‖ d|A|`. On the
-stochastic intervals of `IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top`,
-which do not depend on `n`, the first one is bounded in `L²` by `2 ‖B‖ ‖V' n - V‖_{L²(N)}`. -/
-theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 𝓕 P)
-    (hV : IsSemimartIntegrable V X 𝓕 P) {V' : ℕ → ι → Ω → E}
-    (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n)) (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖V t ω‖)
+`∫ K dS n` for `S n = ∫ B (V' n - V, dA)`, where `X = X_⊥ + N + A` is a decomposition for `U`. The
+second one is bounded by the variation of `S n`, at most `‖B‖ ∫ ‖V' n - V‖ d|A|`. On the stochastic
+intervals of `IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top`, which do not
+depend on `n`, the first one is bounded in `L²` by `2 ‖B‖ ‖V' n - V‖_{L²(N)}`. -/
+theorem IsSemimartingale.tendstoEmery_decompositionIntegral (hX : IsSemimartingale X 𝓕 P)
+    {U : ι → Ω → E} (hU : IsDecompositionIntegrable U X 𝓕 P) {V' : ℕ → ι → Ω → E}
+    (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n)) (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖U t ω‖)
     (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω)))
     {Y' : ℕ → ι → Ω → G} {Y : ι → Ω → G} (hY' : ∀ n, IsSemimartingale (Y' n) 𝓕 P)
-    (hY'_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y' n t ω = semimartIntegral B (V' n) X 𝓕 P t ω)
+    (hY'_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y' n t ω = ((V' n) ●ᵈ[B; 𝓕, P] X) t ω)
     (hY : IsSemimartingale Y 𝓕 P)
-    (hY_eq : ∀ᵐ ω ∂P, ∀ t, Y t ω = semimartIntegral B V X 𝓕 P t ω) :
+    (hY_eq : ∀ᵐ ω ∂P, ∀ t, Y t ω = (V ●ᵈ[B; 𝓕, P] X) t ω) :
     TendstoEmery 𝓕 P Y' Y := by
-  obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
+  obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hU_pred, hUN, hUA⟩ := hU
+  have hV_pred : IsStronglyPredictable 𝓕 V :=
+    stronglyMeasurable_of_tendsto atTop (fun n ↦ hV' n) (tendsto_pi_nhds.2 fun p ↦ h_lim p.1 p.2)
+  have h_le_lim (t : ι) (ω : Ω) : ‖V t ω‖ ≤ ‖U t ω‖ :=
+    le_of_tendsto' ((continuous_norm.tendsto _).comp (h_lim t ω)) fun n ↦ h_le n t ω
+  have hVN := ae_lintegral_ne_top_of_norm_le hUN h_le_lim
   -- the differences `W n = V' n - V`
   set W : ℕ → ι → Ω → E := fun n t ω ↦ V' n t ω - V t ω
   have hW (n : ℕ) : IsStronglyPredictable 𝓕 (W n) := (hV' n).sub hV_pred
-  have hW_le (n : ℕ) (t : ι) (ω : Ω) : ‖W n t ω‖ ≤ ‖(2 : ℝ) • V t ω‖ := by
+  have hW_le (n : ℕ) (t : ι) (ω : Ω) : ‖W n t ω‖ ≤ ‖(2 : ℝ) • U t ω‖ := by
     rw [norm_smul, Real.norm_two, two_mul]
-    exact (norm_sub_le _ _).trans (add_le_add_left (h_le n t ω) _)
+    exact (norm_sub_le _ _).trans (add_le_add (h_le n t ω) (h_le_lim t ω))
   have hW_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ W n t ω) atTop (𝓝 0) := by
     simpa using (h_lim t ω).sub_const (V t ω)
-  have h2VN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(2 : ℝ) • V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
+  have h2UN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(2 : ℝ) • U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ := by
-    filter_upwards [hVN] with ω hω t
+    filter_upwards [hUN] with ω hω t
     simp_rw [eNorm_smul, mul_pow]
     rw [lintegral_const_mul' _ _ (by simp)]
     exact ENNReal.mul_ne_top (by simp) (hω t)
-  have hV'N (n : ℕ) := ae_lintegral_ne_top_of_norm_le hVN (h_le n)
-  have hWN (n : ℕ) := ae_lintegral_ne_top_of_norm_le h2VN (hW_le n)
+  have hV'N (n : ℕ) := ae_lintegral_ne_top_of_norm_le hUN (h_le n)
+  have hWN (n : ℕ) := ae_lintegral_ne_top_of_norm_le h2UN (hW_le n)
   -- integrability against `dA`, by domination
-  have h_int {U : ι → Ω → E} (hU : IsStronglyPredictable 𝓕 U) {c : ℝ}
-      (hUV : ∀ t ω, ‖U t ω‖ ≤ c * ‖V t ω‖) : StieltjesIntegrable U A := fun ω t ↦
-    ((show Integrable (V · ω) (stieltjesMeasureIic (A · ω) t).variation from
-      hVA ω t).norm.const_mul c).mono'
-      (hU.isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
+  have h_int {U' : ι → Ω → E} (hU' : IsStronglyPredictable 𝓕 U') {c : ℝ}
+      (hUV : ∀ t ω, ‖U' t ω‖ ≤ c * ‖U t ω‖) : StieltjesIntegrable U' A := fun ω t ↦
+    ((show Integrable (U · ω) (stieltjesMeasureIic (A · ω) t).variation from
+      hUA ω t).norm.const_mul c).mono'
+      (hU'.isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
       (ae_of_all _ fun x ↦ hUV x ω)
   have hV'A (n : ℕ) := h_int (hV' n) (c := 1) (by simpa using h_le n)
+  have hVA := h_int hV_pred (c := 1) (by simpa using h_le_lim)
   have hWA (n : ℕ) := h_int (hW n) (c := 2) fun t ω ↦ by
     have := hW_le n t ω
     rwa [norm_smul, Real.norm_two] at this
@@ -540,9 +550,10 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
     IsLocalMartingale.isSemimartingale ((hZ_loc n).mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩)
       (hZ_ad n) (hZ_cadlag n)
   -- `Y' n - Y = Z n + S n` up to indistinguishability
-  have hY'_dec (n : ℕ) := hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
+  have hY'_dec (n : ℕ) := hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
     hA_ad hA hXNA (hV' n) (hV'N n) (hV'A n)
-  have hY_dec := hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA
+  have hY_dec := hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+      hXNA
     hV_pred hVN hVA
   have h_diff (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Y' n t ω - Y t ω = Z n t ω + S n t ω := by
     filter_upwards [hY'_eq n, hY_eq, hY'_dec n, hY_dec, hZ_eq n,
@@ -564,7 +575,7 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
     filter_upwards [h_bot n] with ω hω
     simp [hω, hε.ne']
   -- the localizing sequence, which does not depend on `n`
-  obtain ⟨τ, hτ, hτN⟩ := hN.exists_isLocalizingSequence_lintegral_lt_top hN_cadlag hV_pred hVN
+  obtain ⟨τ, hτ, hτN⟩ := hN.exists_isLocalizingSequence_lintegral_lt_top hN_cadlag hU_pred hUN
   set ε₁ := min ε 1
   have hε₁ : 0 < ε₁ := lt_min hε one_pos
   have hε₁_top : ε₁ ≠ ∞ := ((min_le_right _ _).trans_lt ENNReal.one_lt_top).ne
@@ -573,13 +584,13 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
   have hη_top : η ≠ ∞ := ENNReal.div_ne_top hε₁_top two_ne_zero
   have hηε : η + η ≤ ε := (ENNReal.add_halves ε₁).trans_le (min_le_left _ _)
   -- the domination of `‖W n‖²` in `L²(N^{τ k})`
-  have hW_sq (n : ℕ) (p : ι × Ω) : ‖W n p.1 p.2‖ₑ ^ 2 ≤ 4 * ‖V p.1 p.2‖ₑ ^ 2 := by
-    calc ‖W n p.1 p.2‖ₑ ^ 2 ≤ ‖(2 : ℝ) • V p.1 p.2‖ₑ ^ 2 :=
+  have hW_sq (n : ℕ) (p : ι × Ω) : ‖W n p.1 p.2‖ₑ ^ 2 ≤ 4 * ‖U p.1 p.2‖ₑ ^ 2 := by
+    calc ‖W n p.1 p.2‖ₑ ^ 2 ≤ ‖(2 : ℝ) • U p.1 p.2‖ₑ ^ 2 :=
           pow_le_pow_left₀ zero_le (eNorm_le_iff_norm_le.2 (hW_le n p.1 p.2)) 2
-      _ = 4 * ‖V p.1 p.2‖ₑ ^ 2 := by
+      _ = 4 * ‖U p.1 p.2‖ₑ ^ 2 := by
           rw [eNorm_smul, mul_pow, ← ofReal_norm, Real.norm_two, ENNReal.ofReal_ofNat]
           norm_num
-  have h4V (k : ℕ) : ∫⁻ p, 4 * ‖V p.1 p.2‖ₑ ^ 2
+  have h4V (k : ℕ) : ∫⁻ p, 4 * ‖U p.1 p.2‖ₑ ^ 2
       ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕) < ∞ := by
     rw [lintegral_const_mul' _ _ (by simp)]
     exact ENNReal.mul_lt_top (by simp) (hτN k).2
@@ -607,7 +618,7 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
   have h_dct : Tendsto (fun n ↦ ∫⁻ p, ‖W n p.1 p.2‖ₑ ^ 2
       ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕)) atTop (𝓝 0) := by
     have h := tendsto_lintegral_of_dominated_convergence
-      (fun p : ι × Ω ↦ 4 * ‖V p.1 p.2‖ₑ ^ 2) (F := fun n (p : ι × Ω) ↦ ‖W n p.1 p.2‖ₑ ^ 2)
+      (fun p : ι × Ω ↦ 4 * ‖U p.1 p.2‖ₑ ^ 2) (F := fun n (p : ι × Ω) ↦ ‖W n p.1 p.2‖ₑ ^ 2)
       (f := 0) (fun n ↦ ((hW n).mono 𝓕.predictable_le_prod).eNorm.pow_const 2)
       (fun n ↦ ae_of_all _ (hW_sq n)) (h4V k).ne
       (ae_of_all _ fun p ↦ by simpa using ENNReal.Tendsto.pow (n := 2) (hW_lim p.1 p.2).eNorm)
@@ -621,7 +632,7 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
     have h₂ := ENNReal.Tendsto.div_const (b := η ^ 2) h₁ (Or.inr (pow_ne_zero 2 hη))
     rwa [ENNReal.zero_div] at h₂
   have h_fv := tendsto_measure_le_ofReal_variationProcess_stieltjesIntegralProcess (B := B) (P := P)
-    hA hVA hW (c := 2) (fun n t ω ↦ by
+    hA hUA hW (c := 2) (fun n t ω ↦ by
       have := hW_le n t ω
       rwa [norm_smul, Real.norm_two] at this) hW_lim hS_ad T hη
   obtain ⟨N₁, hN₁⟩ := ENNReal.tendsto_atTop_zero.1 h_mart (δ / 3) hδ3
@@ -631,6 +642,55 @@ theorem IsSemimartingale.tendstoEmery_semimartIntegral (hX : IsSemimartingale X 
     _ ≤ δ / 3 + δ / 3 + δ / 3 := add_le_add (add_le_add (hk k le_rfl)
         (hN₁ n (le_of_max_le_left hn))) (hN₂ n (le_of_max_le_right hn))
     _ = δ := ENNReal.add_thirds δ
+
+/-- **Convergence in the Émery topology implies convergence in ucp**, for semimartingales: the
+integral of `K = 1_{(⊥, ∞)}` against `Y n - Y'` is `Y n - Y' - (Y n ⊥ - Y' ⊥)`. -/
+lemma TendstoEmery.tendstoUcp {Y : ℕ → ι → Ω → G} {Y' : ι → Ω → G}
+    (h : TendstoEmery 𝓕 P Y Y') (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY' : IsSemimartingale Y' 𝓕 P) :
+    TendstoUcp P Y Y' := by
+  intro T ε hε
+  set K : ι → Ω → ℝ := fun (s : ι) _ ↦ if (s : WithTop ι) ≤ ⊥ then 0 else 1 with hK_def
+  have hK : IsStronglyPredictable 𝓕 K :=
+    StronglyMeasurable.ite (isStoppingTime_const' 𝓕 ⊥).measurableSet_predictable_setOf_le
+      stronglyMeasurable_const stronglyMeasurable_const
+  have hK1 (t : ι) (ω : Ω) : |K t ω| ≤ 1 := by
+    simp only [hK_def]
+    split_ifs <;> simp
+  have hε2 : 0 < ε / 2 := ENNReal.half_pos hε.ne'
+  -- the bound for each `n`
+  have h_le (n : ℕ) : P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖Y n t ω - Y' t ω‖ₑ}
+      ≤ P {ω | ε / 2 ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+          (fun t ω ↦ Y n t ω - Y' t ω) 𝓕 P t ω‖ₑ}
+        + P {ω | ε / 2 ≤ edist (Y n ⊥ ω) (Y' ⊥ ω)} := by
+    refine (measure_mono_ae ?_).trans (measure_union_le _ _)
+    filter_upwards [((hY n).sub hY').ae_stochIntegral_const (B := ContinuousLinearMap.lsmul ℝ ℝ)
+      (1 : ℝ)] with ω hω hεω
+    by_contra h_not
+    simp only [mem_union, mem_ofPred_eq, not_or, not_le] at h_not hεω
+    refine (lt_of_le_of_lt (iSup₂_le fun t _ ↦ ?_) (ENNReal.add_lt_add h_not.1 h_not.2)).not_ge
+      (hεω.trans_eq' (ENNReal.add_halves ε).symm)
+    have h_eq := hω t
+    simp only [ContinuousLinearMap.lsmul_apply, one_smul, Pi.sub_apply] at h_eq
+    calc ‖Y n t ω - Y' t ω‖ₑ
+        = ‖(Y n t ω - Y' t ω - (Y n ⊥ ω - Y' ⊥ ω)) + (Y n ⊥ ω - Y' ⊥ ω)‖ₑ := by
+          rw [sub_add_cancel]
+      _ ≤ ‖Y n t ω - Y' t ω - (Y n ⊥ ω - Y' ⊥ ω)‖ₑ + ‖Y n ⊥ ω - Y' ⊥ ω‖ₑ := eNorm_add_le _ _
+      _ ≤ _ := by
+          rw [← h_eq, eDist_eq_eNorm_sub]
+          gcongr
+          exact le_iSup₂ (f := fun (s : ι) (_ : s ≤ T) ↦ ‖stochIntegral
+            (ContinuousLinearMap.lsmul ℝ ℝ) K (fun t ω ↦ Y n t ω - Y' t ω) 𝓕 P s ω‖ₑ) t ‹_›
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds ?_ (fun _ ↦ zero_le) h_le
+  have h₁ : Tendsto (fun n ↦ P {ω | ε / 2 ≤ ⨆ (t : ι) (_ : t ≤ T),
+      ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (fun t ω ↦ Y n t ω - Y' t ω) 𝓕 P t ω‖ₑ})
+      atTop (𝓝 0) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds (h.2 T (ε / 2) hε2)
+      (fun _ ↦ zero_le) fun n ↦ ?_
+    exact le_iSup₂ (f := fun K' (_ : IsStronglyPredictable 𝓕 K') ↦ ⨆ (_ : ∀ t ω, |K' t ω| ≤ 1),
+    P {ω | ε / 2 ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K'
+      (fun t ω ↦ Y n t ω - Y' t ω) 𝓕 P t ω‖ₑ}) K hK |>.trans' (le_iSup_of_le hK1 le_rfl)
+  simpa using h₁.add (h.1 (ε / 2) hε2)
 
 /-- A sequence of semimartingales converging in the Émery topology to a semimartingale is a Cauchy
 sequence in the Émery topology. -/
@@ -695,5 +755,30 @@ lemma TendstoEmery.cauchyEmery {Y : ℕ → ι → Ω → G} {Y' : ι → Ω →
   · apply le_iSup₂_of_le K hK
     apply le_iSup_of_le hK1
     exact le_rfl
+
+/-- **The integrals of the truncations of an integrable process form a Cauchy sequence in the Émery
+topology**, for a semimartingale with values in a Hilbert space: they converge to `∫ V dX`
+(`IsSemimartingale.tendstoEmery_decompositionIntegral`). -/
+theorem IsSemimartingale.cauchyEmery_of_isDecompositionIntegrable (hX : IsSemimartingale X 𝓕 P)
+    {V : ι → Ω → ℝ} (hVX : IsDecompositionIntegrable V X 𝓕 P) {Y : ℕ → ι → Ω → F}
+    (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    CauchyEmery 𝓕 P Y := by
+  have hV := hVX.isStronglyPredictable
+  obtain ⟨Z, hZ, hZ_eq⟩ := hX.exists_isSemimartingale_decompositionIntegral
+    (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) hVX
+  refine (hX.tendstoEmery_decompositionIntegral hVX
+    (V' := fun n t ω ↦ if |V t ω| ≤ n then V t ω else 0) (fun n ↦ hV.ite_abs_le n)
+    (fun n t ω ↦ ?_) (fun t ω ↦ ?_) hY (fun n ↦ ?_) hZ hZ_eq).cauchyEmery hY hZ
+  · split_ifs <;> simp
+  · obtain ⟨N, hN⟩ := exists_nat_ge |V t ω|
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_ge_atTop N] with n hn
+    simp [hN.trans (Nat.cast_le.2 hn)]
+  · filter_upwards [hY_eq n, hX.decompositionIntegral_eq_stochIntegral_of_bddAbove
+      (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) (hV.ite_abs_le n)
+      fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ Real.norm_ite_abs_le_le n.cast_nonneg⟩] with ω h1 h2 t
+    rw [h1 t, h2 t]
 
 end ProbabilityTheory

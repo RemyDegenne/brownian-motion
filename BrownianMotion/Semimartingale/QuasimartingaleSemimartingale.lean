@@ -5,21 +5,22 @@ Authors: Rémy Degenne
 -/
 module
 
-public import BrownianMotion.Semimartingale.Quasimartingale
 public import BrownianMotion.Semimartingale.Special
 public import BrownianMotion.Semimartingale.Stability
 public import BrownianMotion.StochasticIntegral.Quasimartingale.CadlagModification
 
 /-!
-# Càdlàg quasimartingales are semimartingales
+# Right limits of submartingales along a countable dense set
 
 The right limits of a submartingale along the countable dense set `regularityTimes ι` form a
 submartingale (`Submartingale.submartingale_rightContModifReal`), even when the expectation is not
-right-continuous, so that the right limits are not a modification. Applied to the two
-supermartingales of Rao's decomposition (`IsRealQuasimartingale.exists_supermartingale_sub`), this
-regularizes the decomposition: a càdlàg quasimartingale stopped at a time `T` is indistinguishable
-from the difference of two càdlàg submartingales, hence a semimartingale, and so is the
-quasimartingale itself, by localization.
+right-continuous, so that the right limits are not a modification. A right-continuous process which
+agrees with the difference `S₁ - S₂` of two quasimartingales at the times of `regularityTimes ι` is
+then indistinguishable from the difference of their right limits
+(`indistinguishable_rightContModifReal_sub`). This regularizes the decompositions of
+quasimartingales into differences of supermartingales, and is used to show that quasimartingales
+with values in a Hilbert space are semimartingales (`IsQuasimartingale.isSemimartingale`, in
+`BrownianMotion.HilbertSemimartingale.Decomposition`).
 
 ## Main statements
 
@@ -28,12 +29,13 @@ quasimartingale itself, by localization.
 * `indistinguishable_rightContModifReal_sub`: a right-continuous process which agrees with
   `S₁ - S₂` at the times of `regularityTimes ι` is indistinguishable from the difference of the
   right limits of `S₁` and `S₂`.
-* `IsRealQuasimartingale.isSemimartingale`: a càdlàg real quasimartingale is a semimartingale.
+* `IsSemimartingale.of_indistinguishable`: an adapted càdlàg process indistinguishable from a
+  semimartingale is a semimartingale.
 
 ## References
 
 * S. He, J. Wang, J. Yan, *Semimartingale Theory and Stochastic Calculus*, Chapter VIII, §2.
-* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, §9–10 and 23.11.
+* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, §9–10.
 -/
 
 @[expose] public section
@@ -55,7 +57,7 @@ variable {ι Ω : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology �
 lemma _root_.MeasureTheory.Submartingale.integrable_rightContModifReal (hX : Submartingale X 𝓕 μ)
     (t : ι) :
     Integrable (rightContModifReal X t) μ := by
-  have hXq := hX.isRealQuasimartingale
+  have hXq := hX.isQuasimartingale
   rcases (𝓝[>] t).eq_or_neBot with ht | ht
   · exact (hX.integrable t).congr (rightContModifReal_ae_eq_of_nhdsGT_eq_bot hXq ht).symm
   obtain ⟨u, htu⟩ := not_isMax_iff.1 (not_isMax_of_nhdsGT_neBot (a := t))
@@ -80,7 +82,7 @@ lemma _root_.MeasureTheory.Submartingale.exists_seq_tendsto_setIntegral_sup_righ
     ∃ w : ℕ → ι, (∀ n, t ≤ w n ∧ w n ≤ u) ∧ ∀ (c : ℝ) (A : Set Ω),
       Tendsto (fun n ↦ ∫ ω in A, X (w n) ω ⊔ c ∂μ) atTop
         (𝓝 (∫ ω in A, rightContModifReal X t ω ⊔ c ∂μ)) := by
-  have hXq := hX.isRealQuasimartingale
+  have hXq := hX.isQuasimartingale
   rcases (𝓝[>] t).eq_or_neBot with ht | ht
   · refine ⟨fun _ ↦ t, fun _ ↦ ⟨le_rfl, htu⟩, fun c A ↦ ?_⟩
     have h_eq : ∫ ω in A, rightContModifReal X t ω ⊔ c ∂μ = ∫ ω in A, X t ω ⊔ c ∂μ := by
@@ -106,7 +108,7 @@ right-continuous filtration. They need not be a modification of the submartingal
 theorem _root_.MeasureTheory.Submartingale.submartingale_rightContModifReal
     [𝓕.IsRightContinuous] (hX : Submartingale X 𝓕 μ) :
     Submartingale (rightContModifReal X) 𝓕 μ := by
-  have hXq := hX.isRealQuasimartingale
+  have hXq := hX.isQuasimartingale
   refine submartingale_of_setIntegral_le (stronglyAdapted_rightContModifReal hXq)
     hX.integrable_rightContModifReal fun s t hst A hA ↦ ?_
   rcases hst.eq_or_lt with rfl | hst
@@ -138,7 +140,7 @@ filtration satisfying the usual conditions. It need not be a modification of the
 theorem _root_.MeasureTheory.Submartingale.submartingale_cadlagModifReal [𝓕.IsRightContinuous]
     [𝓕.IsComplete μ] (hX : Submartingale X 𝓕 μ) :
     Submartingale (cadlagModifReal X) 𝓕 μ := by
-  have hXq := hX.isRealQuasimartingale
+  have hXq := hX.isQuasimartingale
   have h_eq := cadlagModifReal_ae_eq_rightContModifReal hXq
   have h_eq' (t : ι) : cadlagModifReal X t =ᵐ[μ] rightContModifReal X t := by
     filter_upwards [h_eq] with ω hω using hω t
@@ -152,7 +154,7 @@ theorem _root_.MeasureTheory.Submartingale.submartingale_cadlagModifReal [𝓕.I
 `regularityTimes ι`, for real quasimartingales `S₁` and `S₂`, is indistinguishable from the
 difference of their right limits along `regularityTimes ι`. -/
 lemma indistinguishable_rightContModifReal_sub {S₁ S₂ : ι → Ω → ℝ}
-    (h₁ : IsRealQuasimartingale 𝓕 S₁ μ) (h₂ : IsRealQuasimartingale 𝓕 S₂ μ)
+    (h₁ : IsQuasimartingale 𝓕 S₁ μ) (h₂ : IsQuasimartingale 𝓕 S₂ μ)
     (hX : ∀ ω, IsRightContinuous (X · ω))
     (h : ∀ t ∈ regularityTimes ι, X t =ᵐ[μ] S₁ t - S₂ t) :
     ∀ᵐ ω ∂μ, ∀ t, X t ω = rightContModifReal S₁ t ω - rightContModifReal S₂ t ω := by
@@ -184,7 +186,7 @@ lemma indistinguishable_rightContModifReal_sub {S₁ S₂ : ι → Ω → ℝ}
 
 end RightLimit
 
-section Quasimartingale
+section Indistinguishable
 
 variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] {mΩ : MeasurableSpace Ω}
@@ -203,94 +205,6 @@ lemma IsSemimartingale.of_indistinguishable {X Y : ι → Ω → F} (hY : IsSemi
   filter_upwards [h] with ω hω t
   rw [hω t, hω ⊥, hMA.eq_add t ω]
 
-variable [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ι → Ω → ℝ}
-
-/-- A càdlàg real quasimartingale stopped at a time `T` is a semimartingale: by Rao's decomposition
-it is indistinguishable from the difference of the càdlàg regularizations of two submartingales. -/
-lemma IsRealQuasimartingale.isSemimartingale_min (hX : IsRealQuasimartingale 𝓕 X P)
-    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) (T : ι) :
-    IsSemimartingale (fun t ω ↦ X (min t T) ω) 𝓕 P := by
-  obtain ⟨Y, Z, hY, hZ, -, -, hXYZ⟩ := hX.exists_supermartingale_sub T
-  have hS₁ : Submartingale (-Z) 𝓕 P := hZ.neg
-  have hS₂ : Submartingale (-Y) 𝓕 P := hY.neg
-  have hsm : IsSemimartingale (cadlagModifReal (-Z) - cadlagModifReal (-Y)) 𝓕 P :=
-    (hS₁.submartingale_cadlagModifReal.isSpecialSemimartingale
-      fun ω ↦ isCadlag_cadlagModifReal ω).isSemimartingale.sub
-    (hS₂.submartingale_cadlagModifReal.isSpecialSemimartingale
-      fun ω ↦ isCadlag_cadlagModifReal ω).isSemimartingale
-  have hXT_cadlag (ω : Ω) : IsCadlag (fun t ↦ X (min t T) ω) :=
-    (hX_cadlag ω).comp_of_monotone_of_continuous (fun _ _ h ↦ min_le_min_right T h)
-      (continuous_id.min continuous_const)
-  refine hsm.of_indistinguishable
-    (fun t ↦ (hX.stronglyAdapted (min t T)).mono (𝓕.mono (min_le_left _ _))) hXT_cadlag ?_
-  have h_eq (t : ι) : (fun ω ↦ X (min t T) ω) =ᵐ[P] (-Z) t - (-Y) t := by
-    filter_upwards [hXYZ t] with ω hω
-    simp only [Pi.sub_apply, Pi.neg_apply, hω]
-    ring
-  filter_upwards [indistinguishable_rightContModifReal_sub hS₁.isRealQuasimartingale
-      hS₂.isRealQuasimartingale (fun ω ↦ (hXT_cadlag ω).isRightContinuous) fun t _ ↦ h_eq t,
-    cadlagModifReal_ae_eq_rightContModifReal hS₁.isRealQuasimartingale,
-    cadlagModifReal_ae_eq_rightContModifReal hS₂.isRealQuasimartingale] with ω hω h₁ h₂ t
-  simp only [Pi.sub_apply, h₁ t, h₂ t, hω t]
-
-/-- **A càdlàg real quasimartingale is a semimartingale.** -/
-theorem IsRealQuasimartingale.isSemimartingale (hX : IsRealQuasimartingale 𝓕 X P)
-    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P := by
-  by_cases h_max : ∃ m : ι, IsMax m
-  · -- stopping at the greatest element does not change the process
-    obtain ⟨m, hm⟩ := h_max
-    have h_eq : (fun t ω ↦ X (min t m) ω) = X := by
-      ext t ω
-      rw [min_eq_left ((le_total t m).elim id fun h ↦ hm h)]
-    simpa [h_eq] using hX.isSemimartingale_min hX_cadlag m
-  -- otherwise, localize along deterministic times tending to infinity
-  push Not at h_max
-  have : NoMaxOrder ι := ⟨fun a ↦ not_isMax_iff.1 (h_max a)⟩
-  obtain ⟨T, hT_mono, hT_tendsto⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
-  refine isSemimartingale_of_locally hX.stronglyAdapted hX_cadlag
-    ⟨fun n _ ↦ (T n : WithTop ι), ⟨⟨fun n ↦ isStoppingTime_const _ _,
-      ae_of_all _ fun _ ↦ WithTop.tendsto_coe_atTop.comp hT_tendsto⟩,
-      ae_of_all _ fun _ n m hnm ↦ WithTop.coe_le_coe.2 (hT_mono hnm)⟩, fun n ↦ ?_⟩
-  by_cases hTn : ⊥ < T n
-  · have h_eq : stoppedProcess (fun i ↦ {ω | (⊥ : WithTop ι) < (T n : WithTop ι)}.indicator (X i))
-        (fun _ ↦ (T n : WithTop ι)) = fun t ω ↦ X (min t (T n)) ω := by
-      have hlt : (⊥ : WithTop ι) < (T n : WithTop ι) := by
-        rw [← WithTop.coe_bot]
-        exact WithTop.coe_lt_coe.2 hTn
-      ext t ω
-      simp only [stoppedProcess, Set.indicator, Set.mem_ofPred_eq, hlt, ite_true,
-        ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe]
-    rw [h_eq]
-    exact hX.isSemimartingale_min hX_cadlag (T n)
-  · have h_eq : stoppedProcess (fun i ↦ {ω | (⊥ : WithTop ι) < (T n : WithTop ι)}.indicator (X i))
-        (fun _ ↦ (T n : WithTop ι)) = 0 := by
-      ext t ω
-      have : ¬ (⊥ : WithTop ι) < (T n : WithTop ι) := by
-        rwa [← WithTop.coe_bot, WithTop.coe_lt_coe]
-      simp [stoppedProcess, this]
-    rw [h_eq]
-    exact isLocalMartingale_zero.isSemimartingale (stronglyAdapted_zero ℝ 𝓕)
-      fun _ ↦ IsCadlag.const
-
-end Quasimartingale
-
-section Examples
-
-open scoped NNReal
-
-variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-
-example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℕ → Ω → ℝ}
-    (hX : IsRealQuasimartingale 𝓕 X P) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P :=
-  hX.isSemimartingale hX_cadlag
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℝ≥0 → Ω → ℝ}
-    (hX : IsRealQuasimartingale 𝓕 X P) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
-    IsSemimartingale X 𝓕 P :=
-  hX.isSemimartingale hX_cadlag
-
-end Examples
+end Indistinguishable
 
 end ProbabilityTheory

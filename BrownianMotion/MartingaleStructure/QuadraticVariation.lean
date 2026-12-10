@@ -608,6 +608,17 @@ theorem IsSquareIntegrable.lintegral_iSup_lt_le_quadVariation (hM : IsSquareInte
 
 end QuadVariation
 
+/-- The sum of the squared jumps of a path with left limits is invariant under composition with a
+linear isometry. -/
+lemma jumpSqSum_linearIsometry_comp {ι Ω E E' : Type*} [ConditionallyCompleteLinearOrderBot ι]
+    [TopologicalSpace ι] [OrderTopology ι] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup E'] [NormedSpace ℝ E'] (L : E →ₗᵢ[ℝ] E') {X : ι → Ω → E} {ω : Ω}
+    (hX : ∀ t, ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) (t : ι) :
+    jumpSqSum (fun t ω ↦ L (X t ω)) t ω = jumpSqSum X t ω := by
+  simp only [jumpSqSum]
+  refine tsum_congr fun s ↦ ?_
+  rw [jump_comp_of_continuous L.continuous (hX s), ← map_sub, sub_sub_cancel, L.eNorm_map]
+
 end ProbabilityTheory
 
 section Examples

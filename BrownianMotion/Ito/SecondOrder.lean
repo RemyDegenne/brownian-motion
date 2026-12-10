@@ -35,6 +35,9 @@ the stochastic integral and by the first statement.
 * `IsSemimartingale.tendstoInMeasure_sum_partitionIic`: convergence of the first-order sums.
 * `IsSemimartingale.tendstoInMeasure_sum_mul_sub_inner`: the cross terms vanish in the limit.
 * `IsSemimartingale.tendstoInMeasure_sum_mul_sq`: convergence of the second-order sums.
+* `stieltjesIntegral_apply_eq_sum`, `stieltjesIntegral_mul_eq_setIntegral_stieltjesMeasureOfMono`:
+  pathwise identities between Stieltjes integrals, from the uniqueness of the limits of the
+  Riemann sums.
 
 ## References
 
@@ -298,6 +301,46 @@ lemma tendsto_stieltjesIntegral_of_tendsto_eVariationOn (B : E →L[ℝ] F →L[
   refine squeeze_zero (fun _ ↦ norm_nonneg _) h_le ?_
   have := ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp hvar).const_mul (C * ‖B‖)
   simpa using this
+
+omit [CompleteSpace F] [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G] in
+/-- **Stieltjes integrals against finite combinations of linear forms**: for an integrator
+`a = ∑ k, c k • ε k` with values in `E →L[ℝ] ℝ`, a combination of fixed linear forms `ε k` with real
+coefficients of locally bounded variation, and a càdlàg integrand `y`,
+`∫_{(⊥, t]} y₋ da = ∑ k ∫_{(⊥, t]} (ε k ∘ y)₋ dc k`. -/
+lemma stieltjesIntegral_apply_eq_sum {κ : Type*} [Fintype κ] {a : ι → E →L[ℝ] ℝ}
+    (ha_bv : LocallyBoundedVariationOn a Set.univ) (ha_rc : IsRightContinuous a)
+    {c : κ → ι → ℝ} (hc_bv : ∀ k, LocallyBoundedVariationOn (c k) Set.univ)
+    (hc_rc : ∀ k, IsRightContinuous (c k)) {ε : κ → E →L[ℝ] ℝ}
+    (ha : ∀ s, a s = ∑ k, c k s • ε k) (hy : IsCadlag y) (t : ι) :
+    stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ) (fun s ↦ y s - Δ y s) a t
+      = ∑ k, stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ)
+          (fun s ↦ ε k (y s) - Δ (fun s ↦ ε k (y s)) s) (c k) t := by
+  have h_lhs := tendsto_sum_sub_leftStep_partitionIic_stieltjesIntegral
+    (ContinuousLinearMap.apply ℝ ℝ) ha_bv ha_rc hy t
+  have h_rhs := tendsto_finsetSum Finset.univ fun k _ ↦
+    tendsto_sum_sub_leftStep_partitionIic_stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ)
+      (hc_bv k) (hc_rc k) (hy.continuous_comp (ε k).continuous) t
+  refine tendsto_nhds_unique h_lhs (h_rhs.congr fun n ↦ ?_)
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun d _ ↦ ?_
+  simp only [ha, ContinuousLinearMap.apply_apply, ← Finset.sum_sub_distrib, _root_.sum_apply,
+    _root_.sub_apply, _root_.smul_apply, smul_eq_mul,
+    ContinuousLinearMap.mul_apply', Function.comp_apply]
+  refine Finset.sum_congr rfl fun k _ ↦ ?_
+  ring
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] [CompleteSpace F] [NormedAddCommGroup G]
+  [NormedSpace ℝ G] [CompleteSpace G] in
+/-- For an increasing right-continuous real function `g` and a càdlàg integrand `y`, the Stieltjes
+integral `∫_{(⊥, t]} y₋ dg` is the integral of `y₋` with respect to the Stieltjes measure of `g`. -/
+lemma stieltjesIntegral_mul_eq_setIntegral_stieltjesMeasureOfMono {g y : ι → ℝ} (hg : Monotone g)
+    (hg_rc : IsRightContinuous g) (hy : IsCadlag y) (t : ι) :
+    stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ↦ y s - Δ y s) g t
+      = ∫ s in Set.Ioc ⊥ t, (y s - Δ y s) ∂(stieltjesMeasureOfMono g) := by
+  refine tendsto_nhds_unique (tendsto_sum_sub_leftStep_partitionIic_stieltjesIntegral
+    (ContinuousLinearMap.mul ℝ ℝ) ((hg.monotoneOn _).locallyBoundedVariationOn) hg_rc hy t) ?_
+  simpa only [ContinuousLinearMap.mul_apply'] using
+    tendsto_sum_mul_sub_leftStep_partitionIic hg hg_rc hy t
 
 end RiemannStieltjesSigned
 

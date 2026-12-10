@@ -179,3 +179,9 @@ lemma eVariationOn_eq_comp_val_of_dense_Iio [OrderTopology ι] {s : Set ι} {t :
   congr
 
 end SecondCountableTopology
+
+/-- The variation of a function is invariant under composition with an isometry. -/
+lemma Isometry.eVariationOn_comp {α E E' : Type*} [LinearOrder α] [PseudoEMetricSpace E]
+    [PseudoEMetricSpace E'] {g : E → E'} (hg : Isometry g) (f : α → E) (s : Set α) :
+    eVariationOn (g ∘ f) s = eVariationOn f s := by
+  simp only [eVariationOn, Function.comp_apply, hg.edist_eq]

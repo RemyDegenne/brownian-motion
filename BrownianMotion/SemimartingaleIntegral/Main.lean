@@ -11,14 +11,22 @@ public import BrownianMotion.Integral.Stopping
 public import BrownianMotion.MartingaleStructure.Decomposition
 public import BrownianMotion.SemimartingaleIntegral.IsSemimartingale
 
-/-! # The stochastic integral against Hilbert-valued semimartingales
+/-! # The integral with respect to control processes against semimartingales
 
-This file collects the main properties of the stochastic integral `stochIntegral B V X 𝓕 P`
-against a semimartingale `X` with values in a Hilbert space `F`, for a continuous bilinear map
-`B : E →L[ℝ] F →L[ℝ] G` into a Hilbert space `G` (Métivier, §23-26). Every such semimartingale has
-a decomposition `X = X_⊥ + N + A` whose local martingale part `N` is locally square integrable
-(`ProbabilityTheory.IsSemimartingale.exists_isLocallySquareIntegrable`, a consequence of the
-fundamental theorem of local martingales), which gives a control process of `X`.
+This file collects the main properties of the integral `stochIntegral B V X 𝓕 P` with respect to
+control processes against a semimartingale `X` with values in a Hilbert space `F`, for a continuous
+bilinear map `B : E →L[ℝ] F →L[ℝ] G` into a Hilbert space `G` (Métivier, §23-26). Every such
+semimartingale has a decomposition `X = X_⊥ + N + A` whose local martingale part `N` is locally
+square integrable (`ProbabilityTheory.IsSemimartingale.exists_isLocallySquareIntegrable`, a
+consequence of the fundamental theorem of local martingales), which gives a control process of `X`.
+
+The stochastic integral of the library is `ProbabilityTheory.semimartIntegral B V X 𝓕 P`
+(notation `V ●[B; 𝓕, P] X`, `SemimartingaleIntegral/Integral.lean`), defined on the larger class
+`L(X)` of the processes whose truncations have integrals converging in the Émery topology. It is
+built from the integral for a decomposition `X = X_⊥ + N + A`
+(`ProbabilityTheory.decompositionIntegral`, `SemimartingaleIntegral/MaximalClass.lean`), itself
+built from `stochIntegral` and the pathwise Stieltjes integral. All agree on the locally bounded
+predictable processes (`IsSemimartingale.semimartIntegral_eq_stochIntegral_of_bddAbove`).
 
 ## Main statements
 

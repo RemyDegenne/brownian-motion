@@ -134,6 +134,11 @@ lemma jumpSqSumReal_nonneg (t : ι) (ω : Ω) : 0 ≤ jumpSqSumReal M t ω := by
     exact ENNReal.toReal_nonneg
   · rw [jumpSqSumReal_of_not h]
 
+/-- A process which is constant in time has no jumps. -/
+@[simp]
+lemma jumpSqSumReal_const (c : Ω → F) (t : ι) (ω : Ω) : jumpSqSumReal (fun _ ↦ c) t ω = 0 := by
+  simp [jumpSqSumReal, jumpSqSum, jump_const]
+
 omit [TopologicalSpace ι] [OrderTopology ι] in
 lemma monotone_jumpSqSumReal (ω : Ω) : Monotone (jumpSqSumReal M · ω) := by
   intro s t hst
@@ -726,6 +731,18 @@ theorem IsLocallySquareIntegrable.isControlProcess (hM : IsLocallySquareIntegrab
         ring
 
 end Hilbert
+
+/-- The real sum of the squared jumps of a path with left limits is invariant under composition
+with a linear isometry. -/
+lemma jumpSqSumReal_linearIsometry_comp {ι Ω E E' : Type*} [ConditionallyCompleteLinearOrderBot ι]
+    [TopologicalSpace ι] [OrderTopology ι] [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [NormedAddCommGroup E'] [NormedSpace ℝ E'] (L : E →ₗᵢ[ℝ] E') {X : ι → Ω → E} {ω : Ω}
+    (hX : ∀ t, ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) (t : ι) :
+    jumpSqSumReal (fun t ω ↦ L (X t ω)) t ω = jumpSqSumReal X t ω := by
+  have h (s : ι) := jumpSqSum_linearIsometry_comp L hX s
+  by_cases h' : ∀ s, jumpSqSum X s ω ≠ ∞
+  · rw [jumpSqSumReal_of_ne_top h', jumpSqSumReal_of_ne_top (fun s ↦ by rw [h]; exact h' s), h]
+  · rw [jumpSqSumReal_of_not h', jumpSqSumReal_of_not fun h'' ↦ h' fun s ↦ by rw [← h]; exact h'' s]
 
 end ProbabilityTheory
 

@@ -44,13 +44,9 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   [𝓕.IsComplete P] [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   {X : ι → Ω → F}
 
-/-- **Itô's formula in infinite dimension** (Métivier, 27.2): let `X` be a semimartingale with
-values in a Hilbert space `F` and `f : F → ℝ` a function of class `C²` whose second derivative
-extends to a continuous map `Φ` with values in the continuous linear forms on the Hilbert–Schmidt
-tensor square `F ⊗₂ F`. Then for every `t`, almost surely,
-`f (X_t) = f (X_⊥) + ∫_{(⊥, t]} Df (X₋) dX + ½ ∫_{(⊥, t]} Φ (X₋) d[[X]]
-  + ∑_{s ≤ t} (f (X_s) - f (X_{s-}) - Df (X_{s-}) ΔX_s - ½ D²f (X_{s-}) (ΔX_s, ΔX_s))`. -/
-theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt (hX : IsSemimartingale X 𝓕 P)
+/-- Version of `IsSemimartingale.ae_itoFormula_of_hilbertSchmidt` for the integral with respect to
+control processes, `stochIntegral`. -/
+theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_stochIntegral (hX : IsSemimartingale X 𝓕 P)
     {f : F → ℝ} (hf : ContDiff ℝ 2 f) {Φ : F → HSTensor F →L[ℝ] ℝ} (hΦ : Continuous Φ)
     (hΦf : ∀ x u v, Φ x (tmulCompletionL F u v) = fderiv ℝ (fderiv ℝ f) x u v) (t : ι) :
     ∀ᵐ ω ∂P, f (X t ω) = f (X ⊥ ω)
@@ -160,12 +156,33 @@ theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt (hX : IsSemimartingale 
   rw [hJ] at hω
   linarith
 
-/-- **Itô's formula in infinite dimension, for all times at once** (Métivier, 27.2): under the
-assumptions of `IsSemimartingale.ae_itoFormula_of_hilbertSchmidt`, almost surely, for all `t`,
+/-- **Itô's formula in infinite dimension** (Métivier, 27.2): let `X` be a semimartingale with
+values in a Hilbert space `F` and `f : F → ℝ` a function of class `C²` whose second derivative
+extends to a continuous map `Φ` with values in the continuous linear forms on the Hilbert–Schmidt
+tensor square `F ⊗₂ F`. Then for every `t`, almost surely,
 `f (X_t) = f (X_⊥) + ∫_{(⊥, t]} Df (X₋) dX + ½ ∫_{(⊥, t]} Φ (X₋) d[[X]]
   + ∑_{s ≤ t} (f (X_s) - f (X_{s-}) - Df (X_{s-}) ΔX_s - ½ D²f (X_{s-}) (ΔX_s, ΔX_s))`. -/
-theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall (hX : IsSemimartingale X 𝓕 P)
+theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt (hX : IsSemimartingale X 𝓕 P)
     {f : F → ℝ} (hf : ContDiff ℝ 2 f) {Φ : F → HSTensor F →L[ℝ] ℝ} (hΦ : Continuous Φ)
+    (hΦf : ∀ x u v, Φ x (tmulCompletionL F u v) = fderiv ℝ (fderiv ℝ f) x u v) (t : ι) :
+    ∀ᵐ ω ∂P, f (X t ω) = f (X ⊥ ω)
+      + ((fun s ω ↦ fderiv ℝ f (leftLimProcess X s ω))
+          ●[(ContinuousLinearMap.apply ℝ ℝ).flip; 𝓕, P] X) t ω
+      + stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
+          (fun s ↦ Φ (leftLimProcess X s ω)) (semimartTensorQuadVariation X 𝓕 P · ω) t / 2
+      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
+          - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
+          - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
+  filter_upwards [hX.ae_itoFormula_of_hilbertSchmidt_stochIntegral hf hΦ hΦf t,
+    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.apply ℝ ℝ).flip
+      (hf.continuous_fderiv (by norm_num))).2] with ω h₁ h₂
+  rw [h₁, h₂ t]
+
+/-- Version of `IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall` for the integral with
+respect to control processes, `stochIntegral`. -/
+theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall_stochIntegral
+    (hX : IsSemimartingale X 𝓕 P) {f : F → ℝ} (hf : ContDiff ℝ 2 f)
+    {Φ : F → HSTensor F →L[ℝ] ℝ} (hΦ : Continuous Φ)
     (hΦf : ∀ x u v, Φ x (tmulCompletionL F u v) = fderiv ℝ (fderiv ℝ f) x u v) :
     ∀ᵐ ω ∂P, ∀ t, f (X t ω) = f (X ⊥ ω)
       + stochIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
@@ -185,7 +202,7 @@ theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall (hX : IsSemimart
       ‖r a c‖ ≤ ε * ‖c - a‖ ^ 2 := hf.norm_taylorRemainder_fderiv_le
   -- the formula holds almost surely at all the times of the countable dense set
   have h_dense := (ae_ball_iff (denseSet_countable ι)).2 fun d _ ↦
-    hX.ae_itoFormula_of_hilbertSchmidt hf hΦ hΦf d
+    hX.ae_itoFormula_of_hilbertSchmidt_stochIntegral hf hΦ hΦf d
   -- the stochastic integral has càdlàg paths
   set Y₁ : ι → Ω → F →L[ℝ] ℝ := fun s ω ↦ fderiv ℝ f (X s ω)
   have hY₁ : StronglyAdapted 𝓕 Y₁ := fun s ↦ hD1.comp_stronglyMeasurable (hX.stronglyAdapted s)
@@ -232,5 +249,25 @@ theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall (hX : IsSemimart
   intro t
   exact eq_of_forall_mem_denseSet (g := R)
     (fun t ↦ ((hX.isCadlag ω).continuous_comp hf0).isRightContinuous t) hR hd t
+
+/-- **Itô's formula in infinite dimension, for all times at once** (Métivier, 27.2): under the
+assumptions of `IsSemimartingale.ae_itoFormula_of_hilbertSchmidt`, almost surely, for all `t`,
+`f (X_t) = f (X_⊥) + ∫_{(⊥, t]} Df (X₋) dX + ½ ∫_{(⊥, t]} Φ (X₋) d[[X]]
+  + ∑_{s ≤ t} (f (X_s) - f (X_{s-}) - Df (X_{s-}) ΔX_s - ½ D²f (X_{s-}) (ΔX_s, ΔX_s))`. -/
+theorem IsSemimartingale.ae_itoFormula_of_hilbertSchmidt_forall (hX : IsSemimartingale X 𝓕 P)
+    {f : F → ℝ} (hf : ContDiff ℝ 2 f) {Φ : F → HSTensor F →L[ℝ] ℝ} (hΦ : Continuous Φ)
+    (hΦf : ∀ x u v, Φ x (tmulCompletionL F u v) = fderiv ℝ (fderiv ℝ f) x u v) :
+    ∀ᵐ ω ∂P, ∀ t, f (X t ω) = f (X ⊥ ω)
+      + ((fun s ω ↦ fderiv ℝ f (leftLimProcess X s ω))
+          ●[(ContinuousLinearMap.apply ℝ ℝ).flip; 𝓕, P] X) t ω
+      + stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
+          (fun s ↦ Φ (leftLimProcess X s ω)) (semimartTensorQuadVariation X 𝓕 P · ω) t / 2
+      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
+          - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
+          - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
+  filter_upwards [hX.ae_itoFormula_of_hilbertSchmidt_forall_stochIntegral hf hΦ hΦf,
+    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.apply ℝ ℝ).flip
+      (hf.continuous_fderiv (by norm_num))).2] with ω h₁ h₂ t
+  rw [h₁ t, h₂ t]
 
 end ProbabilityTheory

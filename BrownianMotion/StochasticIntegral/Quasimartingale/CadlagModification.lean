@@ -166,19 +166,19 @@ section OrderBot
 
 variable [OrderBot ι]
 
-lemma ae_mem_regularitySet [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma ae_mem_regularitySet [IsFiniteMeasure μ] (hX : IsQuasimartingale 𝓕 X μ)
     {T : Set ι} (hT : T.Countable) (d : ι) (hdT : d ∈ T) :
     ∀ᵐ ω ∂μ, ω ∈ regularitySet T X d := by
   filter_upwards [measure_all_infiniteAlt hX hT hT, ae_exists_bound'' hX hT d] with ω hω1 hω2
   exact ⟨fun q r hqr ↦ hω1 d hdT q r (mod_cast hqr), hω2⟩
 
-lemma ae_mem_all_regularitySet [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma ae_mem_all_regularitySet [IsFiniteMeasure μ] (hX : IsQuasimartingale 𝓕 X μ)
     {T T' : Set ι} (hT : T.Countable) (hT' : T'.Countable) :
     ∀ᵐ ω ∂μ, ∀ d ∈ T', ω ∈ regularitySet T X d := by
   filter_upwards [measure_all_infiniteAlt hX hT hT', ae_exists_bound hX hT hT'] with ω hω1 hω2 d hdT
   exact ⟨fun q r hqr ↦ hω1 d hdT q r (mod_cast hqr), hω2 d hdT⟩
 
-lemma measurableSet_altSet (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma measurableSet_altSet (hX : IsQuasimartingale 𝓕 X μ)
     (d : ι) (F : Finset ι) (hF : ∀ i ∈ F, i ≤ d) {q r : ℚ} (_hqr : q < r) (m : ℕ) :
     MeasurableSet[𝓕 d] (altSet X F q r m) := by
   have hXmeas : ∀ s ∈ F, Measurable[𝓕 d] (X s) := fun s hs ↦
@@ -216,7 +216,7 @@ lemma measurableSet_altSet (hX : IsRealQuasimartingale 𝓕 X μ)
   · exact hXmeas _ (hgF ⟨2 * (i : ℕ), by lia⟩) measurableSet_Iic
   · exact hXmeas _ (hgF ⟨2 * (i : ℕ) + 1, by lia⟩) measurableSet_Ici
 
-lemma measurableSet_infiniteAlt (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma measurableSet_infiniteAlt (hX : IsQuasimartingale 𝓕 X μ)
     {T : Set ι} (hT : T.Countable) (d : ι) {q r : ℚ} (hqr : q < r) :
     MeasurableSet[𝓕 d] (infiniteAlt T d X q r) := by
   unfold infiniteAlt
@@ -229,7 +229,7 @@ lemma measurableSet_infiniteAlt (hX : IsRealQuasimartingale 𝓕 X μ)
     intro i hi
     exact hF.2 hi
 
-lemma measurableSet_regularitySet (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma measurableSet_regularitySet (hX : IsQuasimartingale 𝓕 X μ)
     {T : Set ι} (hT : T.Countable) (d : ι) :
     MeasurableSet[𝓕 d] (regularitySet T X d) := by
   suffices MeasurableSet[𝓕 d]
@@ -661,26 +661,26 @@ variable [OrderBot ι]
 /-- Almost surely, `ω` belongs to `regularitySet T X d` for all `d ∈ T` and all `d` isolated on
 the right. -/
 lemma ae_mem_all_regularitySet_union_nhdsGT_eq_bot [SecondCountableTopology ι] [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ) (hT : T.Countable) :
+    (hX : IsQuasimartingale 𝓕 X μ) (hT : T.Countable) :
     ∀ᵐ ω ∂μ, ∀ d ∈ T ∪ {s | 𝓝[>] s = ⊥}, ω ∈ regularitySet T X d :=
   ae_mem_all_regularitySet hX hT (hT.union countable_setOfPred_isolated_right)
 
-lemma IsRealQuasimartingale.ae_mem_regularitySetRight [SecondCountableTopology ι]
-    [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma IsQuasimartingale.ae_mem_regularitySetRight [SecondCountableTopology ι]
+    [IsFiniteMeasure μ] (hX : IsQuasimartingale 𝓕 X μ)
     (hT : T.Countable) (hTcof : ∀ x, ¬ IsMax x → ∃ s ∈ T, x < s) :
     ∀ᵐ ω ∂μ, ∀ d, ω ∈ regularitySetRight T (regularitySet T X) d :=
   ProbabilityTheory.ae_mem_regularitySetRight
     (ae_mem_all_regularitySet_union_nhdsGT_eq_bot hX hT) hTcof
 
 lemma ae_right_limit [SecondCountableTopology ι] [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     (hT : T.Countable) (hTcof : ∀ x, ¬ IsMax x → ∃ d ∈ T, x < d) :
     ∀ᵐ ω ∂μ, ∀ x, ∃ l, Tendsto (X · ω) (𝓝[T ∩ Set.Ioi x] x) (𝓝 l) := by
   filter_upwards [hX.ae_mem_regularitySetRight hT hTcof] with ω hω x
   exact isRegularityFamily_regularitySet.right_limit_of_mem_regularitySetRight (hω x) le_rfl
 
 lemma ae_left_limit [SecondCountableTopology ι] [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     {T : Set ι} (hT : T.Countable) (hTcof : ∀ x, ¬ IsMax x → ∃ d ∈ T, x ≤ d) :
     ∀ᵐ ω ∂μ, ∀ x, ∃ l, Tendsto (X · ω) (𝓝[T ∩ Set.Iio x] x) (𝓝 l) := by
   filter_upwards [ae_mem_all_regularitySet_union_nhdsGT_eq_bot hX hT] with ω hω
@@ -694,7 +694,7 @@ lemma ae_left_limit [SecondCountableTopology ι] [IsFiniteMeasure μ]
 /-- The set of points where the right limit along a countable dense set `T` disagrees with `X` is
 countable. -/
 lemma countable_not_rightLimWithin_ae_eq [SecondCountableTopology ι] [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     {T : Set ι} (hTc : T.Countable) (hTd : Dense T) :
     {t | ¬ (fun ω ↦ rightLimWithin (X · ω) T t) =ᵐ[μ] X t}.Countable := by
   -- every dense set is cofinal among non-maximal elements
@@ -1258,17 +1258,17 @@ lemma continuousWithinAt_rightContModifReal (x : ι) (ω : Ω) :
 
 variable [OrderBot ι]
 
-lemma measurable_rightContModifReal (hX : IsRealQuasimartingale 𝓕 X μ) (t : ι) :
+lemma measurable_rightContModifReal (hX : IsQuasimartingale 𝓕 X μ) (t : ι) :
     Measurable (rightContModifReal X t) :=
   (stronglyMeasurable_rightContModifOf isRegularityFamily_regularitySet hX.stronglyAdapted
     (measurableSet_regularitySet hX countable_regularityTimes) t).measurable
 
-lemma stronglyAdapted_rightContModifReal [𝓕.IsRightContinuous] (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma stronglyAdapted_rightContModifReal [𝓕.IsRightContinuous] (hX : IsQuasimartingale 𝓕 X μ) :
     StronglyAdapted 𝓕 (rightContModifReal X) :=
   stronglyAdapted_rightContModifOf isRegularityFamily_regularitySet hX.stronglyAdapted
     (measurableSet_regularitySet hX countable_regularityTimes)
 
-lemma adapted_rightContModifReal [𝓕.IsRightContinuous] (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma adapted_rightContModifReal [𝓕.IsRightContinuous] (hX : IsQuasimartingale 𝓕 X μ) :
     Adapted 𝓕 (rightContModifReal X) :=
   fun t ↦ (stronglyAdapted_rightContModifReal hX t).measurable
 
@@ -1276,39 +1276,39 @@ variable [IsFiniteMeasure μ]
 
 /-- Almost surely, `ω` belongs to all the events used to define the modifications of a real
 quasimartingale. -/
-lemma IsRealQuasimartingale.ae_mem_regularitySetRight_regularityTimes
-    (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma IsQuasimartingale.ae_mem_regularitySetRight_regularityTimes
+    (hX : IsQuasimartingale 𝓕 X μ) :
     ∀ᵐ ω ∂μ, ∀ t,
       ω ∈ regularitySetRight (regularityTimes ι) (regularitySet (regularityTimes ι) X) t :=
   hX.ae_mem_regularitySetRight countable_regularityTimes
     fun _ ↦ dense_regularityTimes.exists_gt_of_not_isMax
 
-lemma rightContModifReal_ae_eq_of_rightLimWithin_ae_eq (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι}
+lemma rightContModifReal_ae_eq_of_rightLimWithin_ae_eq (hX : IsQuasimartingale 𝓕 X μ) {t : ι}
     (ht : (fun ω ↦ rightLimWithin (X · ω) (regularityTimes ι) t) =ᵐ[μ] X t) :
     rightContModifReal X t =ᵐ[μ] X t :=
   rightContModifOf_ae_eq_of_rightLimWithin_ae_eq hX.ae_mem_regularitySetRight_regularityTimes ht
 
 /-- At a time `t` which is isolated on the right, the right-continuous modification is a.e. equal
 to `X t`. -/
-lemma rightContModifReal_ae_eq_of_nhdsGT_eq_bot (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι}
+lemma rightContModifReal_ae_eq_of_nhdsGT_eq_bot (hX : IsQuasimartingale 𝓕 X μ) {t : ι}
     (ht : 𝓝[>] t = ⊥) :
     rightContModifReal X t =ᵐ[μ] X t :=
   rightContModifOf_ae_eq_of_nhdsGT_eq_bot hX.ae_mem_regularitySetRight_regularityTimes ht
 
 /-- At a maximal time `t`, the right-continuous modification is a.e. equal to `X t`. -/
-lemma rightContModifReal_ae_eq_of_isMax (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι} (ht : IsMax t) :
+lemma rightContModifReal_ae_eq_of_isMax (hX : IsQuasimartingale 𝓕 X μ) {t : ι} (ht : IsMax t) :
     rightContModifReal X t =ᵐ[μ] X t :=
   rightContModifReal_ae_eq_of_nhdsGT_eq_bot hX ht.nhdsGT_eq_bot
 
 /-- The set of points where the right modification of a real quasimartingale along
 a countable dense set `T` disagrees with `X` is countable. -/
-lemma countable_not_rightContModifReal_ae_eq (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma countable_not_rightContModifReal_ae_eq (hX : IsQuasimartingale 𝓕 X μ) :
     {t | ¬ rightContModifReal X t =ᵐ[μ] X t}.Countable := by
   refine (countable_not_rightLimWithin_ae_eq hX countable_regularityTimes
     dense_regularityTimes).mono fun t ht ↦ ?_
   exact fun hcon ↦ ht (rightContModifReal_ae_eq_of_rightLimWithin_ae_eq hX hcon)
 
-lemma rightContModifReal_ae_eq_of_tendstoInMeasure (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma rightContModifReal_ae_eq_of_tendstoInMeasure (hX : IsQuasimartingale 𝓕 X μ)
     (t : ι) (hXRC : TendstoInMeasure μ X (𝓝[>] t) (X t)) :
     rightContModifReal X t =ᵐ[μ] X t :=
   rightContModifOf_ae_eq_of_tendstoInMeasure hX.ae_mem_regularitySetRight_regularityTimes
@@ -1356,23 +1356,23 @@ theorem isCadlag_cadlagModifReal (ω : Ω) : IsCadlag (cadlagModifReal X · ω) 
 
 variable [OrderBot ι]
 
-lemma measurable_cadlagModifReal (hX : IsRealQuasimartingale 𝓕 X μ) (t : ι) :
+lemma measurable_cadlagModifReal (hX : IsQuasimartingale 𝓕 X μ) (t : ι) :
     Measurable (cadlagModifReal X t) :=
   (stronglyMeasurable_cadlagModifOf isRegularityFamily_regularitySet hX.stronglyAdapted
     (measurableSet_regularitySet hX countable_regularityTimes) t).measurable
 
 variable [IsFiniteMeasure μ]
 
-lemma cadlagModifReal_ae_eq_rightContModifReal (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma cadlagModifReal_ae_eq_rightContModifReal (hX : IsQuasimartingale 𝓕 X μ) :
     ∀ᵐ ω ∂μ, ∀ t, cadlagModifReal X t ω = rightContModifReal X t ω :=
   cadlagModifOf_ae_eq_rightContModifOf hX.ae_mem_regularitySetRight_regularityTimes
 
-lemma cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι}
+lemma cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq (hX : IsQuasimartingale 𝓕 X μ) {t : ι}
     (ht : rightContModifReal X t =ᵐ[μ] X t) :
     cadlagModifReal X t =ᵐ[μ] X t :=
   cadlagModifOf_ae_eq_of_rightContModifOf_ae_eq hX.ae_mem_regularitySetRight_regularityTimes ht
 
-lemma cadlagModifReal_ae_eq_of_rightLimWithin_ae_eq (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι}
+lemma cadlagModifReal_ae_eq_of_rightLimWithin_ae_eq (hX : IsQuasimartingale 𝓕 X μ) {t : ι}
     (ht : (fun ω ↦ rightLimWithin (X · ω) (regularityTimes ι) t) =ᵐ[μ] X t) :
     cadlagModifReal X t =ᵐ[μ] X t :=
   cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX
@@ -1380,39 +1380,39 @@ lemma cadlagModifReal_ae_eq_of_rightLimWithin_ae_eq (hX : IsRealQuasimartingale 
 
 /-- At a time `t` which is isolated on the right, the càdlàg modification is a.e. equal to
 `X t`. -/
-lemma cadlagModifReal_ae_eq_of_nhdsGT_eq_bot (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι}
+lemma cadlagModifReal_ae_eq_of_nhdsGT_eq_bot (hX : IsQuasimartingale 𝓕 X μ) {t : ι}
     (ht : 𝓝[>] t = ⊥) :
     cadlagModifReal X t =ᵐ[μ] X t :=
   cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX
     (rightContModifReal_ae_eq_of_nhdsGT_eq_bot hX ht)
 
 /-- At a maximal time `t`, the càdlàg modification is a.e. equal to `X t`. -/
-lemma cadlagModifReal_ae_eq_of_isMax (hX : IsRealQuasimartingale 𝓕 X μ) {t : ι} (ht : IsMax t) :
+lemma cadlagModifReal_ae_eq_of_isMax (hX : IsQuasimartingale 𝓕 X μ) {t : ι} (ht : IsMax t) :
     cadlagModifReal X t =ᵐ[μ] X t :=
   cadlagModifReal_ae_eq_of_nhdsGT_eq_bot hX ht.nhdsGT_eq_bot
 
 /-- The set of points where the cadlag modification of a real quasimartingale along
 a countable dense set `T` disagrees with `X` is countable. -/
-lemma countable_not_cadlagModifReal_ae_eq (hX : IsRealQuasimartingale 𝓕 X μ) :
+lemma countable_not_cadlagModifReal_ae_eq (hX : IsQuasimartingale 𝓕 X μ) :
     {t | ¬ cadlagModifReal X t =ᵐ[μ] X t}.Countable :=
   (countable_not_rightContModifReal_ae_eq hX).mono (s₂ := {t | ¬ rightContModifReal X t =ᵐ[μ] X t})
     fun _ ht hcon ↦ ht (cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX hcon)
 
-lemma cadlagModifReal_ae_eq_of_tendstoInMeasure (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma cadlagModifReal_ae_eq_of_tendstoInMeasure (hX : IsQuasimartingale 𝓕 X μ)
     (t : ι) (hXRC : TendstoInMeasure μ X (𝓝[>] t) (X t)) :
     cadlagModifReal X t =ᵐ[μ] X t :=
   cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX
     (rightContModifReal_ae_eq_of_tendstoInMeasure hX t hXRC)
 
 lemma stronglyAdapted_cadlagModifReal [𝓕.IsRightContinuous] [𝓕.IsComplete μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ) :
+    (hX : IsQuasimartingale 𝓕 X μ) :
     StronglyAdapted 𝓕 (cadlagModifReal X) :=
   stronglyAdapted_cadlagModifOf isRegularityFamily_regularitySet hX.stronglyAdapted
     (measurableSet_regularitySet hX countable_regularityTimes)
     hX.ae_mem_regularitySetRight_regularityTimes
 
 lemma adapted_cadlagModifReal [𝓕.IsRightContinuous] [𝓕.IsComplete μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ) :
+    (hX : IsQuasimartingale 𝓕 X μ) :
     Adapted 𝓕 (cadlagModifReal X) :=
   fun t ↦ (stronglyAdapted_cadlagModifReal hX t).measurable
 
@@ -1432,7 +1432,7 @@ variable [SecondCountableTopology ι] [OrderBot ι] [IsFiniteMeasure μ] {X : ι
 
 /-- If `t` is not isolated on the right, there is a sequence of times `w n ∈ (t, u]` tending to `t`
 along which a quasimartingale `X` converges almost surely to `rightContModifReal X t`. -/
-lemma exists_seq_tendsto_rightContModifReal (hX : IsRealQuasimartingale 𝓕 X μ) {t u : ι}
+lemma exists_seq_tendsto_rightContModifReal (hX : IsQuasimartingale 𝓕 X μ) {t u : ι}
     [(𝓝[>] t).NeBot] (htu : t < u) :
     ∃ w : ℕ → ι, (∀ n, t < w n) ∧ (∀ n, w n ≤ u) ∧ Tendsto w atTop (𝓝[>] t) ∧
       ∀ᵐ ω ∂μ, Tendsto (fun n ↦ X (w n) ω) atTop (𝓝 (rightContModifReal X t ω)) :=
@@ -1444,16 +1444,16 @@ filtration is a modification. -/
 theorem _root_.MeasureTheory.Martingale.rightContModifReal_ae_eq [𝓕.IsRightContinuous]
     (hX : Martingale X 𝓕 μ) (t : ι) :
     rightContModifReal X t =ᵐ[μ] X t :=
-  hX.rightContModifOf_ae_eq hX.isRealQuasimartingale.ae_mem_regularitySetRight_regularityTimes
+  hX.rightContModifOf_ae_eq hX.isQuasimartingale.ae_mem_regularitySetRight_regularityTimes
     isRegularityFamily_regularitySet
-    (measurableSet_regularitySet hX.isRealQuasimartingale countable_regularityTimes) t
+    (measurableSet_regularitySet hX.isQuasimartingale countable_regularityTimes) t
 
 /-- The càdlàg modification of a martingale with respect to a right-continuous filtration is a
 modification. -/
 theorem _root_.MeasureTheory.Martingale.cadlagModifReal_ae_eq [𝓕.IsRightContinuous]
     (hX : Martingale X 𝓕 μ) (t : ι) :
     cadlagModifReal X t =ᵐ[μ] X t :=
-  cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX.isRealQuasimartingale
+  cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX.isQuasimartingale
     (hX.rightContModifReal_ae_eq t)
 
 /-- The right-continuous modification of a submartingale with respect to a right-continuous
@@ -1462,7 +1462,7 @@ theorem _root_.MeasureTheory.Submartingale.rightContModifReal_ae_eq [𝓕.IsRigh
     (hX : Submartingale X 𝓕 μ) (t : ι)
     (hXRC : Tendsto (fun s ↦ μ[X s]) (𝓝[>] t) (𝓝 (μ[X t]))) :
     rightContModifReal X t =ᵐ[μ] X t := by
-  have hXq : IsRealQuasimartingale 𝓕 X μ := hX.isRealQuasimartingale
+  have hXq : IsQuasimartingale 𝓕 X μ := hX.isQuasimartingale
   -- if `t` is isolated on the right, the right limit is `X t`
   rcases (𝓝[>] t).eq_or_neBot with ht | ht
   · exact rightContModifReal_ae_eq_of_nhdsGT_eq_bot hXq ht
@@ -1531,7 +1531,7 @@ theorem _root_.MeasureTheory.Submartingale.cadlagModifReal_ae_eq [𝓕.IsRightCo
     (hX : Submartingale X 𝓕 μ) (t : ι)
     (hXRC : Tendsto (fun s ↦ μ[X s]) (𝓝[>] t) (𝓝 (μ[X t]))) :
     cadlagModifReal X t =ᵐ[μ] X t :=
-  cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX.isRealQuasimartingale
+  cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX.isQuasimartingale
     (hX.rightContModifReal_ae_eq t hXRC)
 
 end Modification

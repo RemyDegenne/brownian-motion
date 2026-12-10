@@ -60,6 +60,13 @@ lemma isLocallySquareIntegrable_const_of_stronglyMeasurable {f : Ω → E}
   rw [iSup_const]
   exact h_memLp.eLpNorm_lt_top
 
+/-- The predictable quadratic variation of the zero process vanishes. -/
+lemma ae_predQuadVariation_zero : ∀ᵐ ω ∂P, ∀ t, predQuadVariation (0 : ι → Ω → E) P 𝓕 t ω = 0 := by
+  have h0 : IsLocallySquareIntegrable (0 : ι → Ω → E) 𝓕 P :=
+    isLocallySquareIntegrable_const_of_stronglyMeasurable (f := 0) stronglyMeasurable_zero
+  filter_upwards [predQuadVariation_const_smul h0 (fun _ ↦ IsCadlag.const) 0] with ω hω t
+  simpa using hω t
+
 omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   [Approximable 𝓕 P] [CompleteSpace E] [IsFiniteMeasure P] [OrderTopology ι] [NormedSpace ℝ E] in
 omit [TopologicalSpace ι] in

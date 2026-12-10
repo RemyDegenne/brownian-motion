@@ -85,3 +85,9 @@ lemma ContinuousLinearMap.lsmul_flip_self {𝕜 : Type*} [NontriviallyNormedFiel
     (ContinuousLinearMap.lsmul 𝕜 𝕜 : 𝕜 →L[𝕜] 𝕜 →L[𝕜] 𝕜).flip = ContinuousLinearMap.lsmul 𝕜 𝕜 := by
   ext
   simp
+
+/-- On a field, scalar multiplication is multiplication. -/
+lemma ContinuousLinearMap.lsmul_self_eq_mul {𝕜 : Type*} [NontriviallyNormedField 𝕜] :
+    (ContinuousLinearMap.lsmul 𝕜 𝕜 : 𝕜 →L[𝕜] 𝕜 →L[𝕜] 𝕜) = ContinuousLinearMap.mul 𝕜 𝕜 := by
+  ext
+  simp

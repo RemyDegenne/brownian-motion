@@ -942,6 +942,12 @@ noncomputable def semimartTraceQuadVariation (X : ι → Ω → F) (𝓕 : Filtr
   fun t ω ↦ limUnder atTop fun N ↦
     semimartTensorQuadVariationOn (approxSubspaces X N) X 𝓕 P t ω
 
+@[simp]
+lemma semimartTraceQuadVariation_bot : semimartTraceQuadVariation X 𝓕 P ⊥ = 0 := by
+  ext ω : 1
+  simp only [semimartTraceQuadVariation, semimartTensorQuadVariationOn_bot, Pi.zero_apply]
+  exact tendsto_const_nhds.limUnder_eq
+
 variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [CompleteSpace F]
 
 /-- **Construction of the trace-class tensor quadratic variation**: almost surely, the compressions

@@ -39,6 +39,9 @@ integral, for the seminorms given by the right-hand side.
 * `ProbabilityTheory.measurable_iSup_lt`, `ProbabilityTheory.aemeasurable_iSup_lt`: the supremum
   over `t < τ` of a process with (almost surely) right-continuous paths is (almost everywhere)
   measurable.
+* `ProbabilityTheory.IsControlProcess.comp_left`,
+  `ProbabilityTheory.IsControlProcess.continuousLinearMap_comp`: control processes for integrands
+  mapped by a contraction, and for the image of the integrator by a linear map of norm at most `1`.
 
 ## Implementation notes
 
@@ -567,6 +570,46 @@ lemma neg (hA : IsControlProcess B X A 𝓕 P) : IsControlProcess B (-X) A 𝓕 
   have h := hA.smul (-1)
   simp only [abs_neg, abs_one, one_mul, neg_smul, one_smul] at h
   exact h
+
+/-- **Change of integrands**: for a control process `A` of `X` for the bilinear map `B` and a
+continuous linear map `L` with `‖L e‖ ≤ ‖e‖`, `A` is a control process of `X` for `B ∘ L`. -/
+lemma comp_left {E' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E']
+    (hA : IsControlProcess B X A 𝓕 P) (L : E' →L[ℝ] E) (hL : ∀ e, ‖L e‖ ≤ ‖e‖) :
+    IsControlProcess (B.comp L) X A 𝓕 P where
+  adapted := hA.adapted
+  nonneg := hA.nonneg
+  monotone := hA.monotone
+  isRightContinuous := hA.isRightContinuous
+  lintegral_iSup_le := fun V {τ} hτ ↦ by
+    have h := hA.lintegral_iSup_le (V.map L) hτ
+    rw [SimpleProcess.integral_map] at h
+    refine h.trans (lintegral_mono fun ω ↦ mul_le_mul' le_rfl (lintegral_mono fun s ↦ ?_))
+    gcongr
+    rw [SimpleProcess.coe_map, ← ofReal_norm, ← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal (hL _)
+
+/-- **Control processes of the image by a linear map of norm at most `1`**: a control process of
+`X` for the real integrands is a control process of `L ∘ X`. -/
+lemma continuousLinearMap_comp {F' : Type*} [NormedAddCommGroup F'] [NormedSpace ℝ F']
+    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A 𝓕 P)
+    (L : F →L[ℝ] F') (hL : ‖L‖ ≤ 1) :
+    IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F' →L[ℝ] F')
+      (fun t ω ↦ L (X t ω)) A 𝓕 P where
+  adapted := hA.adapted
+  nonneg := hA.nonneg
+  monotone := hA.monotone
+  isRightContinuous := hA.isRightContinuous
+  lintegral_iSup_le W τ hτ := by
+    refine le_trans (lintegral_mono fun ω ↦ ?_) (hA.lintegral_iSup_le W hτ)
+    refine iSup₂_mono fun t _ ↦ ?_
+    have h_eq : (W ●[(ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F' →L[ℝ] F')]
+        fun t ω ↦ L (X t ω)) t ω
+        = L ((W ●[(ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)] X) t ω) := by
+      simp [SimpleProcess.integral_apply_eq_sum, map_sum, map_sub, map_smul]
+    rw [h_eq]
+    gcongr
+    rw [← ofReal_norm, ← ofReal_norm]
+    exact ENNReal.ofReal_le_ofReal ((L.le_of_opNorm_le hL _).trans (one_mul _).le)
 
 end IsControlProcess
 

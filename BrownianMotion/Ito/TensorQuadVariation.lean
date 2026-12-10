@@ -6,7 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.Ito.Covariation
-public import BrownianMotion.Ito.Formula
+public import BrownianMotion.Ito.FormulaPreliminaries
 public import Mathlib.Analysis.InnerProductSpace.Completion
 public import Mathlib.Analysis.InnerProductSpace.TensorProduct
 

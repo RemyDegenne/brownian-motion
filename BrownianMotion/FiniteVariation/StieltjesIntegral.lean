@@ -215,6 +215,17 @@ lemma stieltjesMeasureIic_eq (hf : LocallyBoundedVariationOn f univ) (t : ι) :
     stieltjesMeasureIic f t = (hf.boundedVariationOn_comp_min t).stieltjesMeasure :=
   dite_eq_left _
 
+omit [OrderBot ι] in
+/-- The Stieltjes measure on `Iic t` of `f` stopped at time `a` is that of `f` on `Iic (min t a)`.
+-/
+lemma stieltjesMeasureIic_comp_min (f : ι → F) (a t : ι) :
+    stieltjesMeasureIic (fun s ↦ f (min s a)) t = stieltjesMeasureIic f (min t a) := by
+  have h : (fun s ↦ f (min (min s t) a)) = fun s ↦ f (min s (min t a)) := by
+    funext s
+    rw [min_assoc]
+  simp only [stieltjesMeasureIic]
+  rw [h]
+
 variable (hf : LocallyBoundedVariationOn f univ) (hf_rc : IsRightContinuous f)
 include hf hf_rc
 
@@ -443,13 +454,7 @@ lemma tendsto_stieltjesIntegral_of_dominated_convergence {V : ℕ → ι → E} 
 stopped at time `a`. -/
 lemma stieltjesIntegral_comp_min (a : ι) :
     stieltjesIntegral B v (fun s ↦ f (min s a)) t = stieltjesIntegral B v f (min t a) := by
-  have h : stieltjesMeasureIic (fun s ↦ f (min s a)) t = stieltjesMeasureIic f (min t a) := by
-    have : (fun s ↦ f (min (min s t) a)) = fun s ↦ f (min s (min t a)) := by
-      funext s
-      rw [min_assoc]
-    simp only [stieltjesMeasureIic]
-    rw [this]
-  rw [stieltjesIntegral, h, stieltjesIntegral_eq_integral hf hf_rc,
+  rw [stieltjesIntegral, stieltjesMeasureIic_comp_min, stieltjesIntegral_eq_integral hf hf_rc,
     ← restrict_Ioc_bot_stieltjesMeasureIic hf hf_rc (t := min t a),
     restrict_restrict _ measurableSet_Ioc measurableSet_Ioc, Ioc_inter_Ioc, sup_idem,
     min_eq_right (min_le_left t a)]
@@ -716,6 +721,19 @@ lemma stieltjesMeasureIic_add (hf : LocallyBoundedVariationOn f univ)
     abel
   · rw [add_apply, stieltjesMeasureIic_botSet (hf.add hg) (hf_rc.add hg_rc),
       stieltjesMeasureIic_botSet hf hf_rc, stieltjesMeasureIic_botSet hg hg_rc, add_zero]
+
+omit [NormedSpace ℝ F] in
+/-- Adding a constant to `f` does not change its Stieltjes measure. -/
+lemma stieltjesMeasureIic_add_const (hf : LocallyBoundedVariationOn f univ)
+    (hf_rc : IsRightContinuous f) (c : F) :
+    stieltjesMeasureIic (fun s ↦ f s + c) t = stieltjesMeasureIic f t := by
+  have hc : LocallyBoundedVariationOn (fun _ : ι ↦ c) univ := fun a b _ _ ↦ by
+    rw [BoundedVariationOn, eVariationOn.constant_on
+      (subsingleton_singleton.anti (by rintro _ ⟨x, -, rfl⟩; rfl))]
+    exact ENNReal.zero_ne_top
+  rw [show (fun s ↦ f s + c) = f + fun _ ↦ c from rfl,
+    stieltjesMeasureIic_add hf hf_rc hc IsRightContinuous.const, stieltjesMeasureIic_const,
+    add_zero]
 
 omit [NormedSpace ℝ F] in
 lemma stieltjesMeasureIic_neg (hf : LocallyBoundedVariationOn f univ)

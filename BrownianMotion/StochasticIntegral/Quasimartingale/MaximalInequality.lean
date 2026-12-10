@@ -730,7 +730,7 @@ variable [OrderBot ι]
 /-- The union of the alternation events over all finite subsets of a countable set of times
 below `t` has measure at most `K / ((b - a) * m)`. -/
 lemma measure_biUnion_altSet_le [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     (hab : a < b) (hm : 0 < m) (hT : T.Countable) (t : ι) :
     μ (⋃ F ∈ {F : Finset ι | ↑F ⊆ T ∩ Set.Iic t}, altSet X F a b m)
       ≤ ENNReal.ofReal ((variationBound X 𝓕 μ t + ∫ ω, (a - X t ω)⁺ ∂μ) / (b - a) / m) := by
@@ -752,7 +752,7 @@ lemma measure_biUnion_altSet_le [IsFiniteMeasure μ]
 /-- Almost surely, there is no infinite family of alternations of `X` from below `a` to above `b`
 at times in a countable set `T` below `t`. -/
 lemma measure_infiniteAlt [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ) (hab : a < b) (hT : T.Countable) :
+    (hX : IsQuasimartingale 𝓕 X μ) (hab : a < b) (hT : T.Countable) :
     μ (infiniteAlt T t X a b) = 0 := by
   suffices μ (⋂ m : ℕ, ⋃ F ∈ {F : Finset ι | ↑F ⊆ T ∩ Set.Iic t}, altSet X F a b (m + 1)) = 0 by
     refine measure_mono_null ?_ this
@@ -781,7 +781,7 @@ lemma measure_infiniteAlt [IsFiniteMeasure μ]
   exact ge_of_tendsto' hlim hbound
 
 lemma measure_all_infiniteAlt'' [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ) (T : Set ι) (hT : T.Countable) :
+    (hX : IsQuasimartingale 𝓕 X μ) (T : Set ι) (hT : T.Countable) :
     ∀ᵐ ω ∂μ, ∀ q r, q < r → ω ∉ infiniteAlt T t X q r := by
   suffices ∀ᵐ ω ∂μ, ∀ (q r : ℚ), q < r → ω ∉ infiniteAlt T t X q r by
     filter_upwards [this] with ω hω q r hqr
@@ -795,14 +795,14 @@ lemma measure_all_infiniteAlt'' [IsFiniteMeasure μ]
   exact compl_mem_ae_iff.2 (measure_infiniteAlt hX (mod_cast hqr) hT)
 
 lemma measure_all_infiniteAlt [IsFiniteMeasure μ]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     {T T' : Set ι} (hT : T.Countable) (hT' : T'.Countable) :
     ∀ᵐ ω ∂μ, ∀ d ∈ T', ∀ q r, q < r → ω ∉ infiniteAlt T d X q r := by
   rw [ae_ball_iff hT']
   exact fun t _ ↦ measure_all_infiniteAlt'' hX T hT
 
 lemma measure_all_infiniteAlt' [IsFiniteMeasure μ] [(atTop : Filter ι).IsCountablyGenerated]
-    (hX : IsRealQuasimartingale 𝓕 X μ)
+    (hX : IsQuasimartingale 𝓕 X μ)
     (T : Set ι) (hT : T.Countable) :
     ∀ᵐ ω ∂μ, ∀ d, ∀ q r, q < r → ω ∉ infiniteAlt T d X q r := by
   obtain ⟨u, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
@@ -815,7 +815,7 @@ lemma measure_all_infiniteAlt' [IsFiniteMeasure μ] [(atTop : Filter ι).IsCount
   exact fun n ↦ measure_all_infiniteAlt'' hX T hT
 
 lemma measure_exists_abs_gt_le [IsFiniteMeasure μ] {ε : ℝ}
-    (hX : IsRealQuasimartingale 𝓕 X μ) (hε : 0 < ε) (hT : T.Countable) :
+    (hX : IsQuasimartingale 𝓕 X μ) (hε : 0 < ε) (hT : T.Countable) :
     μ {ω | ∃ s ∈ T ∩ Set.Iic t, ε < |X s ω|}
       ≤ ENNReal.ofReal (2 * (variationBound X 𝓕 μ t + ∫ ω, |X t ω - X ⊥ ω| ∂μ + ∫ ω, |X ⊥ ω| ∂μ
           + ∫ ω, |X t ω| ∂μ) / ε) := by
@@ -842,7 +842,7 @@ lemma measure_exists_abs_gt_le [IsFiniteMeasure μ] {ε : ℝ}
         (measureReal_exists_abs_lt_le (μ := μ) hX.stronglyAdapted hX.integrable
           (hX.integral_indicator_le_variationBound t) hε hF')
 
-lemma ae_exists_bound'' [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma ae_exists_bound'' [IsFiniteMeasure μ] (hX : IsQuasimartingale 𝓕 X μ)
     (hT : T.Countable) (t : ι) :
     ∀ᵐ ω ∂μ, ∃ M : ℕ, ∀ s' ∈ T ∩ Set.Iic t, |X s' ω| ≤ M + 1 := by
   rw [ae_iff]
@@ -870,7 +870,7 @@ lemma ae_exists_bound'' [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X 
     simp
   exact ge_of_tendsto' hlim hbound
 
-lemma ae_exists_bound [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ)
+lemma ae_exists_bound [IsFiniteMeasure μ] (hX : IsQuasimartingale 𝓕 X μ)
     (hT : T.Countable) {T' : Set ι} (hT' : T'.Countable) :
     ∀ᵐ ω ∂μ, ∀ d ∈ T', ∃ M : ℕ, ∀ s' ∈ T ∩ Set.Iic d, |X s' ω| ≤ M + 1 := by
   rw [ae_ball_iff hT']
@@ -878,7 +878,7 @@ lemma ae_exists_bound [IsFiniteMeasure μ] (hX : IsRealQuasimartingale 𝓕 X μ
   exact ae_exists_bound'' hX hT d
 
 lemma ae_exists_bound' [IsFiniteMeasure μ] [(atTop : Filter ι).IsCountablyGenerated]
-    (hX : IsRealQuasimartingale 𝓕 X μ) (hT : T.Countable) :
+    (hX : IsQuasimartingale 𝓕 X μ) (hT : T.Countable) :
     ∀ᵐ ω ∂μ, ∀ d, ∃ M : ℕ, ∀ s ∈ T ∩ Set.Iic d, |X s ω| ≤ M + 1 := by
   obtain ⟨u, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
   suffices ∀ᵐ ω ∂μ, ∀ n, ∃ M : ℕ, ∀ s ∈ T ∩ Set.Iic (u n), |X s ω| ≤ M + 1 by

@@ -18,23 +18,25 @@ public import BrownianMotion.SemimartingaleIntegral.Emery
 
 Let `X` be a real semimartingale and `V` a real predictable process. If the integrals of the
 truncations `V 1_{|V| ≤ n}` against `X` form a Cauchy sequence in the Émery topology, then `V` is
-integrable with respect to `X` in the sense of semimartingales (Mémin; Jacod). Together with the
+integrable for a decomposition of `X` (`IsDecompositionIntegrable`; Mémin, Jacod). Together with the
 dominated convergence theorem in the Émery topology
-(`ProbabilityTheory.IsSemimartingale.tendstoEmery_semimartIntegral`), the class `L(X)` is the
-largest class of predictable processes to which the integral extends with dominated convergence in
-the Émery topology.
+(`ProbabilityTheory.IsSemimartingale.tendstoEmery_decompositionIntegral`), the decomposition class
+is the largest class of predictable processes to which the integral extends with dominated
+convergence in the Émery topology. It is therefore the class `L(X)` of the stochastic integral
+`semimartIntegral`, in finite dimension
+(`IsSemimartingale.isSemimartIntegrable_iff_isDecompositionIntegrable`).
 
 The statement is specific to real integrands and integrators: for an infinite-dimensional `X` and
 real integrands the integrals of the truncations can converge while `V` is not integrable in the
-sense of `IsSemimartIntegrable`, whose finite variation part requires the variation, and not only
-the semivariation, of `∫ V dA` to be finite.
+sense of `IsDecompositionIntegrable`, whose finite variation part requires the variation, and not
+only the semivariation, of `∫ V dA` to be finite.
 
 ## Main statements
 
-* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_iff_cauchyEmery`: `V` is integrable
+* `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery`: `V` is integrable
   with respect to `X` if and only if the integrals of its truncations form a Cauchy sequence in the
   Émery topology.
-* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_of_cauchyEmery`: the hard direction.
+* `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_cauchyEmery`: the hard direction.
 * `ProbabilityTheory.CauchyEmery.exists_measure_le_iSup_stochIntegral_le`: along a Cauchy
   sequence in the Émery topology, the integrals `∫ K dY n`, for predictable `|K| ≤ 1`, are bounded
   in probability uniformly in `K` and `n`.
@@ -48,8 +50,8 @@ the semivariation, of `∫ V dA` to be finite.
 ## Implementation notes
 
 The proof follows Mémin. A subsequence of the integrals is almost surely uniformly Cauchy on
-compacts, so the jumps of `X` and `V ΔX` larger than `1` are finitely many on compacts; they form
-a process `J` with finite variation against which `V` is integrable
+compacts, so the jumps of `X` and `V ΔX` larger than `1` are finitely many on compacts; they form a
+process `J` with finite variation against which `V` is integrable
 (`IsSemimartingale.exists_jump_le_one`). The semimartingale `X - J` has bounded jumps, hence a
 canonical decomposition `X - J = (X - J)_⊥ + M + A` with `A` predictable, `|ΔA| ≤ 1` and
 `|V ΔA| ≤ 1` (`IsSemimartingale.exists_decomposition_of_jump_le_one`). For a predictable sign `K₀`
@@ -700,8 +702,8 @@ private lemma ae_stieltjesIntegralProcess_mul_abs_eq {A K₀ V' : ι → Ω → 
 
 omit [Approximable 𝓕 P] in
 /-- **Domination of `∫ |V'| d|A|`** (Mémin), for a bounded predictable `V'` with `Z = ∫ V' dX`,
-along a decomposition `X - J = (X - J)_⊥ + M + A` with `A` predictable and `|V' Δ(X - J)| ≤ 1`,
-`K₀` being a predictable sign with `∫ K₀ dA = |A|`. For `K = ± K₀` with the sign of `V'`,
+along a decomposition `X - J = (X - J)_⊥ + M + A` with `A` predictable and `|V' Δ(X - J)| ≤ 1`, `K₀`
+being a predictable sign with `∫ K₀ dA = |A|`. For `K = ± K₀` with the sign of `V'`,
 `∫ K dZ = L + ∫ |V'| d|A| + ∫ K V' dJ` with `L` a local martingale, so that the domination lemma
 bounds `P(∫_{(⊥, T]} |V'| d|A| ≥ b)` by the probability that `∫ K dZ` is large on `[⊥, T]`. -/
 private lemma exists_measure_le_stieltjesIntegralProcess_abs (hX : IsSemimartingale X 𝓕 P)
@@ -835,12 +837,12 @@ private lemma exists_measure_le_stieltjesIntegralProcess_abs (hX : IsSemimarting
       ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Z 𝓕 P t ω‖ₑ) t ht
   · exact enorm_stieltjesIntegralProcess_lsmul_le_setLIntegral hJ_fv hW_abs ht ω
 
-/-- **Integrability against the predictable finite variation part** (Mémin), for a fixed `T`: if
-the integrals `Y n` of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery
-topology, then `∫_{(⊥, T]} |V| d|A| < ∞` almost surely, along a decomposition
-`X - J = (X - J)_⊥ + M + A` with `A` predictable and `|V Δ(X - J)| ≤ 1`, for `J` with finite
-variation and `V` integrable against `J`. The integrals `∫_{(⊥, T]} |V| 1_{|V| ≤ n} d|A|` are
-bounded in probability uniformly in `n` by `exists_measure_le_stieltjesIntegralProcess_abs`. -/
+/-- **Integrability against the predictable finite variation part** (Mémin), for a fixed `T`: if the
+integrals `Y n` of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology,
+then `∫_{(⊥, T]} |V| d|A| < ∞` almost surely, along a decomposition `X - J = (X - J)_⊥ + M + A` with
+`A` predictable and `|V Δ(X - J)| ≤ 1`, for `J` with finite variation and `V` integrable against
+`J`. The integrals `∫_{(⊥, T]} |V| 1_{|V| ≤ n} d|A|` are bounded in probability uniformly in `n` by
+`exists_measure_le_stieltjesIntegralProcess_abs`. -/
 lemma CauchyEmery.measure_setLIntegral_variationProcess_eq_top (hX : IsSemimartingale X 𝓕 P)
     (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
@@ -952,11 +954,10 @@ lemma CauchyEmery.measure_setLIntegral_variationProcess_eq_top (hX : IsSemimarti
   exact absurd (hω'.trans (add_le_add le_rfl hD'))
     (not_le.2 (ENNReal.add_lt_add (not_le.1 hcon.1) (not_le.1 hcon.2)))
 
-/-- **Integrability against the predictable finite variation part** (Mémin): if the integrals
-`Y n` of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology, then almost
-surely `∫_{(⊥, T]} |V| d|A| < ∞` for every `T`, along a decomposition `X - J = (X - J)_⊥ + M + A`
-with `A` predictable and `|V Δ(X - J)| ≤ 1`, for `J` with finite variation and `V` integrable
-against `J`. -/
+/-- **Integrability against the predictable finite variation part** (Mémin): if the integrals `Y n`
+of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology, then almost surely
+`∫_{(⊥, T]} |V| d|A| < ∞` for every `T`, along a decomposition `X - J = (X - J)_⊥ + M + A` with `A`
+predictable and `|V Δ(X - J)| ≤ 1`, for `J` with finite variation and `V` integrable against `J`. -/
 lemma CauchyEmery.ae_setLIntegral_variationProcess_ne_top (hX : IsSemimartingale X 𝓕 P)
     (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
@@ -984,8 +985,8 @@ lemma CauchyEmery.ae_setLIntegral_variationProcess_ne_top (hX : IsSemimartingale
 `Z = ∫ V' dX`, along a decomposition `X - J = (X - J)_⊥ + M + A` with `M` locally square integrable,
 `|V' Δ(X - J)| ≤ 1` and `|V' ΔA| ≤ 1`. The locally square-integrable martingale `W = ∫ V' dM` has
 jumps bounded by `2`, `⟨W⟩ + ∑ |ΔW|² = ∫ |V'|² d(⟨M⟩ + ∑ |ΔM|²)`, and
-`W = ∫ 1 dZ - ∫ V' dA - ∫ V' dJ`, so that `measure_le_add_div_of_isLocallySquareIntegrable`
-applies. -/
+`W = ∫ 1 dZ - ∫ V' dA - ∫ V' dJ`, so that `measure_le_add_div_of_isLocallySquareIntegrable` applies.
+-/
 private lemma measure_le_setLIntegral_sq (hX : IsSemimartingale X 𝓕 P)
     {J M A : ι → Ω → ℝ} (hJ_ad : StronglyAdapted 𝓕 J) (hJ_fv : HasFiniteVariation J)
     (hd : IsSemimartingaleDecomposition (fun t ω ↦ X t ω - J t ω) M A 𝓕 P)
@@ -1074,9 +1075,9 @@ private lemma measure_le_setLIntegral_sq (hX : IsSemimartingale X 𝓕 P)
       (fun _ _ ↦ le_rfl) ht ω
   · exact enorm_stieltjesIntegralProcess_lsmul_le_setLIntegral hJ_fv (fun _ _ ↦ le_rfl) ht ω
 
-/-- **Square integrability against the martingale part** (Mémin), for a fixed `T`: if the
-integrals `Y n` of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology,
-then `∫_{(⊥, T]} |V|² d(⟨M⟩ + ∑ |ΔM|²) < ∞` almost surely, along a decomposition
+/-- **Square integrability against the martingale part** (Mémin), for a fixed `T`: if the integrals
+`Y n` of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology, then
+`∫_{(⊥, T]} |V|² d(⟨M⟩ + ∑ |ΔM|²) < ∞` almost surely, along a decomposition
 `X - J = (X - J)_⊥ + M + A` with `M` locally square integrable, `A` predictable, `|V Δ(X - J)| ≤ 1`
 and `|V ΔA| ≤ 1`, for `J` with finite variation and `V` integrable against `J`. The integrals of
 `|V|² 1_{|V| ≤ n}` are bounded in probability uniformly in `n` by `measure_le_setLIntegral_sq`. -/
@@ -1233,12 +1234,12 @@ against which `V` is integrable), `X - J` is special with canonical decompositio
 `X - J = (X - J)_⊥ + M + A`, and `V` is integrable against `A`
 (`CauchyEmery.ae_setLIntegral_variationProcess_ne_top`) and square integrable against `M`
 (`CauchyEmery.ae_setLIntegral_sq_ne_top`). -/
-theorem IsSemimartingale.isSemimartIntegrable_of_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
+theorem IsSemimartingale.isDecompositionIntegrable_of_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
     (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
       (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω)
     (h : CauchyEmery 𝓕 P Y) :
-    IsSemimartIntegrable V X 𝓕 P := by
+    IsDecompositionIntegrable V X 𝓕 P := by
   classical
   -- the large jumps
   obtain ⟨J, hJ_ad, hJ_fv, hJ_cadlag, hJ_bot, hVJ, hJ_jump⟩ :=
@@ -1313,32 +1314,14 @@ theorem IsSemimartingale.isSemimartIntegrable_of_cauchyEmery (hX : IsSemimarting
 predictable real process `V`, `V` is integrable with respect to `X` if and only if (versions `Y n`
 of) the integrals of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology.
 They then converge to `∫ V dX` in the Émery topology
-(`IsSemimartingale.tendstoEmery_semimartIntegral`). -/
-theorem IsSemimartingale.isSemimartIntegrable_iff_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
+(`IsSemimartingale.tendstoEmery_decompositionIntegral`). -/
+theorem IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
     (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
       (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
-    IsSemimartIntegrable V X 𝓕 P ↔ CauchyEmery 𝓕 P Y := by
-  refine ⟨fun hVX ↦ ?_, hX.isSemimartIntegrable_of_cauchyEmery hV hY hY_eq⟩
-  obtain ⟨Z, hZ, hZ_eq⟩ := hX.exists_isSemimartingale_semimartIntegral
-    (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ)) hVX
-  have hVn_le (n : ℕ) (t : ι) (ω : Ω) : ‖if |V t ω| ≤ n then V t ω else 0‖ ≤ n := by
-    rw [Real.norm_eq_abs]
-    split_ifs with h
-    · exact h
-    · simp
-  refine (hX.tendstoEmery_semimartIntegral hVX
-    (V' := fun n t ω ↦ if |V t ω| ≤ n then V t ω else 0) (fun n ↦ hV.ite_abs_le n)
-    (fun n t ω ↦ ?_) (fun t ω ↦ ?_) hY (fun n ↦ ?_) hZ hZ_eq).cauchyEmery hY hZ
-  · split_ifs <;> simp
-  · obtain ⟨N, hN⟩ := exists_nat_ge |V t ω|
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop N] with n hn
-    simp [hN.trans (Nat.cast_le.2 hn)]
-  · filter_upwards [hY_eq n, hX.semimartIntegral_eq_stochIntegral_of_bddAbove
-      (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ)) (hV.ite_abs_le n)
-      fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hVn_le n s ω⟩] with ω h1 h2 t
-    rw [h1 t, h2 t]
+    IsDecompositionIntegrable V X 𝓕 P ↔ CauchyEmery 𝓕 P Y :=
+  ⟨fun hVX ↦ hX.cauchyEmery_of_isDecompositionIntegrable hVX hY hY_eq,
+    hX.isDecompositionIntegrable_of_cauchyEmery hV hY hY_eq⟩
 
 end Real
 

@@ -7,14 +7,20 @@ module
 
 public import BrownianMotion.SemimartingaleIntegral.IntegralQuadVariation
 
-/-! # The maximal class of integrands of a semimartingale
+/-! # The integral for a decomposition of a semimartingale
 
 Let `X` be a semimartingale with values in a Hilbert space `F` and `B : E →L[ℝ] F →L[ℝ] G`. A
-predictable process `V` is *integrable with respect to `X` in the sense of semimartingales*
-(He–Wang–Yan, 9.13; Jacod) if `X = X_⊥ + N + A` for an adapted locally square-integrable martingale
-`N` with càdlàg paths and an adapted process `A` of finite variation, such that `V` is
-`N`-integrable and pathwise integrable against `dA`. The integral is then
-`∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`, the second integral being a Stieltjes integral.
+predictable process `V` is *integrable for a decomposition of `X`* (He–Wang–Yan, 9.13; Jacod) if
+`X = X_⊥ + N + A` for an adapted locally square-integrable martingale `N` with càdlàg paths and an
+adapted process `A` of finite variation, such that `V` is `N`-integrable and pathwise integrable
+against `dA`. The integral is then `∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`, the second integral
+being a Stieltjes integral.
+
+This is the construction step of the stochastic integral of the library, `semimartIntegral`
+(`SemimartingaleIntegral/Integral.lean`), whose class `L(X)` of integrands is defined by the
+convergence of the integrals of the truncations in the Émery topology. `L(X)` contains the processes
+integrable for a decomposition, with the same integral, and is that class for real integrands and a
+finite-dimensional `F`; for vector-valued integrands it is larger, since it depends on `B`.
 
 The class does not depend on `B`. Against a process `A` of finite variation it asks for
 `∫ ‖V‖ d|A| < ∞`, while the integrability with respect to a control process (`IsStochIntegrable`)
@@ -22,37 +28,39 @@ asks for `∫ ‖V‖² d|A| < ∞`. On the martingale part, the condition
 `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` (almost surely) refers to a fixed control process of `N`, so that it
 is stable under sums.
 
-The martingale condition only holds almost surely, since the predictable quadratic variation of
-`N` is only determined up to indistinguishability. The integral does not depend on the
-decomposition: both sides are limits of the integrals of the truncations `V 1_{‖V‖ ≤ n}`, which
-are bounded, so that their integrals against `X` decompose
-(`ae_stochIntegral_eq_add_stieltjesIntegralProcess`). For the same reason it agrees with the
-stochastic integral `stochIntegral` on the processes integrable for both definitions.
+The martingale condition only holds almost surely, since the predictable quadratic variation of `N`
+is only determined up to indistinguishability. The integral does not depend on the decomposition:
+both sides are limits of the integrals of the truncations `V 1_{‖V‖ ≤ n}`, which are bounded, so
+that their integrals against `X` decompose (`ae_stochIntegral_eq_add_stieltjesIntegralProcess`). For
+the same reason it agrees with the stochastic integral `stochIntegral` on the processes integrable
+for both definitions.
 
 ## Main definitions
 
-* `ProbabilityTheory.IsSemimartIntegrable V X 𝓕 P`: `V` is integrable with respect to `X` in the
-  sense of semimartingales.
-* `ProbabilityTheory.semimartIntegral B V X 𝓕 P`: the integral `∫ B (V, dX)`.
+* `ProbabilityTheory.IsDecompositionIntegrable V X 𝓕 P`: `V` is integrable for a decomposition of
+  `X`.
+* `ProbabilityTheory.decompositionIntegral B V X 𝓕 P` (notation `V ●ᵈ[B; 𝓕, P] X`, and
+  `V ●ᵈ[𝓕, P] X` for a real integrand `V` and `B` the scalar multiplication): the integral
+  `∫ B (V, dX)`, built from `ProbabilityTheory.stochIntegral`, the integral with respect to control
+  processes, and the pathwise Stieltjes integral.
 
 ## Main statements
 
-* `ProbabilityTheory.IsSemimartingale.semimartIntegral_indistinguishable`: for every
-  decomposition `X = X_⊥ + N + A` as in the definition,
-  `∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`.
-* `ProbabilityTheory.IsSemimartingale.semimartIntegral_eq_stochIntegral`: agreement with
+* `ProbabilityTheory.IsSemimartingale.decompositionIntegral_indistinguishable`: for every
+  decomposition `X = X_⊥ + N + A` as in the definition, `∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`.
+* `ProbabilityTheory.IsSemimartingale.decompositionIntegral_eq_stochIntegral`: agreement with
   `stochIntegral`.
-* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_of_bddAbove`: locally bounded
+* `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_bddAbove`: locally bounded
   predictable processes are integrable.
-* `ProbabilityTheory.IsSemimartingale.exists_subseq_tendstoUniformlyOn_semimartIntegral`: the
+* `ProbabilityTheory.IsSemimartingale.exists_subseq_tendstoUniformlyOn_decompositionIntegral`: the
   dominated convergence theorem.
-* `ProbabilityTheory.IsSemimartingale.ae_jump_semimartIntegral`: `Δ (∫ B (V, dX)) = B (V, ΔX)`.
-* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_add`,
-  `ProbabilityTheory.IsSemimartingale.semimartIntegral_add`,
-  `ProbabilityTheory.IsSemimartIntegrable.smul`,
-  `ProbabilityTheory.IsSemimartingale.semimartIntegral_smul`: the class of integrands is a vector
-  space and the integral is linear. Two decompositions are glued along the predictable set
-  `{‖V₂‖ ≤ ‖V₁‖}` (`IsSemimartingale.exists_decomposition_of_isSemimartIntegrable`), with the
+* `ProbabilityTheory.IsSemimartingale.ae_jump_decompositionIntegral`: `Δ (∫ B (V, dX)) = B (V, ΔX)`.
+* `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_add`,
+  `ProbabilityTheory.IsSemimartingale.decompositionIntegral_add`,
+  `ProbabilityTheory.IsDecompositionIntegrable.smul`,
+  `ProbabilityTheory.IsSemimartingale.decompositionIntegral_smul`: the class of integrands is a
+  vector space and the integral is linear. Two decompositions are glued along the predictable set
+  `{‖V₂‖ ≤ ‖V₁‖}` (`IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable`), with the
   comparison `⟨∫ 1_G dN₁ + ∫ 1_{Gᶜ} dN₂⟩ ≤ 2 (∫ 1_G d⟨N₁⟩ + ∫ 1_{Gᶜ} d⟨N₂⟩)` of
   `SemimartingaleIntegral/IntegralQuadVariation.lean`.
 * `ProbabilityTheory.IsSemimartingale.ae_stochIntegral_const`: `∫ B (1_{(⊥, ∞)} e, dX)
@@ -64,8 +72,8 @@ stochastic integral `stochIntegral` on the processes integrable for both definit
   square-integrable martingale. The localizing sequence makes the predictable increasing process
   `∫ ‖V‖² d⟨N⟩` integrable (`IsStronglyPredictable.hasLocallyIntegrableVariation`), and the
   integral stopped there is the isometric integral.
-* `ProbabilityTheory.IsSemimartingale.exists_isSemimartingale_semimartIntegral`: the integral of a
-  process of `L(X)` is a semimartingale.
+* `ProbabilityTheory.IsSemimartingale.exists_isSemimartingale_decompositionIntegral`: the integral
+  of a process of `L(X)` is a semimartingale.
 
 ## References
 
@@ -96,7 +104,7 @@ square-integrable martingale with càdlàg paths and `A` is an adapted process o
 such that almost surely `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval `(⊥, t]`, and `V` is
 integrable against `dA` along every path. The first condition makes `V` integrable against `N`
 (`IsLocallySquareIntegrable.isStochIntegrable_of_ae`). -/
-def IsSemimartIntegrable (V : ι → Ω → E) (X : ι → Ω → F)
+def IsDecompositionIntegrable (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
     [𝓕.IsComplete P] [Approximable 𝓕 P] : Prop :=
   ∃ N A : ι → Ω → F, IsLocallySquareIntegrable N 𝓕 P ∧ StronglyAdapted 𝓕 N ∧
@@ -106,18 +114,43 @@ def IsSemimartIntegrable (V : ι → Ω → E) (X : ι → Ω → F)
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) ∧
     StieltjesIntegrable V A
 
+omit [NormedSpace ℝ E] in
+/-- A process integrable with respect to `X` is predictable. -/
+lemma IsDecompositionIntegrable.isStronglyPredictable (hV : IsDecompositionIntegrable V X 𝓕 P) :
+    IsStronglyPredictable 𝓕 V := by
+  obtain ⟨-, -, -, -, -, -, -, -, hV_pred, -, -⟩ := hV
+  exact hV_pred
+
 open Classical in
 /-- The **stochastic integral** `t ↦ ∫_{(⊥, t]} B (V_s, dX_s)` of a process `V` integrable with
-respect to the semimartingale `X` (`IsSemimartIntegrable`): `∫ B (V, dN) + ∫ B (V, dA)` for a
+respect to the semimartingale `X` (`IsDecompositionIntegrable`): `∫ B (V, dN) + ∫ B (V, dA)` for a
 choice of decomposition `X = X_⊥ + N + A` as in the definition, the second integral being a
 Stieltjes integral. It is `0` if `V` is not integrable. It does not depend on the decomposition, up
-to indistinguishability (`IsSemimartIntegrable.semimartIntegral_indistinguishable`). -/
-noncomputable def semimartIntegral (B : E →L[ℝ] F →L[ℝ] G) (V : ι → Ω → E) (X : ι → Ω → F)
+to indistinguishability (`IsDecompositionIntegrable.decompositionIntegral_indistinguishable`). -/
+noncomputable def decompositionIntegral (B : E →L[ℝ] F →L[ℝ] G) (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
     [𝓕.IsComplete P] [Approximable 𝓕 P] : ι → Ω → G :=
-  if h : IsSemimartIntegrable V X 𝓕 P then
+  if h : IsDecompositionIntegrable V X 𝓕 P then
     stochIntegral B V h.choose 𝓕 P + stieltjesIntegralProcess B V h.choose_spec.choose
   else 0
+
+/-- The stochastic integral `∫ B (V, dX)` of a process `V` integrable with respect to the
+semimartingale `X`, for the filtration `𝓕` and the measure `P`: notation for
+`decompositionIntegral B V X 𝓕 P`. -/
+scoped notation:25 V " ●ᵈ[" B "; " 𝓕 ", " P "] " X => decompositionIntegral B V X 𝓕 P
+
+/-- The stochastic integral `∫ V dX` of a real process `V` against a semimartingale `X`, for the
+filtration `𝓕` and the measure `P`: notation for `decompositionIntegral B V X 𝓕 P` with `B` the
+scalar multiplication `ContinuousLinearMap.lsmul ℝ ℝ`. -/
+scoped notation:25 V " ●ᵈ[" 𝓕 ", " P "] " X =>
+  decompositionIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P
+
+omit [CompleteSpace G] in
+/-- The stochastic integral vanishes at `⊥`. -/
+@[simp]
+lemma decompositionIntegral_bot : (V ●ᵈ[B; 𝓕, P] X) ⊥ = 0 := by
+  unfold decompositionIntegral
+  split_ifs <;> simp
 
 open Classical in
 /-- The control process of `N` equal to `martingaleControl` outside a measurable null set `S`, and
@@ -149,14 +182,16 @@ lemma IsLocallySquareIntegrable.isControlProcess_ite (hN : IsLocallySquareIntegr
     simp only [leftValue, hω, ite_false]
 
 open Classical in
-omit [CompleteSpace G] in
+omit [NormedSpace ℝ E] in
 /-- A predictable process `V` with `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval `(⊥, t]`
 outside a set `S` is integrable with respect to the control process equal to `martingaleControl`
 outside `S` and to `1` on `S`. -/
-lemma isControlIntegrable_ite (hV : IsStronglyPredictable 𝓕 V) {S : Set Ω}
+lemma isControlIntegrable_ite {E₀ G₀ : Type*} [NormedAddCommGroup E₀] [NormedSpace ℝ E₀]
+    [NormedAddCommGroup G₀] [InnerProductSpace ℝ G₀] {B₀ : E₀ →L[ℝ] F →L[ℝ] G₀}
+    (hV : IsStronglyPredictable 𝓕 V) {S : Set Ω}
     (hVS : ∀ ω ∉ S, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
-    IsControlIntegrable 𝓕 (fun t ω ↦ if ω ∈ S then 1 else martingaleControl B N P 𝓕 t ω) V := by
+    IsControlIntegrable 𝓕 (fun t ω ↦ if ω ∈ S then 1 else martingaleControl B₀ N P 𝓕 t ω) V := by
   classical
   refine ⟨hV, fun ω t ↦ ?_⟩
   by_cases hω : ω ∈ S
@@ -168,10 +203,10 @@ lemma isControlIntegrable_ite (hV : IsStronglyPredictable 𝓕 V) {S : Set Ω}
   have hf_rc : IsRightContinuous f :=
     fun t ↦ ((isCadlag_predQuadVariation ω).isRightContinuous t).add
       (isRightContinuous_jumpSqSumReal ω t)
-  have hc : (0 : ℝ) ≤ 4 * ‖B‖ ^ 2 := by positivity
-  have h : stieltjesMeasureOfMono (martingaleControl B N P 𝓕 · ω)
-      = ENNReal.ofReal (4 * ‖B‖ ^ 2) • stieltjesMeasureOfMono f := by
-    change stieltjesMeasureOfMono (fun t ↦ 1 + 4 * ‖B‖ ^ 2 * f t) = _
+  have hc : (0 : ℝ) ≤ 4 * ‖B₀‖ ^ 2 := by positivity
+  have h : stieltjesMeasureOfMono (martingaleControl B₀ N P 𝓕 · ω)
+      = ENNReal.ofReal (4 * ‖B₀‖ ^ 2) • stieltjesMeasureOfMono f := by
+    change stieltjesMeasureOfMono (fun t ↦ 1 + 4 * ‖B₀‖ ^ 2 * f t) = _
     rw [stieltjesMeasureOfMono_add monotone_const IsRightContinuous.const (hf.const_mul hc)
       (fun x ↦ (continuous_const_mul _).continuousAt.comp_continuousWithinAt (hf_rc x)),
       stieltjesMeasureOfMono_const, zero_add,
@@ -257,8 +292,9 @@ theorem IsSemimartingale.ae_stochIntegral_const (hX : IsSemimartingale X 𝓕 P)
   rw [min_eq_right (show t ≤ u (φ n) from hn)]
 
 omit [NormedSpace ℝ E] in
-/-- The integrability bound behind `IsSemimartingale.exists_decomposition_of_isSemimartIntegrable`:
-if `c (∫ g² d⟨N₁⟩ + ∫ h² d⟨N₂⟩) - ⟨N⟩` is nondecreasing and `ΔN = g ΔN₁ + h ΔN₂`, a process `U`
+/-- The integrability bound behind
+`IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable`: if
+`c (∫ g² d⟨N₁⟩ + ∫ h² d⟨N₂⟩) - ⟨N⟩` is nondecreasing and `ΔN = g ΔN₁ + h ΔN₂`, a process `U`
 dominated by `2 ‖V₁‖` where `g ≠ 0` and by `2 ‖V₂‖` where `h ≠ 0` inherits the integrability of `V₁`
 against `N₁` and of `V₂` against `N₂`. -/
 lemma ae_lintegral_ne_top_of_monotone_sub_predQuadVariation {N N₁ N₂ : ι → Ω → F}
@@ -375,14 +411,14 @@ lemma ae_lintegral_ne_top_of_monotone_sub_predQuadVariation {N N₁ N₂ : ι �
     exact hUj s ω _ _
 
 omit [NormedSpace ℝ E] in
-/-- **Gluing two decompositions**: for processes `V₁` and `V₂` integrable with
-respect to `X`, there is a decomposition `X = X_⊥ + N + A` for which every predictable process `U`
-with `‖U‖ ≤ ‖V₁‖ + ‖V₂‖` satisfies the integrability conditions of `IsSemimartIntegrable`. It
-uses the decomposition of `V₁` on the predictable set `{‖V₂‖ ≤ ‖V₁‖}` and that of `V₂` on its
-complement: `N = ∫ 1_G dN₁ + ∫ 1_{Gᶜ} dN₂` and `A = ∫ 1_G dA₁ + ∫ 1_{Gᶜ} dA₂`. -/
-theorem IsSemimartingale.exists_decomposition_of_isSemimartIntegrable
-    (hX : IsSemimartingale X 𝓕 P) {V₁ V₂ : ι → Ω → E} (hV₁ : IsSemimartIntegrable V₁ X 𝓕 P)
-    (hV₂ : IsSemimartIntegrable V₂ X 𝓕 P) :
+/-- **Gluing two decompositions**: for processes `V₁` and `V₂` integrable with respect to `X`, there
+is a decomposition `X = X_⊥ + N + A` for which every predictable process `U` with
+`‖U‖ ≤ ‖V₁‖ + ‖V₂‖` satisfies the integrability conditions of `IsDecompositionIntegrable`. It uses
+the decomposition of `V₁` on the predictable set `{‖V₂‖ ≤ ‖V₁‖}` and that of `V₂` on its complement:
+`N = ∫ 1_G dN₁ + ∫ 1_{Gᶜ} dN₂` and `A = ∫ 1_G dA₁ + ∫ 1_{Gᶜ} dA₂`. -/
+theorem IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable
+    (hX : IsSemimartingale X 𝓕 P) {V₁ V₂ : ι → Ω → E} (hV₁ : IsDecompositionIntegrable V₁ X 𝓕 P)
+    (hV₂ : IsDecompositionIntegrable V₂ X 𝓕 P) :
     ∃ N A : ι → Ω → F, IsLocallySquareIntegrable N 𝓕 P ∧ StronglyAdapted 𝓕 N ∧
       (∀ ω, IsCadlag (N · ω)) ∧ StronglyAdapted 𝓕 A ∧ HasFiniteVariation A ∧
       (∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) ∧
@@ -557,21 +593,21 @@ theorem IsSemimartingale.exists_decomposition_of_isSemimartIntegrable
       (hS₂.locallyBoundedVariationOn ω) (hS₂.isRightContinuous ω)]
     exact (hUS₁ ω t).add_vectorMeasure (hUS₂ ω t)
 
-omit [NormedSpace ℝ E] in
 /-- A process dominated by `‖W‖` inherits the integrability of `‖W‖²` against `d(⟨N⟩ + Σ ‖ΔN‖²)`. -/
-lemma ae_lintegral_ne_top_of_norm_le {W : ι → Ω → E}
+lemma ae_lintegral_ne_top_of_norm_le {E₁ E₂ : Type*} [NormedAddCommGroup E₁]
+    [NormedAddCommGroup E₂] {U : ι → Ω → E₁} {W : ι → Ω → E₂}
     (hW : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖W s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
-    (h_le : ∀ t ω, ‖V t ω‖ ≤ ‖W t ω‖) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
+    (h_le : ∀ t ω, ‖U t ω‖ ≤ ‖W t ω‖) :
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ :=
   hW.mono fun ω hω t ↦ ne_top_of_le_ne_top (hω t) (lintegral_mono fun s ↦ by
     rw [← ofReal_norm, ← ofReal_norm]
     exact pow_le_pow_left₀ zero_le (ENNReal.ofReal_le_ofReal (h_le s ω)) 2)
 
 /-- **Approximation by bounded integrands**: let `X = X_⊥ + N + A` be a decomposition as in
-`IsSemimartIntegrable`, with `V` integrable against `N` and `A`. For bounded predictable processes
-`V' n` with `‖V' n‖ ≤ ‖V‖` converging pointwise to `V`, a subsequence of the integrals
+`IsDecompositionIntegrable`, with `V` integrable against `N` and `A`. For bounded predictable
+processes `V' n` with `‖V' n‖ ≤ ‖V‖` converging pointwise to `V`, a subsequence of the integrals
 `∫ B (V' n, dX)` converges almost surely, uniformly on every `Iic T`, to
 `∫ B (V, dN) + ∫ B (V, dA)`. -/
 theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_stochIntegral_add
@@ -662,19 +698,19 @@ private lemma isStronglyPredictable_truncation (hV : IsStronglyPredictable 𝓕 
   rw [IsStronglyPredictable, h_eq]
   exact h
 
-/-- **The integral does not depend on the decomposition**: for every decomposition
-`X = X_⊥ + N + A` as in `IsSemimartIntegrable`, `∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`, up to
+/-- **The integral does not depend on the decomposition**: for every decomposition `X = X_⊥ + N + A`
+as in `IsDecompositionIntegrable`, `∫ B (V, dX) = ∫ B (V, dN) + ∫ B (V, dA)`, up to
 indistinguishability. -/
-theorem IsSemimartingale.semimartIntegral_indistinguishable (hX : IsSemimartingale X 𝓕 P)
+theorem IsSemimartingale.decompositionIntegral_indistinguishable (hX : IsSemimartingale X 𝓕 P)
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
     (hN_cadlag : ∀ ω, IsCadlag (N · ω)) (hA_ad : StronglyAdapted 𝓕 A) (hA : HasFiniteVariation A)
     (hXNA : ∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) (hV : IsStronglyPredictable 𝓕 V)
     (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
     (hVA : StieltjesIntegrable V A) :
-    ∀ᵐ ω ∂P, ∀ t, semimartIntegral B V X 𝓕 P t ω
+    ∀ᵐ ω ∂P, ∀ t, (V ●ᵈ[B; 𝓕, P] X) t ω
       = stochIntegral B V N 𝓕 P t ω + stieltjesIntegralProcess B V A t ω := by
-  have h : IsSemimartIntegrable V X 𝓕 P :=
+  have h : IsDecompositionIntegrable V X 𝓕 P :=
     ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV, hVN, hVA⟩
   obtain ⟨hN₁, hN₁_ad, hN₁_cadlag, hA₁_ad, hA₁, hXNA₁, -, hVN₁, hVA₁⟩ := h.choose_spec.choose_spec
   set V' := truncation V
@@ -690,16 +726,16 @@ theorem IsSemimartingale.semimartIntegral_indistinguishable (hX : IsSemimartinga
     (fun n ↦ ⟨φ₁ n, norm_truncation_le_nat V (φ₁ n)⟩) (fun n ↦ norm_truncation_le V (φ₁ n))
     (fun t ω ↦ (tendsto_truncation V t ω).comp hφ₁.tendsto_atTop)
   filter_upwards [h₁, h₂] with ω h₁ h₂ t
-  rw [semimartIntegral, dite_eq_left h, Pi.add_apply, Pi.add_apply]
+  rw [decompositionIntegral, dite_eq_left h, Pi.add_apply, Pi.add_apply]
   exact tendsto_nhds_unique (((h₁ t).tendsto_at (Set.mem_Iic.2 le_rfl)).comp hφ₂.tendsto_atTop)
     ((h₂ t).tendsto_at (Set.mem_Iic.2 le_rfl))
 
-/-- **Agreement with the stochastic integral defined by control processes**: for a process `V`
-which is both `X`-integrable (`IsStochIntegrable`) and integrable in the sense of semimartingales,
-the two integrals are indistinguishable. -/
-theorem IsSemimartingale.semimartIntegral_eq_stochIntegral (hX : IsSemimartingale X 𝓕 P)
-    (hVs : IsSemimartIntegrable V X 𝓕 P) (hV : IsStochIntegrable B V X 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, semimartIntegral B V X 𝓕 P t ω = stochIntegral B V X 𝓕 P t ω := by
+/-- **Agreement with the stochastic integral defined by control processes**: for a process `V` which
+is both `X`-integrable (`IsStochIntegrable`) and integrable for a decomposition, the two integrals
+are indistinguishable. -/
+theorem IsSemimartingale.decompositionIntegral_eq_stochIntegral (hX : IsSemimartingale X 𝓕 P)
+    (hVs : IsDecompositionIntegrable V X 𝓕 P) (hV : IsStochIntegrable B V X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, (V ●ᵈ[B; 𝓕, P] X) t ω = stochIntegral B V X 𝓕 P t ω := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hVs
   obtain ⟨φ, hφ, h₁⟩ := hX.exists_subseq_tendstoUniformlyOn_stochIntegral_add hN hN_ad hN_cadlag
     hA_ad hA hXNA (hN.isStochIntegrable_of_ae (B := B) hN_ad hN_cadlag hV_pred hVN) hVA
@@ -712,17 +748,18 @@ theorem IsSemimartingale.semimartIntegral_eq_stochIntegral (hX : IsSemimartingal
     (fun n ↦ isStronglyPredictable_truncation hV_pred (φ n)) hΦ
     (fun n ↦ norm_truncation_le V (φ n))
     (fun t ω ↦ (tendsto_truncation V t ω).comp hφ.tendsto_atTop)
-  filter_upwards [h₁, h₂, hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad
+  filter_upwards [h₁, h₂, hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
+      hA_ad
     hA hXNA hV_pred hVN hVA] with ω h₁ h₂ h₃ t
   rw [h₃ t]
   exact tendsto_nhds_unique (((h₁ t).tendsto_at (Set.mem_Iic.2 le_rfl)).comp hφ₂.tendsto_atTop)
     ((h₂ t).tendsto_at (Set.mem_Iic.2 le_rfl))
 
 omit [NormedSpace ℝ E] in
-/-- **Locally bounded predictable processes are integrable** in the sense of semimartingales. -/
-theorem IsSemimartingale.isSemimartIntegrable_of_bddAbove (hX : IsSemimartingale X 𝓕 P)
+/-- **Locally bounded predictable processes are integrable** for a decomposition. -/
+theorem IsSemimartingale.isDecompositionIntegrable_of_bddAbove (hX : IsSemimartingale X 𝓕 P)
     (hV : IsStronglyPredictable 𝓕 V) (h_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t)) :
-    IsSemimartIntegrable V X 𝓕 P := by
+    IsDecompositionIntegrable V X 𝓕 P := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA⟩ := hX.exists_decomposition
   refine ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV,
     ae_of_all _ fun ω t ↦ (IsControlIntegrable.of_bddAbove (A := fun t ω ↦
@@ -731,28 +768,28 @@ theorem IsSemimartingale.isSemimartIntegrable_of_bddAbove (hX : IsSemimartingale
   obtain ⟨C, hC⟩ := h_bdd ω t
   exact ⟨C, fun s hs ↦ hC ⟨s, hs, rfl⟩⟩
 
-/-- For a locally bounded predictable process, the integral in the sense of semimartingales is the
-stochastic integral. -/
-theorem IsSemimartingale.semimartIntegral_eq_stochIntegral_of_bddAbove
+/-- For a locally bounded predictable process, the decomposition integral is the stochastic
+integral. -/
+theorem IsSemimartingale.decompositionIntegral_eq_stochIntegral_of_bddAbove
     (hX : IsSemimartingale X 𝓕 P) (hV : IsStronglyPredictable 𝓕 V)
     (h_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t)) :
-    ∀ᵐ ω ∂P, ∀ t, semimartIntegral B V X 𝓕 P t ω = stochIntegral B V X 𝓕 P t ω :=
-  hX.semimartIntegral_eq_stochIntegral (hX.isSemimartIntegrable_of_bddAbove hV h_bdd)
+    ∀ᵐ ω ∂P, ∀ t, (V ●ᵈ[B; 𝓕, P] X) t ω = stochIntegral B V X 𝓕 P t ω :=
+  hX.decompositionIntegral_eq_stochIntegral (hX.isDecompositionIntegrable_of_bddAbove hV h_bdd)
     (hX.isStochIntegrable_of_bddAbove hV h_bdd)
 
-/-- **Dominated convergence theorem** for the integral in the sense of semimartingales: if
-predictable processes `V' n` converge pointwise to `V` and are dominated by `‖W‖` for an integrable
-process `W`, then `V` and the `V' n` are integrable, and a subsequence of the integrals
-`∫ B (V' n, dX)` converges to `∫ B (V, dX)` almost surely, uniformly on every `Iic T`. -/
-theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_semimartIntegral
-    (hX : IsSemimartingale X 𝓕 P) {W : ι → Ω → E} (hW : IsSemimartIntegrable W X 𝓕 P)
+/-- **Dominated convergence theorem** for the decomposition integral: if predictable processes
+`V' n` converge pointwise to `V` and are dominated by `‖W‖` for an integrable process `W`, then `V`
+and the `V' n` are integrable, and a subsequence of the integrals `∫ B (V' n, dX)` converges to
+`∫ B (V, dX)` almost surely, uniformly on every `Iic T`. -/
+theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_decompositionIntegral
+    (hX : IsSemimartingale X 𝓕 P) {W : ι → Ω → E} (hW : IsDecompositionIntegrable W X 𝓕 P)
     {V' : ℕ → ι → Ω → E} (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n))
     (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖W t ω‖)
     (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) :
-    IsSemimartIntegrable V X 𝓕 P ∧ (∀ n, IsSemimartIntegrable (V' n) X 𝓕 P) ∧
+    IsDecompositionIntegrable V X 𝓕 P ∧ (∀ n, IsDecompositionIntegrable (V' n) X 𝓕 P) ∧
       ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ᵐ ω ∂P, ∀ T : ι,
-        TendstoUniformlyOn (fun n t ↦ semimartIntegral B (V' (φ n)) X 𝓕 P t ω)
-          (semimartIntegral B V X 𝓕 P · ω) atTop (Iic T) := by
+        TendstoUniformlyOn (fun n t ↦ ((V' (φ n)) ●ᵈ[B; 𝓕, P] X) t ω)
+          ((V ●ᵈ[B; 𝓕, P] X) · ω) atTop (Iic T) := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hW_pred, hWN, hWA⟩ := hW
   have hN_rc (ω : Ω) : IsRightContinuous (N · ω) := (hN_cadlag ω).isRightContinuous
   have hN_meas (t : ι) : StronglyMeasurable (N t) := (hN_ad t).mono (𝓕.le t)
@@ -773,13 +810,15 @@ theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_semimartIntegral
       (ae_of_all _ fun x ↦ hUW x ω)
   have hVA := h_int hV_pred h_le_lim
   have hV'A (n : ℕ) := h_int (hV' n) (h_le n)
-  have hVs : IsSemimartIntegrable V X 𝓕 P :=
+  have hVs : IsDecompositionIntegrable V X 𝓕 P :=
     ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩
   refine ⟨hVs, fun n ↦ ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV' n, hV'N n, hV'A n⟩,
     φ, hφ, ?_⟩
-  filter_upwards [h_N, hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+  filter_upwards [h_N, hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad
+      hA
       hXNA hV_pred hVN hVA,
-    ae_all_iff.2 fun n ↦ hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+    ae_all_iff.2 fun n ↦ hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
+        hA_ad hA
       hXNA (hV' (φ n)) (hV'N (φ n)) (hV'A (φ n))] with ω hω_N hω_V hω_V' T
   have h_A : TendstoUniformlyOn (fun n t ↦ stieltjesIntegralProcess B (V' (φ n)) A t ω)
       (stieltjesIntegralProcess B V A · ω) atTop (Iic T) :=
@@ -796,36 +835,37 @@ theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_semimartIntegral
 omit [NormedSpace ℝ E] in
 /-- **The class of integrands is stable under addition**: if `V₁` and `V₂` are
 integrable with respect to `X`, so is `V₁ + V₂`. -/
-theorem IsSemimartingale.isSemimartIntegrable_add (hX : IsSemimartingale X 𝓕 P)
-    {V₁ V₂ : ι → Ω → E} (hV₁ : IsSemimartIntegrable V₁ X 𝓕 P)
-    (hV₂ : IsSemimartIntegrable V₂ X 𝓕 P) :
-    IsSemimartIntegrable (V₁ + V₂) X 𝓕 P := by
+theorem IsSemimartingale.isDecompositionIntegrable_add (hX : IsSemimartingale X 𝓕 P)
+    {V₁ V₂ : ι → Ω → E} (hV₁ : IsDecompositionIntegrable V₁ X 𝓕 P)
+    (hV₂ : IsDecompositionIntegrable V₂ X 𝓕 P) :
+    IsDecompositionIntegrable (V₁ + V₂) X 𝓕 P := by
   obtain ⟨-, -, -, -, -, -, -, -, hV₁_pred, -, -⟩ := id hV₁
   obtain ⟨-, -, -, -, -, -, -, -, hV₂_pred, -, -⟩ := id hV₂
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, h⟩ :=
-    hX.exists_decomposition_of_isSemimartIntegrable hV₁ hV₂
+    hX.exists_decomposition_of_isDecompositionIntegrable hV₁ hV₂
   obtain ⟨hN', hA'⟩ := h (V₁ + V₂) (hV₁_pred.add hV₂_pred) fun t ω ↦ norm_add_le _ _
   exact ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV₁_pred.add hV₂_pred, hN', hA'⟩
 
 /-- **Additivity of the integral**: for integrable processes `V₁` and `V₂`,
 `∫ B (V₁ + V₂, dX) = ∫ B (V₁, dX) + ∫ B (V₂, dX)`, up to indistinguishability. -/
-theorem IsSemimartingale.semimartIntegral_add (hX : IsSemimartingale X 𝓕 P)
-    {V₁ V₂ : ι → Ω → E} (hV₁ : IsSemimartIntegrable V₁ X 𝓕 P)
-    (hV₂ : IsSemimartIntegrable V₂ X 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, semimartIntegral B (V₁ + V₂) X 𝓕 P t ω
-      = semimartIntegral B V₁ X 𝓕 P t ω + semimartIntegral B V₂ X 𝓕 P t ω := by
+theorem IsSemimartingale.decompositionIntegral_add (hX : IsSemimartingale X 𝓕 P)
+    {V₁ V₂ : ι → Ω → E} (hV₁ : IsDecompositionIntegrable V₁ X 𝓕 P)
+    (hV₂ : IsDecompositionIntegrable V₂ X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, ((V₁ + V₂) ●ᵈ[B; 𝓕, P] X) t ω
+      = (V₁ ●ᵈ[B; 𝓕, P] X) t ω + (V₂ ●ᵈ[B; 𝓕, P] X) t ω := by
   obtain ⟨-, -, -, -, -, -, -, -, hV₁_pred, -, -⟩ := id hV₁
   obtain ⟨-, -, -, -, -, -, -, -, hV₂_pred, -, -⟩ := id hV₂
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, h⟩ :=
-    hX.exists_decomposition_of_isSemimartIntegrable hV₁ hV₂
+    hX.exists_decomposition_of_isDecompositionIntegrable hV₁ hV₂
   obtain ⟨h₁N, h₁A⟩ := h V₁ hV₁_pred fun t ω ↦ le_add_of_nonneg_right (norm_nonneg _)
   obtain ⟨h₂N, h₂A⟩ := h V₂ hV₂_pred fun t ω ↦ le_add_of_nonneg_left (norm_nonneg _)
   obtain ⟨hN', hA'⟩ := h (V₁ + V₂) (hV₁_pred.add hV₂_pred) fun t ω ↦ norm_add_le _ _
-  filter_upwards [hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA
+  filter_upwards [hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+      hXNA
       (hV₁_pred.add hV₂_pred) hN' hA',
-    hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV₁_pred
+    hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV₁_pred
       h₁N h₁A,
-    hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV₂_pred
+    hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV₂_pred
       h₂N h₂A,
     hN.stochIntegral_add_of_ae (B := B) hN_ad hN_cadlag hV₁_pred h₁N hV₂_pred h₂N]
     with ω e e₁ e₂ e_add t
@@ -834,8 +874,8 @@ theorem IsSemimartingale.semimartIntegral_add (hX : IsSemimartingale X 𝓕 P)
   abel
 
 /-- **The class of integrands is stable under scalar multiplication**. -/
-theorem IsSemimartIntegrable.smul (hV : IsSemimartIntegrable V X 𝓕 P) (c : ℝ) :
-    IsSemimartIntegrable (c • V) X 𝓕 P := by
+theorem IsDecompositionIntegrable.smul (hV : IsDecompositionIntegrable V X 𝓕 P) (c : ℝ) :
+    IsDecompositionIntegrable (c • V) X 𝓕 P := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
   refine ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred.const_smul c,
     hVN.mono fun ω h t ↦ ?_, hVA.smul c⟩
@@ -844,9 +884,9 @@ theorem IsSemimartIntegrable.smul (hV : IsSemimartIntegrable V X 𝓕 P) (c : �
   exact ENNReal.mul_ne_top (by finiteness) (h t)
 
 /-- **Homogeneity of the integral**: `∫ B (c V, dX) = c ∫ B (V, dX)`, up to indistinguishability. -/
-theorem IsSemimartingale.semimartIntegral_smul (hX : IsSemimartingale X 𝓕 P)
-    (hV : IsSemimartIntegrable V X 𝓕 P) (c : ℝ) :
-    ∀ᵐ ω ∂P, ∀ t, semimartIntegral B (c • V) X 𝓕 P t ω = c • semimartIntegral B V X 𝓕 P t ω := by
+theorem IsSemimartingale.decompositionIntegral_smul (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsDecompositionIntegrable V X 𝓕 P) (c : ℝ) :
+    ∀ᵐ ω ∂P, ∀ t, ((c • V) ●ᵈ[B; 𝓕, P] X) t ω = c • (V ●ᵈ[B; 𝓕, P] X) t ω := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
   have hcVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(c • V) s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ :=
@@ -856,9 +896,10 @@ theorem IsSemimartingale.semimartIntegral_smul (hX : IsSemimartingale X 𝓕 P)
       exact ENNReal.mul_ne_top (by finiteness) (h t)
   have hcVA : StieltjesIntegrable (c • V) A := hVA.smul c
   obtain ⟨C, hC, hVC⟩ := hN.isStochIntegrable_of_ae (B := B) hN_ad hN_cadlag hV_pred hVN
-  filter_upwards [hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA
+  filter_upwards [hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+      hXNA
       (hV_pred.const_smul c) hcVN hcVA,
-    hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV_pred
+    hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA hV_pred
       hVN hVA,
     ProbabilityTheory.stochIntegral_smul (fun ω ↦ (hN_cadlag ω).isRightContinuous)
       (fun t ↦ (hN_ad t).mono (𝓕.le t)) hC hVC c] with ω e₁ e₂ e_smul t
@@ -867,19 +908,20 @@ theorem IsSemimartingale.semimartIntegral_smul (hX : IsSemimartingale X 𝓕 P)
 
 /-- **Jumps of the integral**: almost surely, for all `t`,
 `Δ (∫ B (V, dX))_t = B (V_t, ΔX_t)`. -/
-theorem IsSemimartingale.ae_jump_semimartIntegral (hX : IsSemimartingale X 𝓕 P)
-    (hV : IsSemimartIntegrable V X 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, Δ (semimartIntegral B V X 𝓕 P · ω) t = B (V t ω) (Δ (X · ω) t) := by
+theorem IsSemimartingale.ae_jump_decompositionIntegral (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsDecompositionIntegrable V X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, Δ ((V ●ᵈ[B; 𝓕, P] X) · ω) t = B (V t ω) (Δ (X · ω) t) := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
   have hNs : IsSemimartingale N 𝓕 P :=
     IsLocalMartingale.isSemimartingale (hN.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hN_ad
       hN_cadlag
   have hVN' := hN.isStochIntegrable_of_ae (B := B) hN_ad hN_cadlag hV_pred hVN
-  filter_upwards [hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA hXNA
+  filter_upwards [hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
+      hXNA
       hV_pred hVN hVA,
     hNs.ae_jump_stochIntegral hVN', hNs.ae_isCadlag_stochIntegral hVN', hXNA]
     with ω h_eq h_jump h_cadlag hω_X t
-  have h₁ : (semimartIntegral B V X 𝓕 P · ω)
+  have h₁ : (decompositionIntegral B V X 𝓕 P · ω)
       = (stochIntegral B V N 𝓕 P · ω) + (stieltjesIntegralProcess B V A · ω) := funext h_eq
   have h₂ : (X · ω) = ((fun _ ↦ X ⊥ ω) + (N · ω)) + (A · ω) := funext hω_X
   rw [h₁, jump_add (h_cadlag.tendsto_nhdsLT t)
@@ -890,10 +932,10 @@ theorem IsSemimartingale.ae_jump_semimartIntegral (hX : IsSemimartingale X 𝓕 
     jump_add ⟨_, tendsto_const_nhds⟩ ((hN_cadlag ω).tendsto_nhdsLT t), jump_const, zero_add,
     map_add]
 
-/-- The integral in the sense of semimartingales is adapted. -/
-theorem stronglyAdapted_semimartIntegral :
-    StronglyAdapted 𝓕 (semimartIntegral B V X 𝓕 P) := by
-  unfold semimartIntegral
+/-- The decomposition integral is adapted. -/
+theorem stronglyAdapted_decompositionIntegral :
+    StronglyAdapted 𝓕 ((V ●ᵈ[B; 𝓕, P] X)) := by
+  unfold decompositionIntegral
   split_ifs with h
   · obtain ⟨hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV, hVN, hVA⟩ := h.choose_spec.choose_spec
     exact (stronglyAdapted_stochIntegral hN_ad).add
@@ -1170,14 +1212,14 @@ theorem IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral
   exact exists_isLocallySquareIntegrable_of_ae_stopIndicator_eq
     (stronglyAdapted_stochIntegral hN_ad) (by ext ω; simp) hτ hZ h_eq
 
-/-- **The integral of a process of `L(X)` is a semimartingale**: for `V` integrable with respect
-to `X` in the sense of semimartingales, `∫ B (V, dX)` is indistinguishable from a semimartingale
-`Y + ∫ B (V, dA)`, where `X = X_⊥ + N + A` is any decomposition as in `IsSemimartIntegrable` and `Y`
-is a locally square-integrable martingale indistinguishable from `∫ B (V, dN)`. -/
-theorem IsSemimartingale.exists_isSemimartingale_semimartIntegral (hX : IsSemimartingale X 𝓕 P)
-    (hV : IsSemimartIntegrable V X 𝓕 P) :
+/-- **The integral of a process of `L(X)` is a semimartingale**: for `V` integrable for a
+decomposition of `X`, `∫ B (V, dX)` is indistinguishable from a semimartingale `Y + ∫ B (V, dA)`,
+where `X = X_⊥ + N + A` is any decomposition as in `IsDecompositionIntegrable` and `Y` is a locally
+square-integrable martingale indistinguishable from `∫ B (V, dN)`. -/
+theorem IsSemimartingale.exists_isSemimartingale_decompositionIntegral (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsDecompositionIntegrable V X 𝓕 P) :
     ∃ Y : ι → Ω → G, IsSemimartingale Y 𝓕 P ∧
-      ∀ᵐ ω ∂P, ∀ t, Y t ω = semimartIntegral B V X 𝓕 P t ω := by
+      ∀ᵐ ω ∂P, ∀ t, Y t ω = (V ●ᵈ[B; 𝓕, P] X) t ω := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
   obtain ⟨Z, hZ, hZ_ad, hZ_cadlag, hZ_bot, hZ_eq⟩ :=
     hN.exists_isLocallySquareIntegrable_stochIntegral_of_ae (B := B) hN_ad hN_cadlag hV_pred hVN
@@ -1189,7 +1231,7 @@ theorem IsSemimartingale.exists_isSemimartingale_semimartIntegral (hX : IsSemima
       (fun ω ↦ (hZ_cadlag ω).add (isCadlag_stieltjesIntegralProcess hA hVA ω)) hZ hS_ad
       (hasFiniteVariation_stieltjesIntegralProcess hA hVA) (ae_of_all _ fun ω t ↦ ?_)
     simp [S, hZ_bot]
-  · filter_upwards [hZ_eq, hX.semimartIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
+  · filter_upwards [hZ_eq, hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
       hA_ad hA hXNA hV_pred hVN hVA] with ω h1 h2 t
     rw [h2 t, h1 t]
 

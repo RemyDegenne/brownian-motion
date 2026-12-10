@@ -42,60 +42,6 @@ open scoped ENNReal Topology RealInnerProductSpace
 
 namespace ProbabilityTheory
 
-section BotValue
-
-/-! ### The stochastic integral does not see the value of the integrand at `⊥` -/
-
-variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι]
-  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
-  [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup F] [NormedSpace ℝ F]
-  [NormedAddCommGroup G] [NormedSpace ℝ G]
-  {B : E →L[ℝ] F →L[ℝ] G} {X : ι → Ω → F} {A : ι → Ω → ℝ} {V V' : ι → Ω → E}
-
--- TODO: move to `BrownianMotion/Integral/Construction.lean`
-/-- An approximating sequence for `V` is an approximating sequence for every predictable process
-which agrees with `V` at all times `t > ⊥`. -/
-lemma IsApproxSeq.congr_of_bot_lt {W : ℕ → SimpleProcess E 𝓕} (h : IsApproxSeq B X A V W P)
-    (hV' : IsStronglyPredictable 𝓕 V') (hVV' : ∀ t, ⊥ < t → ∀ ω, V' t ω = V t ω) :
-    IsApproxSeq B X A V' W P := by
-  have h_int (ω : Ω) (t : ι) : ∫⁻ s in Set.Ioc ⊥ t, ‖V' s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω))
-      = ∫⁻ s in Set.Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω)) :=
-    setLIntegral_congr_fun measurableSet_Ioc fun s hs ↦ by rw [hVV' s hs.1]
-  have h_time : controlTime A V' = controlTime A V := by
-    ext k ω
-    simp only [controlTime, controlBound, h_int]
-  refine ⟨⟨hV', fun ω t ↦ by rw [h_int]; exact h.lintegral_ne_top ω t⟩, h.isControlProcess,
-    fun k ↦ ?_⟩
-  obtain ⟨C, hC, hle⟩ := h.exists_controlNormSq_le k
-  refine ⟨C, hC, fun n ↦ ?_⟩
-  rw [h_time]
-  convert hle n using 1
-  refine lintegral_congr fun ω ↦ congr_arg (_ * ·) ?_
-  exact setLIntegral_congr_fun (measurableSet_setOf_bot_lt_coe_lt _) fun s hs ↦ by
-    simp only [hVV' s hs.1]
-
-variable [IsFiniteMeasure P] [CompleteSpace G]
-
--- TODO: move to `BrownianMotion/Integral/Construction.lean`
-/-- **The stochastic integral does not depend on the value of the integrand at `⊥`**: if `V` is
-`X`-integrable and `V'` is a predictable process which agrees with `V` at all times `t > ⊥`, then
-`V'` is `X`-integrable and the integrals of `V` and `V'` are indistinguishable. -/
-theorem stochIntegral_congr_of_bot_lt (hX_rc : ∀ ω, IsRightContinuous (X · ω))
-    (hX : ∀ t, StronglyMeasurable (X t)) (hV : IsStochIntegrable B V X 𝓕 P)
-    (hV' : IsStronglyPredictable 𝓕 V') (hVV' : ∀ t, ⊥ < t → ∀ ω, V' t ω = V t ω) :
-    IsStochIntegrable B V' X 𝓕 P ∧
-      ∀ᵐ ω ∂P, ∀ t, stochIntegral B V' X 𝓕 P t ω = stochIntegral B V X 𝓕 P t ω := by
-  obtain ⟨A, W, hW⟩ := hV.exists_isApproxSeq
-  have hW' := hW.congr_of_bot_lt hV' hVV'
-  refine ⟨⟨A, hW'.isControlProcess, hW'.toIsControlIntegrable⟩, ?_⟩
-  filter_upwards [hW.ae_tendsto_stochIntegral hX_rc hX, hW'.ae_tendsto_stochIntegral hX_rc hX]
-    with ω h h' t
-  exact tendsto_nhds_unique (h' t) (h t)
-
-end BotValue
-
 section Modification
 
 variable {ι Ω E : Type*} [LinearOrder ι] [TopologicalSpace ι] {mΩ : MeasurableSpace Ω}
@@ -377,7 +323,7 @@ theorem IsSemimartingale.isSemimartingale_comp (hX : IsSemimartingale X 𝓕 P) 
   have hA_cadlag (ω : Ω) : IsCadlag (A · ω) :=
     ((hX.isCadlag ω).continuous_comp hf0).sub (hZ.isCadlag ω)
   have hA_bv : ∀ᵐ ω ∂P, LocallyBoundedVariationOn (A · ω) Set.univ := by
-    filter_upwards [hX.ae_itoFormula_hilbert_forall hf, hZI, hX.ae_jumpSqSum_lt_top,
+    filter_upwards [hX.ae_itoFormula_hilbert_forall_stochIntegral hf, hZI, hX.ae_jumpSqSum_lt_top,
       hX.ae_locallyBoundedVariationOn_semimartTraceQuadVariation] with ω hito hZω hjump ⟨hrc, hbv⟩
     set g : ι → ℝ := fun s ↦ f (X s ω) - f (leftLimProcess X s ω)
       - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)

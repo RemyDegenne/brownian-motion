@@ -621,6 +621,52 @@ end IntegralProperties
 
 end Integral
 
+section Map
+
+variable {E' : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E']
+
+/-- The image of a simple process under a continuous linear map. -/
+noncomputable def map (L : E →L[ℝ] E') (V : SimpleProcess E 𝓕) : SimpleProcess E' 𝓕 where
+  valueBot ω := L (V.valueBot ω)
+  value := V.value.mapRange (fun f ω ↦ L (f ω)) (by funext ω; simp)
+  le_of_mem_support_value p hp := V.le_of_mem_support_value p (Finsupp.support_mapRange hp)
+  stronglyMeasurable_valueBot := L.continuous.comp_stronglyMeasurable V.stronglyMeasurable_valueBot
+  stronglyMeasurable_value' p _ := by
+    rw [Finsupp.mapRange_apply]
+    exact L.continuous.comp_stronglyMeasurable (V.stronglyMeasurable_value p)
+  bounded_valueBot := by
+    obtain ⟨C, hC⟩ := V.bounded_valueBot
+    exact ⟨‖L‖ * C, fun ω ↦ (L.le_opNorm _).trans
+      (mul_le_mul_of_nonneg_left (hC ω) (norm_nonneg _))⟩
+  bounded_value := by
+    obtain ⟨C, hC⟩ := V.bounded_value
+    refine ⟨‖L‖ * C, fun p hp ω ↦ ?_⟩
+    rw [Finsupp.mapRange_apply]
+    exact (L.le_opNorm _).trans (mul_le_mul_of_nonneg_left
+      (hC p (Finsupp.support_mapRange hp) ω) (norm_nonneg _))
+
+lemma coe_map (L : E →L[ℝ] E') (V : SimpleProcess E 𝓕) :
+    ⇑(V.map L) = fun t ω ↦ L (V t ω) := by
+  ext t ω
+  rw [apply_eq, apply_eq, map_add]
+  simp only [map]
+  rw [Finsupp.sum_mapRange_index (fun p ↦ by simp)]
+  congr 1
+  · by_cases h : t ∈ ({⊥} : Set ι) <;> simp [h]
+  · rw [Finsupp.sum, Finsupp.sum, map_sum]
+    refine Finset.sum_congr rfl fun p _ ↦ ?_
+    by_cases h : t ∈ Set.Ioc p.1 p.2 <;> simp [h]
+
+lemma integral_map (L : E →L[ℝ] E') (B : E' →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕)
+    (X : ι → Ω → F) :
+    (V.map L ●[B] X) = (V ●[B.comp L] X) := by
+  ext t ω
+  simp only [integral, map]
+  rw [Finsupp.sum_mapRange_index (by simp)]
+  rfl
+
+end Map
+
 section Assoc
 
 section Bilin

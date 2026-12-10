@@ -1473,7 +1473,7 @@ lemma stronglyAdapted_martingalePartLim [𝓕.IsRightContinuous] [𝓕.IsComplet
     (hd : ClassD S 𝓕 P) (hs : Submartingale S 𝓕 P) :
     StronglyAdapted 𝓕 (martingalePartLim hd hs) :=
   stronglyAdapted_cadlagModifReal
-    (martingale_condExp (martingaleLim hd hs) 𝓕 P).isRealQuasimartingale
+    (martingale_condExp (martingaleLim hd hs) 𝓕 P).isQuasimartingale
 
 /-- Under the usual conditions, the martingale part of the decomposition is a martingale. -/
 lemma martingale_martingalePartLim [𝓕.IsRightContinuous] [𝓕.IsComplete P]

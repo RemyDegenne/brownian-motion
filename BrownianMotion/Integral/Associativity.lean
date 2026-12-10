@@ -95,19 +95,6 @@ lemma IsControlIntegrable.adapted_sqNormIntegral (hV : IsControlIntegrable 𝓕 
   (measurable_lintegral_Ioc_stieltjesMeasureOfMono hA hA_mono hA_rc
     hV.isStronglyPredictable.isStronglyProgressive t).ennreal_toReal
 
-omit [SecondCountableTopology ι] in
--- TODO: move to `BrownianMotion/Integral/ControlMeasure.lean`
-/-- The set of times in `(⊥, u)`, for `u : WithTop ι`, is measurable. -/
-lemma measurableSet_setOf_bot_lt_coe_lt (u : WithTop ι) :
-    MeasurableSet {s : ι | ⊥ < s ∧ (s : WithTop ι) < u} := by
-  cases u with
-  | top =>
-    simp only [WithTop.coe_lt_top, and_true]
-    exact measurableSet_Ioi (a := (⊥ : ι))
-  | coe x =>
-    simp_rw [WithTop.coe_lt_coe]
-    exact measurableSet_Ioi.inter measurableSet_Iio
-
 /-- The Stieltjes measure of the process `t ↦ ∫_{(⊥, t]} ‖V‖² dA` is `‖V‖² dA` on `(⊥, ∞)`. -/
 lemma IsControlIntegrable.stieltjesMeasureOfMono_sqNormIntegral
     (hV : IsControlIntegrable 𝓕 A V) (ω : Ω) :

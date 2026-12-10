@@ -1131,4 +1131,21 @@ lemma classD_pow_two (hM : IsSquareIntegrable M 𝓕 P) : ClassD (M ^ 2) 𝓕 P 
   rw [Pi.pow_apply, Pi.pow_apply, eNorm_pow]
   exact pow_le_pow_left₀ zero_le (le_iSup (fun t ↦ ‖M t ω‖ₑ) t) 2
 
+/-- The image of a square-integrable martingale by a continuous linear map is a square-integrable
+martingale. -/
+lemma continuousLinearMap_comp {ι Ω E E' : Type*} [LinearOrder ι] [TopologicalSpace ι]
+    {mΩ : MeasurableSpace Ω} {P : Measure Ω} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [NormedAddCommGroup E'] [NormedSpace ℝ E'] [CompleteSpace E']
+    {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} (hX : IsSquareIntegrable X 𝓕 P) (L : E →L[ℝ] E') :
+    IsSquareIntegrable (fun t ω ↦ L (X t ω)) 𝓕 P where
+  martingale := hX.martingale.continuousLinearMap_comp L
+  cadlag ω := (hX.cadlag ω).continuous_comp L.continuous
+  bounded := by
+    refine lt_of_le_of_lt (iSup_mono fun t ↦ eLpNorm_le_mul_eLpNorm_of_ae_le_mul' (c := ‖L‖₊)
+      (L.continuous.comp_stronglyMeasurable
+        ((hX.martingale.stronglyAdapted t).mono (𝓕.le t))).aestronglyMeasurable
+      (ae_of_all _ fun ω ↦ L.le_opENorm (X t ω)) 2) ?_
+    rw [← ENNReal.mul_iSup]
+    exact ENNReal.mul_lt_top ENNReal.coe_lt_top hX.bounded
+
 end ProbabilityTheory.IsSquareIntegrable

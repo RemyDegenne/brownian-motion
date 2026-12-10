@@ -104,7 +104,7 @@ lemma measure_exists_norm_gt_le [IsFiniteMeasure μ] {N : ι → Ω → E} (hN :
     (hT : T.Countable) (d : ι) {ε : ℝ} (hε : 0 < ε) :
     μ {ω | ∃ s ∈ T ∩ Set.Iic d, ε < ‖N s ω‖} ≤ ENNReal.ofReal (8 * (∫ ω, ‖N d ω‖ ∂μ) / ε) := by
   have hZ : Submartingale (fun t ω ↦ ‖N t ω‖) 𝓕 μ := hN.submartingale_norm
-  have h := measure_exists_abs_gt_le hZ.isRealQuasimartingale hε hT (t := d)
+  have h := measure_exists_abs_gt_le hZ.isQuasimartingale hε hT (t := d)
   simp only [abs_norm] at h
   refine h.trans (ENNReal.ofReal_le_ofReal ?_)
   have h_var : variationBound (fun t ω ↦ ‖N t ω‖) 𝓕 μ d
@@ -293,7 +293,7 @@ lemma measurableSet_vectorRegularitySet [IsFiniteMeasure μ] (hX : Martingale X 
   rw [h_eq]
   refine (MeasurableSet.const _).inter (MeasurableSet.inter ?_ ?_)
   · exact MeasurableSet.biInter countable_denseValues fun e _ ↦
-      measurableSet_regularitySet (hX.submartingale_norm_sub e).isRealQuasimartingale hT d
+      measurableSet_regularitySet (hX.submartingale_norm_sub e).isQuasimartingale hT d
   · exact measurableSet_totallyBounded_image hX.stronglyAdapted hT d
 
 lemma ae_mem_all_vectorRegularitySet [IsFiniteMeasure μ] (hX : Martingale X 𝓕 μ)
@@ -303,7 +303,7 @@ lemma ae_mem_all_vectorRegularitySet [IsFiniteMeasure μ] (hX : Martingale X �
       ω ∈ regularitySet T (fun t ω ↦ ‖X t ω - e‖) d := by
     rw [ae_ball_iff countable_denseValues]
     exact fun e _ ↦ ae_mem_all_regularitySet
-      (hX.submartingale_norm_sub e).isRealQuasimartingale hT hT'
+      (hX.submartingale_norm_sub e).isQuasimartingale hT hT'
   have h2 : ∀ᵐ ω ∂μ, ∀ d ∈ T', TotallyBounded ((X · ω) '' (T ∩ Set.Iic d)) := by
     rw [ae_ball_iff hT']
     exact fun d _ ↦ ae_totallyBounded_image hX hT d

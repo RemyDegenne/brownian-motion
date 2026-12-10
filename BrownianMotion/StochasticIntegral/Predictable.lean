@@ -135,6 +135,19 @@ lemma IsStronglyPredictable.const_smul {𝕜 : Type*} [SMul 𝕜 E] [ContinuousC
   unfold IsStronglyPredictable at hX ⊢
   exact hX.const_smul c
 
+/-- The product of a predictable scalar process and a predictable process is predictable. -/
+lemma IsStronglyPredictable.smul {𝕜 : Type*} [TopologicalSpace 𝕜] [SMul 𝕜 E] [ContinuousSMul 𝕜 E]
+    {K : ι → Ω → 𝕜} (hK : IsStronglyPredictable 𝓕 K) (hX : IsStronglyPredictable 𝓕 X) :
+    IsStronglyPredictable 𝓕 (fun t ω ↦ K t ω • X t ω) := by
+  unfold IsStronglyPredictable at hK hX ⊢
+  exact hK.smul hX
+
+/-- The image of a predictable process by a continuous map is predictable. -/
+lemma IsStronglyPredictable.continuous_comp {E' : Type*} [TopologicalSpace E'] {g : E → E'}
+    (hg : Continuous g) (hX : IsStronglyPredictable 𝓕 X) :
+    IsStronglyPredictable 𝓕 (fun t ω ↦ g (X t ω)) :=
+  hg.comp_stronglyMeasurable hX
+
 end IsStronglyPredictable
 
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι]
@@ -166,6 +179,18 @@ lemma IsStronglyPredictable.indicator_of_bot {E : Type*} [TopologicalSpace E] [Z
   rw [IsStronglyPredictable, h_eq]
   exact StronglyMeasurable.indicator hX (measurableSet_predictable_univ_prod hs)
 
+/-- The truncations `V 1_{‖V‖ ≤ c}` of a predictable process are predictable. -/
+lemma IsStronglyPredictable.ite_norm_le {E : Type*} [NormedAddCommGroup E] {V : ι → Ω → E}
+    (hV : IsStronglyPredictable 𝓕 V) (c : ℝ) :
+    IsStronglyPredictable 𝓕 fun t ω ↦ if ‖V t ω‖ ≤ c then V t ω else 0 := by
+  have h_eq : uncurry (fun t ω ↦ if ‖V t ω‖ ≤ c then V t ω else 0)
+      = {p | ‖uncurry V p‖ ≤ c}.indicator (uncurry V) := by
+    ext ⟨t, ω⟩
+    by_cases h : ‖V t ω‖ ≤ c <;> simp [h, indicator_apply]
+  rw [IsStronglyPredictable, h_eq]
+  exact StronglyMeasurable.indicator hV
+    (measurableSet_le (StronglyMeasurable.norm hV).measurable measurable_const)
+
 /-- The truncations `V 1_{|V| ≤ c}` of a predictable process are predictable. -/
 lemma IsStronglyPredictable.ite_abs_le {V : ι → Ω → ℝ} (hV : IsStronglyPredictable 𝓕 V) (c : ℝ) :
     IsStronglyPredictable 𝓕 fun t ω ↦ if |V t ω| ≤ c then V t ω else 0 := by
@@ -176,6 +201,32 @@ lemma IsStronglyPredictable.ite_abs_le {V : ι → Ω → ℝ} (hV : IsStronglyP
   rw [IsStronglyPredictable, h_eq]
   exact StronglyMeasurable.indicator hV
     (measurableSet_le (continuous_abs.measurable.comp hV.measurable) measurable_const)
+
+/-- The truncations `V 1_{‖V‖ ≤ n}` of a predictable process `V`: predictable processes equal to
+`V` or to `0` at each point, bounded by `n`, which converge pointwise to `V`. -/
+lemma IsStronglyPredictable.exists_seq_tendsto_norm_le {E : Type*} [NormedAddCommGroup E]
+    {V : ι → Ω → E} (hV : IsStronglyPredictable 𝓕 V) :
+    ∃ V' : ℕ → ι → Ω → E, (∀ n, IsStronglyPredictable 𝓕 (V' n)) ∧
+      (∀ n t ω, V' n t ω = V t ω ∨ V' n t ω = 0) ∧ (∀ n t ω, ‖V' n t ω‖ ≤ ‖V t ω‖) ∧
+      (∀ n t ω, ‖V' n t ω‖ ≤ n) ∧ ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω)) := by
+  classical
+  refine ⟨fun n t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0, fun n ↦ ?_, fun n t ω ↦ ?_,
+    fun n t ω ↦ ?_, fun n t ω ↦ ?_, fun t ω ↦ ?_⟩
+  · exact StronglyMeasurable.ite (measurableSet_le hV.norm.measurable measurable_const) hV
+      stronglyMeasurable_const
+  · dsimp only
+    split_ifs
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  · dsimp only
+    split_ifs <;> simp
+  · dsimp only
+    split_ifs with h
+    · exact h
+    · simp
+  · refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_ge_atTop ⌈‖V t ω‖⌉₊] with n hn
+    rw [ite_eq_left (Nat.ceil_le.1 hn)]
 
 /-- A process constant in time with an `𝓕 ⊥`-measurable value is predictable. -/
 lemma isStronglyPredictable_const_bot {E : Type*} [TopologicalSpace E] {f : Ω → E}

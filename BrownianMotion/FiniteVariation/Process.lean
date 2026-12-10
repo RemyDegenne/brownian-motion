@@ -428,6 +428,15 @@ lemma hasFiniteVariation_of_locallyFiniteOrder [PseudoMetricSpace E] (A : ι →
 
 end LocallyFiniteOrder
 
+/-- The image of a process with finite variation by a continuous linear map has finite
+variation. -/
+lemma HasFiniteVariation.continuousLinearMap_comp {ι Ω E E' : Type*} [LinearOrder ι]
+    [TopologicalSpace ι] [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup E']
+    [NormedSpace ℝ E'] {A : ι → Ω → E} (hA : HasFiniteVariation A) (L : E →L[ℝ] E') :
+    HasFiniteVariation (fun t ω ↦ L (A t ω)) :=
+  ⟨fun ω ↦ (hA.isRightContinuous ω).continuous_comp L.continuous,
+    fun ω ↦ L.lipschitzWith.comp_locallyBoundedVariationOn (hA.locallyBoundedVariationOn ω)⟩
+
 end ProbabilityTheory
 
 section Examples

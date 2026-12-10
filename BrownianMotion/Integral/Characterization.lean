@@ -67,6 +67,17 @@ lemma TendstoUcp.congr {Y Y' : ℕ → ι → Ω → G} {Z : ι → Ω → G} (h
   filter_upwards [h_eq n] with ω hω
   simp_rw [hω]
 
+omit [IsDirectedOrder ι] [Nonempty ι] [(atTop : Filter ι).IsCountablyGenerated] in
+/-- The convergence in ucp is not affected by replacing the limit by an indistinguishable
+process. -/
+lemma TendstoUcp.congr_right {Y : ℕ → ι → Ω → G} {Z Z' : ι → Ω → G} (h : TendstoUcp P Y Z)
+    (h_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = Z' t ω) :
+    TendstoUcp P Y Z' := by
+  intro T ε hε
+  refine (h T ε hε).congr fun n ↦ measure_congr ?_
+  filter_upwards [h_eq] with ω hω
+  simp_rw [hω]
+
 /-- Limits in ucp are unique, up to indistinguishability. -/
 lemma TendstoUcp.ae_eq {Y : ℕ → ι → Ω → G} {Z Z' : ι → Ω → G} (h : TendstoUcp P Y Z)
     (h' : TendstoUcp P Y Z') :

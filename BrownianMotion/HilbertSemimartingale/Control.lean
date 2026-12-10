@@ -6,7 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.HilbertSemimartingale.Decomposition
-public import BrownianMotion.SemimartingaleIntegral.Maximality
+public import BrownianMotion.SemimartingaleIntegral.StoppedProcessBefore
 
 /-!
 # Hilbert-valued processes with a control process are semimartingales
@@ -17,12 +17,15 @@ is a semimartingale (Métivier, 23.14). Together with the existence of control p
 semimartingales (`IsSemimartingale.exists_isControlProcess`), this characterizes the `H`-valued
 semimartingales.
 
-The proof follows the real case (`IsControlProcess.isSemimartingale`). The process `X - X_⊥`,
-stopped strictly before the first time at which the control process or the norm of `X - X_⊥`
-reaches `k`, is a bounded quasimartingale
+The process `X - X_⊥`, stopped strictly before the first time at which the control process or the
+norm of `X - X_⊥` reaches `k`, is a bounded quasimartingale
 (`IsControlProcess.isQuasimartingale_stoppedProcessBefore`), hence a semimartingale
-(`IsQuasimartingale.isSemimartingale`). Adding back the jump and localizing gives the
-result.
+(`IsQuasimartingale.isSemimartingale`). Adding back the jump and localizing gives the result.
+
+For `H = ℝ`, the real integrands and the integrands in `ℝ →L[ℝ] ℝ` give the same elementary
+integrals, so that a real adapted càdlàg process with a control process for the real integrands is
+a semimartingale (Métivier, 23.11). The class of integrators of the control-process construction of
+the stochastic integral cannot be enlarged.
 
 ## Main statements
 
@@ -33,10 +36,12 @@ result.
   Hilbert space which has a control process is a semimartingale.
 * `isSemimartingale_iff_exists_isControlProcess_eval`: an adapted càdlàg process with values in a
   separable Hilbert space is a semimartingale if and only if it has a control process.
+* `IsControlProcess.isSemimartingale`, `isSemimartingale_iff_exists_isControlProcess`: the same for
+  real processes and real integrands.
 
 ## References
 
-* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, 23.14.
+* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, 23.11 and 23.14.
 -/
 
 @[expose] public section
@@ -159,4 +164,51 @@ theorem isSemimartingale_iff_exists_isControlProcess_eval (hX : StronglyAdapted 
     IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (.id ℝ (H →L[ℝ] ℝ)) X A 𝓕 P :=
   ⟨fun h ↦ h.exists_isControlProcess _, fun ⟨_, hA⟩ ↦ hA.isSemimartingale_eval hX hX_cadlag⟩
 
+section Real
+
+variable {X : ι → Ω → ℝ}
+
+/-- **A process with a control process is a semimartingale** (Métivier, 23.11): a real adapted
+process with càdlàg paths which has a control process for the elementary integral is a
+semimartingale. This is the case `H = ℝ` of `IsControlProcess.isSemimartingale_eval`. -/
+theorem IsControlProcess.isSemimartingale
+    (hA : IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P) (hX : StronglyAdapted 𝓕 X)
+    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
+    IsSemimartingale X 𝓕 P := by
+  refine IsControlProcess.isSemimartingale_eval (A := A) ?_ hX hX_cadlag
+  have h_eq : (ContinuousLinearMap.mul ℝ ℝ).comp (ContinuousLinearMap.apply ℝ ℝ (1 : ℝ))
+      = ContinuousLinearMap.id ℝ (ℝ →L[ℝ] ℝ) := by
+    ext φ
+    simp
+  rw [← h_eq]
+  exact hA.comp_left _ fun φ ↦ (φ.le_opNorm 1).trans (by simp)
+
+/-- **Characterization of real semimartingales by control processes** (Métivier, 23.11 and 23.14):
+a real adapted process with càdlàg paths is a semimartingale if and only if it has a control
+process for the elementary integral. -/
+theorem isSemimartingale_iff_exists_isControlProcess (hX : StronglyAdapted 𝓕 X)
+    (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
+    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
+  ⟨fun h ↦ h.exists_isControlProcess _, fun ⟨_, hA⟩ ↦ hA.isSemimartingale hX hX_cadlag⟩
+
+end Real
+
 end ProbabilityTheory
+
+section Examples
+
+open ProbabilityTheory
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
+
+example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℝ≥0 → Ω → ℝ}
+    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
+    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
+  isSemimartingale_iff_exists_isControlProcess hX hX_cadlag
+
+example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ℕ → Ω → ℝ}
+    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) :
+    IsSemimartingale X 𝓕 P ↔ ∃ A, IsControlProcess (ContinuousLinearMap.mul ℝ ℝ) X A 𝓕 P :=
+  isSemimartingale_iff_exists_isControlProcess hX hX_cadlag
+
+end Examples
