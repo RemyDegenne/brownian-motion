@@ -32,6 +32,9 @@ space of square-integrable martingales and for the control seminorms of the cont
   isometric stochastic integral.
 * `ProbabilityTheory.IsControlProcess.stopIndicator`,
   `ProbabilityTheory.stochIntegral_stopIndicator`: stopping the integrator.
+* `ProbabilityTheory.exists_isLocallySquareIntegrable_of_ae_stopIndicator_eq`: a process which,
+  stopped along a localizing sequence, is indistinguishable from square-integrable martingales, has
+  a modification which is a locally square-integrable martingale with càdlàg paths.
 * `ProbabilityTheory.IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral`: the
   stochastic integral of a bounded predictable process against a locally square-integrable
   martingale is indistinguishable from a locally square-integrable martingale with càdlàg paths.
@@ -41,7 +44,10 @@ space of square-integrable martingales and for the control seminorms of the cont
 The integrands are bounded. The extension to locally bounded predictable integrands, by
 localization with the stopping of the integrand
 (`ProbabilityTheory.ae_stoppedProcess_stochIntegral`), needs stopping times `τₙ` increasing to `⊤`
-such that the processes `1_{[[⊥, τₙ]]} V` are bounded, which is not done here.
+such that the processes `1_{[[⊥, τₙ]]} V` are bounded, which is not done here. Unbounded
+integrands are treated in `BrownianMotion.SemimartingaleIntegral.MaximalClass`
+(`IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_of_ae`), by
+localizing the predictable process `∫ ‖V‖² d⟨M⟩` instead of `V`.
 
 ## References
 
@@ -111,6 +117,31 @@ lemma IsSquareIntegrable.lintegral_iSup_sq_le_enorm_mk {Y : ι → Ω → G}
   rw [SquareIntegrable.enorm_mk hY, hY.iSup_eLpNorm_eq_eLpNorm_limitProcess,
     eLpNorm_two_sq Filtration.stronglyMeasurable_limit_process'.aestronglyMeasurable]
   exact hY.lintegral_iSup_sq_le
+
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
+  [Approximable 𝓕 P] in
+/-- **Doob's inequality** for an element of the space of square-integrable martingales:
+`E (sup_t ‖X_t‖)² ≤ 4 ‖X‖²`. -/
+lemma SquareIntegrable.lintegral_iSup_sq_le (X : SquareIntegrable G P 𝓕) :
+    ∫⁻ ω, (⨆ t, ‖X t ω‖ₑ) ^ 2 ∂P ≤ 4 * ‖X‖ₑ ^ 2 := by
+  have h := X.isSquareIntegrable_coe.lintegral_iSup_sq_le_enorm_mk
+  rwa [show SquareIntegrable.mk ⇑X X.isSquareIntegrable_coe.isAESquareIntegrable = X from
+    SquareIntegrable.ext (SquareIntegrable.mk_indist _)] at h
+
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
+  [Approximable 𝓕 P] in
+/-- Doob's inequality for the difference of two elements of the space of square-integrable
+martingales: `E (sup_t ‖X_t - Y_t‖)² ≤ 4 ‖X - Y‖²`. -/
+lemma SquareIntegrable.lintegral_iSup_sq_sub_le (X Y : SquareIntegrable G P 𝓕) :
+    ∫⁻ ω, (⨆ t, ‖X t ω - Y t ω‖ₑ) ^ 2 ∂P ≤ 4 * ‖X - Y‖ₑ ^ 2 := by
+  have h := (X - Y).isSquareIntegrable_coe.lintegral_iSup_sq_le_enorm_mk
+  have h_mk : SquareIntegrable.mk ⇑(X - Y) (X - Y).isSquareIntegrable_coe.isAESquareIntegrable
+      = X - Y := SquareIntegrable.ext (SquareIntegrable.mk_indist _)
+  rw [h_mk] at h
+  refine le_of_eq_of_le (lintegral_congr_ae ?_) h
+  filter_upwards [SquareIntegrable.coe_sub X Y] with ω hω
+  congr 1
+  exact iSup_congr fun t ↦ by rw [hω t]; rfl
 
 omit [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace ℝ F]
   [CompleteSpace F] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
@@ -415,6 +446,56 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
   {B : E →L[ℝ] F →L[ℝ] G} {M : ι → Ω → F} {V : ι → Ω → E}
 
+omit [MeasurableSpace ι] [BorelSpace ι] [Approximable 𝓕 P] in
+/-- A process which coincides, up to indistinguishability, with a square-integrable martingale
+when stopped along a localizing sequence, is indistinguishable from an adapted locally
+square-integrable martingale with càdlàg paths. -/
+lemma exists_isLocallySquareIntegrable_of_ae_stopIndicator_eq {S : ι → Ω → G}
+    (hS_adapted : StronglyAdapted 𝓕 S) (hS_bot : S ⊥ = 0) {σ : ℕ → Ω → WithTop ι}
+    (hσ : IsLocalizingSequence 𝓕 σ P) {Z : ℕ → ι → Ω → G}
+    (hZ : ∀ n, IsSquareIntegrable (Z n) 𝓕 P)
+    (h_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (σ n) S t ω = Z n t ω) :
+    ∃ Y : ι → Ω → G, IsLocallySquareIntegrable Y 𝓕 P ∧ StronglyAdapted 𝓕 Y ∧
+      (∀ ω, IsCadlag (Y · ω)) ∧ Y ⊥ = 0 ∧ ∀ᵐ ω ∂P, ∀ t, Y t ω = S t ω := by
+  -- the process has almost surely càdlàg paths
+  have hS_cadlag : ∀ᵐ ω ∂P, IsCadlag (S · ω) := by
+    refine Locally.isCadlag (locally_isCadlag_iff_locally_ae.2 ⟨σ, hσ, fun n ↦ ?_⟩)
+    filter_upwards [h_eq n] with ω hω
+    have h_path : (stopIndicator (σ n) S · ω) = (Z n · ω) := funext fun t ↦ hω t
+    change IsCadlag (stopIndicator (σ n) S · ω)
+    rw [h_path]
+    exact (hZ n).cadlag ω
+  -- the modification `Y` with càdlàg paths
+  set G' := {ω | IsCadlag (S · ω)}
+  have hG' : MeasurableSet[𝓕 ⊥] G' := Filtration.IsComplete.measurableSet_of_ae hS_cadlag ⊥
+  set Y : ι → Ω → G := fun t ↦ G'.indicator (S t)
+  have hY_adapted : StronglyAdapted 𝓕 Y := hS_adapted.indicator_of_bot hG'
+  have hY_cadlag (ω : Ω) : IsCadlag (Y · ω) := by
+    by_cases hω : ω ∈ G'
+    · have h : IsCadlag (S · ω) := hω
+      simpa [Y, indicator_of_mem hω] using h
+    · simp only [Y, indicator_of_notMem hω]
+      exact IsCadlag.const
+  have hYS : ∀ᵐ ω ∂P, ∀ t, Y t ω = S t ω := by
+    filter_upwards [hS_cadlag] with ω hω t
+    simp [Y, indicator_of_mem (show ω ∈ G' from hω)]
+  refine ⟨Y, ⟨σ, hσ, fun n ↦ ?_⟩, hY_adapted, hY_cadlag, ?_, hYS⟩
+  · -- the stopped modification is a square-integrable martingale
+    have h_eqY : ∀ᵐ ω ∂P, ∀ t, stopIndicator (σ n) Y t ω = Z n t ω := by
+      filter_upwards [h_eq n, hS_cadlag] with ω hω hω' t
+      rw [← hω t]
+      refine stopIndicator_apply_congr rfl fun s _ ↦ ?_
+      simp [Y, indicator_of_mem (show ω ∈ G' from hω')]
+    change IsSquareIntegrable (stopIndicator (σ n) Y) 𝓕 P
+    refine ⟨(hZ n).martingale.congr_ae (stronglyAdapted_stopIndicator hY_adapted
+      (fun ω ↦ (hY_cadlag ω).isRightContinuous) (hσ.isStoppingTime n))
+      fun t ↦ ?_, isCadlag_stopIndicator hY_cadlag (hσ.isStoppingTime n), ?_⟩
+    · filter_upwards [h_eqY] with ω hω using (hω t).symm
+    · refine lt_of_le_of_lt (le_of_eq (iSup_congr fun t ↦ eLpNorm_congr_ae ?_)) (hZ n).bounded
+      filter_upwards [h_eqY] with ω hω using hω t
+  · ext ω
+    by_cases hω : ω ∈ G' <;> simp [Y, hω, hS_bot]
+
 /-- **The stochastic integral against a locally square-integrable martingale** (Métivier,
 24.4 (4°)): for an adapted locally square-integrable martingale `M` with càdlàg paths and a bounded
 predictable process `V`, the stochastic integral `∫ B (V, dM)` is indistinguishable from an
@@ -449,44 +530,8 @@ theorem IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral
       hM_adapted hV_int (hσ.isStoppingTime n),
       (hMn n).ae_stochIntegral_eq_stochasticIntegralL2 (B := B) hV h_le (hV_mem n)] with ω h1 h2 t
     rw [← h1 t, h2 t]
-  -- the integral has almost surely càdlàg paths
-  have hS_cadlag : ∀ᵐ ω ∂P, IsCadlag (S · ω) := by
-    refine Locally.isCadlag (locally_isCadlag_iff_locally_ae.2 ⟨σ, hσ, fun n ↦ ?_⟩)
-    filter_upwards [h_eq n] with ω hω
-    have h_path : (stopIndicator (σ n) S · ω) = (Z n · ω) := funext fun t ↦ hω t
-    change IsCadlag (stopIndicator (σ n) S · ω)
-    rw [h_path]
-    exact (hZ n).cadlag ω
-  -- the modification `Y` of the integral with càdlàg paths
-  set G' := {ω | IsCadlag (S · ω)}
-  have hG' : MeasurableSet[𝓕 ⊥] G' := Filtration.IsComplete.measurableSet_of_ae hS_cadlag ⊥
-  set Y : ι → Ω → G := fun t ↦ G'.indicator (S t)
-  have hY_adapted : StronglyAdapted 𝓕 Y := hS_adapted.indicator_of_bot hG'
-  have hY_cadlag (ω : Ω) : IsCadlag (Y · ω) := by
-    by_cases hω : ω ∈ G'
-    · have h : IsCadlag (S · ω) := hω
-      simpa [Y, indicator_of_mem hω] using h
-    · simp only [Y, indicator_of_notMem hω]
-      exact IsCadlag.const
-  have hYS : ∀ᵐ ω ∂P, ∀ t, Y t ω = S t ω := by
-    filter_upwards [hS_cadlag] with ω hω t
-    simp [Y, indicator_of_mem (show ω ∈ G' from hω)]
-  refine ⟨Y, ⟨σ, hσ, fun n ↦ ?_⟩, hY_adapted, hY_cadlag, ?_, hYS⟩
-  · -- the stopped modification is a square-integrable martingale
-    have h_eqY : ∀ᵐ ω ∂P, ∀ t, stopIndicator (σ n) Y t ω = Z n t ω := by
-      filter_upwards [h_eq n, hS_cadlag] with ω hω hω' t
-      rw [← hω t]
-      refine stopIndicator_apply_congr rfl fun s _ ↦ ?_
-      simp [Y, indicator_of_mem (show ω ∈ G' from hω')]
-    change IsSquareIntegrable (stopIndicator (σ n) Y) 𝓕 P
-    refine ⟨(hZ n).martingale.congr_ae (stronglyAdapted_stopIndicator hY_adapted
-      (fun ω ↦ (hY_cadlag ω).isRightContinuous) (hσ.isStoppingTime n))
-      fun t ↦ ?_, isCadlag_stopIndicator hY_cadlag (hσ.isStoppingTime n), ?_⟩
-    · filter_upwards [h_eqY] with ω hω using (hω t).symm
-    · refine lt_of_le_of_lt (le_of_eq (iSup_congr fun t ↦ eLpNorm_congr_ae ?_)) (hZ n).bounded
-      filter_upwards [h_eqY] with ω hω using hω t
-  · ext ω
-    by_cases hω : ω ∈ G' <;> simp [Y, hω, hS_def]
+  exact exists_isLocallySquareIntegrable_of_ae_stopIndicator_eq hS_adapted
+    (by ext ω; simp [hS_def]) hσ hZ h_eq
 
 end Local
 

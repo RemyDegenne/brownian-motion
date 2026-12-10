@@ -72,6 +72,26 @@ lemma measurable_lintegral_setOf_bot_lt_coe_lt (hA : Adapted 𝓕 A)
     (f := fun p : Ω × ι ↦ {p : ι × Ω | ⊥ < p.1 ∧ (p.1 : WithTop ι) < τ p.2}.indicator f
       (p.2, p.1)) ((hf.indicator hJ).comp measurable_swap)
 
+/-- For a measurable function `f` on `ι × Ω`, the integral `∫_{(⊥, T]} f(s, ω) dA_s(ω)` depends
+measurably on `ω`. -/
+lemma measurable_setLIntegral_Ioc_bot (hA : Adapted 𝓕 A)
+    (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
+    {f : ι × Ω → ℝ≥0∞} (hf : Measurable f) (T : ι) :
+    Measurable fun ω ↦ ∫⁻ s in Ioc ⊥ T, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) := by
+  have hJ : MeasurableSet (Ioc ⊥ T ×ˢ (univ : Set Ω)) := measurableSet_Ioc.prod MeasurableSet.univ
+  have h_eq (ω : Ω) : ∫⁻ s in Ioc ⊥ T, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) =
+      ∫⁻ s, (Ioc ⊥ T ×ˢ (univ : Set Ω)).indicator f (s, ω)
+        ∂(StieltjesFunction.kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) := by
+    rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
+      StieltjesFunction.measure_rightContMono, ← lintegral_indicator measurableSet_Ioc]
+    congr 1
+    ext s
+    by_cases hs : s ∈ Ioc ⊥ T <;> simp [hs, indicator]
+  simp_rw [h_eq]
+  exact Measurable.lintegral_kernel_prod_right'
+    (f := fun p : Ω × ι ↦ (Ioc ⊥ T ×ˢ (univ : Set Ω)).indicator f (p.2, p.1))
+    ((hf.indicator hJ).comp measurable_swap)
+
 end Measurability
 
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]

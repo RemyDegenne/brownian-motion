@@ -204,6 +204,28 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ} [𝓕.IsComplete P]
   [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
 
+omit [OrderTopology ι] [PolishSpace ι] [IsFiniteMeasure P] [NormedSpace ℝ F] [CompleteSpace F] in
+/-- For a complete filtration, an adapted process with càdlàg paths which almost surely have locally
+bounded variation is indistinguishable from an adapted process of finite variation. -/
+lemma exists_hasFiniteVariation_ae_eq {A : ι → Ω → F} (hA : StronglyAdapted 𝓕 A)
+    (hA_cadlag : ∀ ω, IsCadlag (A · ω))
+    (hA_bv : ∀ᵐ ω ∂P, LocallyBoundedVariationOn (A · ω) Set.univ) :
+    ∃ A' : ι → Ω → F, StronglyAdapted 𝓕 A' ∧ HasFiniteVariation A' ∧
+      ∀ᵐ ω ∂P, ∀ t, A' t ω = A t ω := by
+  classical
+  obtain ⟨N, hN_sub, -, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hA_bv)
+  refine ⟨fun t ω ↦ if ω ∈ N then 0 else A t ω, fun t ↦ stronglyMeasurable_const.ite
+    (Filtration.IsComplete.measurableSet_of_null hN0 t) (hA t), ⟨fun ω ↦ ?_, fun ω ↦ ?_⟩, ?_⟩
+  · by_cases hω : ω ∈ N
+    · simp [hω]
+    · simpa [hω] using (hA_cadlag ω).isRightContinuous
+  · by_cases hω : ω ∈ N
+    · simpa [hω] using locallyBoundedVariationOn_of_norm_sub_le (g := fun _ : ι ↦ (0 : F))
+        (h := fun _ ↦ 0) monotone_const (by simp)
+    · simpa [hω] using not_not.1 fun h ↦ hω (hN_sub h)
+  · filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω t
+    simp [hω]
+
 -- TODO: move to `BrownianMotion/Semimartingale/QuasimartingaleSemimartingale.lean`, next to
 -- `IsSemimartingale.of_indistinguishable`
 /-- For a complete filtration, an adapted process with càdlàg paths which almost surely have locally
@@ -212,24 +234,11 @@ theorem isSemimartingale_of_ae_locallyBoundedVariationOn {A : ι → Ω → F}
     (hA : StronglyAdapted 𝓕 A) (hA_cadlag : ∀ ω, IsCadlag (A · ω))
     (hA_bv : ∀ᵐ ω ∂P, LocallyBoundedVariationOn (A · ω) Set.univ) :
     IsSemimartingale A 𝓕 P := by
-  classical
-  obtain ⟨N, hN_sub, -, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hA_bv)
-  set A' : ι → Ω → F := fun t ω ↦ if ω ∈ N then 0 else A t ω
-  have hA' : StronglyAdapted 𝓕 A' := fun t ↦ stronglyMeasurable_const.ite
-    (Filtration.IsComplete.measurableSet_of_null hN0 t) (hA t)
-  have hA'_fv : HasFiniteVariation A' := by
-    refine ⟨fun ω ↦ ?_, fun ω ↦ ?_⟩
-    · by_cases hω : ω ∈ N
-      · simp [A', hω]
-      · simpa [A', hω] using (hA_cadlag ω).isRightContinuous
-    · by_cases hω : ω ∈ N
-      · simpa [A', hω] using locallyBoundedVariationOn_of_norm_sub_le (g := fun _ : ι ↦ (0 : F))
-          (h := fun _ ↦ 0) monotone_const (by simp)
-      · simpa [A', hω] using not_not.1 fun h ↦ hω (hN_sub h)
+  obtain ⟨A', hA', hA'_fv, hA'A⟩ := exists_hasFiniteVariation_ae_eq hA hA_cadlag hA_bv
   refine IsSemimartingale.of_indistinguishable (hA'_fv.isSemimartingale (P := P) hA') hA
     hA_cadlag ?_
-  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω t
-  simp [A', hω]
+  filter_upwards [hA'A] with ω hω t
+  exact (hω t).symm
 
 end FiniteVariation
 
@@ -243,40 +252,33 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
   {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ι → Ω → F}
 
-/-- **The stochastic integral of a locally bounded integrand is a semimartingale**: for an adapted
-process `Y` with càdlàg paths, `∫ B (Y₋, dX)` is indistinguishable from a semimartingale. The
-integrand `Y₋` is bounded by `n` on the stochastic interval `]]⊥, τ_n]]`, where
-`τ_n = inf {t | ‖Y_t‖ ≥ n}`, and the semimartingale property is local. -/
-theorem IsSemimartingale.exists_isSemimartingale_stochIntegral_leftLimProcess
+/-- **Localization of the integral of a left-limit process**: for an adapted process `Y` with
+càdlàg paths and `τ_n = inf {t | ‖Y_t‖ ≥ n}`, the process `1_{τ_n > ⊥} I^{τ_n}`, for any version
+`I` of `∫ B (Y₋, dX)`, is indistinguishable from the integral of a predictable process bounded by
+`n`, namely `1_{]]⊥, τ_n]]} Y₋`. -/
+lemma IsSemimartingale.exists_stochIntegral_eq_stopIndicator_leftLimProcess
     (hX : IsSemimartingale X 𝓕 P) {Y : ι → Ω → E} (hY : StronglyAdapted 𝓕 Y)
-    (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (B : E →L[ℝ] F →L[ℝ] G) :
-    ∃ Z : ι → Ω → G, IsSemimartingale Z 𝓕 P ∧
-      ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B (leftLimProcess Y) X 𝓕 P t ω := by
+    (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (B : E →L[ℝ] F →L[ℝ] G) {I : ι → Ω → G}
+    (hI : ∀ᵐ ω ∂P, ∀ t, I t ω = stochIntegral B (leftLimProcess Y) X 𝓕 P t ω) (n : ℕ) :
+    ∃ W : ι → Ω → E, IsStronglyPredictable 𝓕 W ∧ (∀ t ω, ‖W t ω‖ ≤ n) ∧
+      ∀ᵐ ω ∂P, ∀ t, stochIntegral B W X 𝓕 P t ω
+        = MeasureTheory.stopIndicator (leastGE (fun t ω ↦ ‖Y t ω‖) n) I t ω := by
   classical
   set V := leftLimProcess Y
+  set τ : Ω → WithTop ι := leastGE (fun t ω ↦ ‖Y t ω‖) n
   have hV : IsStochIntegrable B V X 𝓕 P := hX.isStochIntegrable_leftLimProcess hY hY_cadlag B
   have hV_pred : IsStronglyPredictable 𝓕 V :=
     hY.isStronglyPredictable_leftLimProcess_of_isCadlag hY_cadlag
-  -- an adapted càdlàg version of the integral
-  obtain ⟨Z, hZ, hZ_cadlag, hZI⟩ := exists_stronglyAdapted_isCadlag_ae_eq
-    (stronglyAdapted_stochIntegral (B := B) (V := V) (P := P) hX.stronglyAdapted)
-    (hX.ae_isCadlag_stochIntegral hV)
-  refine ⟨Z, isSemimartingale_of_locally hZ hZ_cadlag ?_, hZI⟩
-  -- the localizing sequence `τ_n = inf {t | ‖Y_t‖ ≥ n}`
-  set τ : ℕ → Ω → WithTop ι := fun n ↦ leastGE (fun t ω ↦ ‖Y t ω‖) n
-  have hτ : IsLocalizingSequence 𝓕 τ P := isLocalizingSequence_leastGE 𝓕
-    (fun t ↦ (hY t).norm) (fun ω ↦ (hY_cadlag ω).continuous_comp continuous_norm)
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  have hτn : IsStoppingTime 𝓕 (τ n) := hτ.isStoppingTime n
-  rw [stoppedProcess_indicator_eq_stopIndicator]
-  -- the integrand `1_{]]⊥, τ_n]]} Y₋`, bounded by `n`
-  set U : ι → Ω → E := fun t ω ↦ if (t : WithTop ι) ≤ τ n ω then V t ω else 0
+  have hτ : IsStoppingTime 𝓕 τ := (isLocalizingSequence_leastGE 𝓕 (fun t ↦ (hY t).norm)
+    (fun ω ↦ (hY_cadlag ω).continuous_comp continuous_norm) (P := P)).isStoppingTime n
+  -- the integrand `1_{]]⊥, τ]]} Y₋`, bounded by `n`
+  set U : ι → Ω → E := fun t ω ↦ if (t : WithTop ι) ≤ τ ω then V t ω else 0
   set W : ι → Ω → E := fun t ω ↦ if ⊥ < t then U t ω else 0
   have hU : IsStochIntegrable B U X 𝓕 P := by
     obtain ⟨A, hA, hVA⟩ := hV
-    exact ⟨A, hA, hVA.ite_le hτn⟩
+    exact ⟨A, hA, hVA.ite_le hτ⟩
   have hW_pred : IsStronglyPredictable 𝓕 W := by
-    refine StronglyMeasurable.ite ?_ (hV_pred.ite_le hτn) stronglyMeasurable_const
+    refine StronglyMeasurable.ite ?_ (hV_pred.ite_le hτ) stronglyMeasurable_const
     have : {p : ι × Ω | ⊥ < p.1} = Set.Ioi ⊥ ×ˢ Set.univ := by
       ext p
       simp
@@ -286,26 +288,51 @@ theorem IsSemimartingale.exists_isSemimartingale_stochIntegral_leftLimProcess
     simp only [W, U]
     split_ifs with h1 h2
     · refine norm_leftLimProcess_le h1.ne' ((hY_cadlag ω).tendsto_nhdsLT t) fun u hu ↦ ?_
-      have hlt : (u : WithTop ι) < τ n ω := (WithTop.coe_lt_coe.2 hu).trans_le h2
+      have hlt : (u : WithTop ι) < τ ω := (WithTop.coe_lt_coe.2 hu).trans_le h2
       have h_not := Function.notMem_of_lt_hittingAfter (bot_le (a := u)) hlt
       simp only [Set.mem_Ici, not_le] at h_not
       exact h_not.le
     all_goals simp
-  -- the integral of the bounded integrand is a semimartingale
-  obtain ⟨Ψ, hΨ, hΨW⟩ := hX.exists_isSemimartingale_stochIntegral (B := B) hW_pred hW_le
-  have h1 := hX.ae_stoppedProcess_stochIntegral hV hτn
+  refine ⟨W, hW_pred, hW_le, ?_⟩
+  have h1 := hX.ae_stoppedProcess_stochIntegral hV hτ
   have h2 := (stochIntegral_congr_of_bot_lt hX.isRightContinuous hX.stronglyMeasurable hU hW_pred
     fun t ht ω ↦ by simp [W, ht]).2
-  refine IsSemimartingale.of_indistinguishable hΨ
-    (stronglyAdapted_stopIndicator hZ (fun ω ↦ (hZ_cadlag ω).isRightContinuous) hτn)
-    (isCadlag_stopIndicator hZ_cadlag hτn) ?_
-  filter_upwards [hZI, h1, h2, hΨW] with ω hZω h1ω h2ω hΨω t
-  rw [hΨω t, h2ω t, ← h1ω t, stopIndicator_apply]
+  filter_upwards [hI, h1, h2] with ω hIω h1ω h2ω t
+  rw [h2ω t, ← h1ω t, stopIndicator_apply]
   split_ifs with hpos
-  · rw [hZω]
+  · rw [hIω]
     rfl
-  · have h_bot : τ n ω = ⊥ := not_bot_lt_iff.1 hpos
+  · have h_bot : τ ω = ⊥ := not_bot_lt_iff.1 hpos
     simp [MeasureTheory.stoppedProcess, h_bot, ← WithTop.coe_bot]
+
+/-- **The stochastic integral of a locally bounded integrand is a semimartingale**: for an adapted
+process `Y` with càdlàg paths, `∫ B (Y₋, dX)` is indistinguishable from a semimartingale. The
+integrand `Y₋` is bounded by `n` on the stochastic interval `]]⊥, τ_n]]`, where
+`τ_n = inf {t | ‖Y_t‖ ≥ n}`, and the semimartingale property is local. -/
+theorem IsSemimartingale.exists_isSemimartingale_stochIntegral_leftLimProcess
+    (hX : IsSemimartingale X 𝓕 P) {Y : ι → Ω → E} (hY : StronglyAdapted 𝓕 Y)
+    (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (B : E →L[ℝ] F →L[ℝ] G) :
+    ∃ Z : ι → Ω → G, IsSemimartingale Z 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B (leftLimProcess Y) X 𝓕 P t ω := by
+  have hV := hX.isStochIntegrable_leftLimProcess hY hY_cadlag B
+  -- an adapted càdlàg version of the integral
+  obtain ⟨Z, hZ, hZ_cadlag, hZI⟩ := exists_stronglyAdapted_isCadlag_ae_eq
+    (stronglyAdapted_stochIntegral (B := B) (V := leftLimProcess Y) (P := P) hX.stronglyAdapted)
+    (hX.ae_isCadlag_stochIntegral hV)
+  refine ⟨Z, isSemimartingale_of_locally hZ hZ_cadlag ?_, hZI⟩
+  -- localization along `τ_n = inf {t | ‖Y_t‖ ≥ n}`
+  have hτ := isLocalizingSequence_leastGE 𝓕 (fun t ↦ (hY t).norm)
+    (fun ω ↦ (hY_cadlag ω).continuous_comp continuous_norm) (P := P)
+  refine ⟨_, hτ, fun n ↦ ?_⟩
+  rw [stoppedProcess_indicator_eq_stopIndicator]
+  obtain ⟨W, hW_pred, hW_le, hW⟩ :=
+    hX.exists_stochIntegral_eq_stopIndicator_leftLimProcess hY hY_cadlag B hZI n
+  obtain ⟨Ψ, hΨ, hΨW⟩ := hX.exists_isSemimartingale_stochIntegral (B := B) hW_pred hW_le
+  refine IsSemimartingale.of_indistinguishable hΨ
+    (stronglyAdapted_stopIndicator hZ (fun ω ↦ (hZ_cadlag ω).isRightContinuous)
+      (hτ.isStoppingTime n)) (isCadlag_stopIndicator hZ_cadlag (hτ.isStoppingTime n)) ?_
+  filter_upwards [hW, hΨW] with ω hWω hΨω t
+  rw [hΨω t, hWω t]
 
 end Localization
 

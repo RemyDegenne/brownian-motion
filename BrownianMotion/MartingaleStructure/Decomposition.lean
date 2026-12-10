@@ -36,8 +36,9 @@ variation, as in Métivier's definition of semimartingales.
 
 ## Main statements
 
-* `ProbabilityTheory.exists_jump_eq_ite_lt_norm_jump`: the large jumps of a càdlàg adapted process
-  form an adapted process with finite variation.
+* `ProbabilityTheory.exists_jump_eq_ite_mem`, `ProbabilityTheory.exists_jump_eq_ite_lt_norm_jump`:
+  the jumps of a càdlàg adapted process on a progressive set with finite sections, for example its
+  large jumps, form an adapted process with finite variation.
 * `ProbabilityTheory.IsLocalMartingale.exists_isLocallySquareIntegrable_add`: **fundamental
   decomposition of local martingales**, for processes with values in a Banach space with the
   Radon-Nikodym property (for example a Hilbert space).
@@ -218,6 +219,129 @@ lemma jump_sumSingleJump_of_forall_ne (hT : ∀ ω (t : ι), {n | T n ω ≤ t}.
   rw [jump_sumSingleJump hT ω ht]
   exact Finset.sum_eq_zero fun n _ ↦ ite_eq_right (h n)
 
+section StieltjesMeasure
+
+variable [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι] [NormedSpace ℝ E]
+  [CompleteSpace E]
+
+/-- The Stieltjes measure on `Iic t` of a path of `ξ 1_{[[S, ∞[[}` is the Dirac mass `ξ δ_S` if
+`⊥ < S ≤ t`, and `0` otherwise. -/
+lemma stieltjesMeasureIic_singleJump (S : Ω → WithTop ι) (ξ : Ω → E) (ω : Ω) (t : ι) :
+    stieltjesMeasureIic (singleJump S ξ · ω) t
+      = if ⊥ < S ω ∧ S ω ≤ t then VectorMeasure.dirac (S ω).untopA (ξ ω) else 0 := by
+  have hf := (hasFiniteVariation_singleJump S ξ).locallyBoundedVariationOn ω
+  have hf_rc := (hasFiniteVariation_singleJump S ξ).isRightContinuous ω
+  refine VectorMeasure.ext_of_Ioc (fun a b hab ↦ ?_) ?_
+  · rw [stieltjesMeasureIic_Ioc hf hf_rc hab]
+    simp only [singleJump_apply]
+    induction h : S ω using WithTop.recTopCoe with
+    | top => simp
+    | coe s₀ =>
+      simp only [WithTop.coe_le_coe, WithTop.untopA_coe]
+      by_cases hs₀ : s₀ = ⊥
+      · subst hs₀
+        simp
+      have h_pos : ⊥ < (s₀ : WithTop ι) := by
+        rw [← WithTop.coe_bot, WithTop.coe_lt_coe]
+        exact bot_lt_iff_ne_bot.2 hs₀
+      by_cases hs₀t : s₀ ≤ t
+      · simp only [h_pos, hs₀t, and_self, ite_true, le_min_iff, and_true]
+        by_cases hmem : s₀ ∈ Ioc a b
+        · rw [VectorMeasure.dirac_apply_of_mem measurableSet_Ioc hmem]
+          simp [hmem.2, not_le.2 hmem.1]
+        · rw [VectorMeasure.dirac_apply_of_notMem hmem]
+          rw [mem_Ioc, not_and_or, not_lt, not_le] at hmem
+          rcases hmem with h1 | h1
+          · simp [h1, h1.trans hab]
+          · simp [not_le.2 h1, not_le.2 (lt_of_le_of_lt hab h1)]
+      · have h1 (c : ι) : ¬ s₀ ≤ min c t := fun h ↦ hs₀t (h.trans (min_le_right _ _))
+        simp [hs₀t, h1]
+  · rw [stieltjesMeasureIic_botSet hf hf_rc]
+    split_ifs with h
+    · rw [VectorMeasure.dirac_apply_of_notMem]
+      rw [botSet_eq_singleton_of_isBot isBot_bot, mem_singleton_iff]
+      intro h_eq
+      obtain ⟨s₀, hs₀⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top h.2)
+      rw [← hs₀, WithTop.untopA_coe] at h_eq
+      rw [← hs₀, h_eq, WithTop.coe_bot] at h
+      exact lt_irrefl _ h.1
+    · rfl
+
+/-- Every measurable function is integrable on `Iic t` against a path of
+`Σ_n ξ n 1_{[[T n, ∞[[}`, if the times `T n` are locally finite: the Stieltjes measure is a finite
+sum of Dirac masses. -/
+lemma integrable_stieltjesMeasureIic_sumSingleJump (hT : ∀ ω (t : ι), {n | T n ω ≤ t}.Finite)
+    (ω : Ω) (t : ι) {v : ι → ℝ} (hv : StronglyMeasurable v) :
+    (stieltjesMeasureIic (sumSingleJump T ξ · ω) t).Integrable v := by
+  classical
+  set F := (hT ω t).toFinset with hF_def
+  -- on `Iic t`, the path is a finite sum of single jumps
+  have h_eq : stieltjesMeasureIic (sumSingleJump T ξ · ω) t
+      = stieltjesMeasureIic (∑ n ∈ F, (singleJump (T n) (ξ n) · ω)) t := by
+    have h_min : (fun s ↦ sumSingleJump T ξ (min s t) ω)
+        = fun s ↦ (∑ n ∈ F, (singleJump (T n) (ξ n) · ω)) (min s t) := by
+      funext s
+      rw [sumSingleJump_eq_sum hT (min_le_right s t) ω, Finset.sum_apply]
+    simp only [stieltjesMeasureIic, h_min]
+  have h_fv (s : Finset ℕ) : HasFiniteVariation (∑ n ∈ s, singleJump (T n) (ξ n)) := by
+    induction s using Finset.induction_on with
+    | empty =>
+      rw [Finset.sum_empty]
+      exact hasFiniteVariation_const (0 : E)
+    | insert a s ha ih =>
+      rw [Finset.sum_insert ha]
+      exact (hasFiniteVariation_singleJump _ _).add ih
+  have h_sum (s : Finset ℕ) : stieltjesMeasureIic (∑ n ∈ s, (singleJump (T n) (ξ n) · ω)) t
+      = ∑ n ∈ s, stieltjesMeasureIic (singleJump (T n) (ξ n) · ω) t := by
+    induction s using Finset.induction_on with
+    | empty =>
+      rw [Finset.sum_empty, Finset.sum_empty]
+      exact stieltjesMeasureIic_const (0 : E)
+    | insert a s ha ih =>
+      have hs := h_fv s
+      have h_path : (∑ n ∈ s, (singleJump (T n) (ξ n) · ω))
+          = ((∑ n ∈ s, singleJump (T n) (ξ n)) · ω) := by
+        funext x
+        simp [Finset.sum_apply]
+      rw [Finset.sum_insert ha, Finset.sum_insert ha, stieltjesMeasureIic_add
+        ((hasFiniteVariation_singleJump _ _).locallyBoundedVariationOn ω)
+        ((hasFiniteVariation_singleJump _ _).isRightContinuous ω)
+        (h_path ▸ hs.locallyBoundedVariationOn ω) (h_path ▸ hs.isRightContinuous ω), ih]
+  -- the variation is at most a finite sum of Dirac masses
+  set ν : Measure ι := ∑ n ∈ F, ‖ξ n ω‖ₑ • Measure.dirac (T n ω).untopA with hν_def
+  have h_var : (stieltjesMeasureIic (sumSingleJump T ξ · ω) t).variation ≤ ν := by
+    refine VectorMeasure.variation_le_of_forall_eNorm_le fun S hS ↦ ?_
+    have h_single (n : ℕ) : ‖stieltjesMeasureIic (singleJump (T n) (ξ n) · ω) t S‖ₑ
+        ≤ (‖ξ n ω‖ₑ • Measure.dirac (T n ω).untopA) S := by
+      rw [stieltjesMeasureIic_singleJump, smul_apply, Measure.dirac_apply' _ hS,
+        smul_eq_mul]
+      split_ifs with h
+      · by_cases hn : (T n ω).untopA ∈ S
+        · rw [VectorMeasure.dirac_apply_of_mem hS hn, indicator_of_mem hn, Pi.one_apply,
+            mul_one]
+        · rw [VectorMeasure.dirac_apply_of_notMem hn, indicator_of_notMem hn]
+          simp
+      · simp
+    have h_ind (s : Finset ℕ) :
+        ‖(∑ n ∈ s, stieltjesMeasureIic (singleJump (T n) (ξ n) · ω) t) S‖ₑ
+          ≤ (∑ n ∈ s, ‖ξ n ω‖ₑ • Measure.dirac (T n ω).untopA) S := by
+      induction s using Finset.induction_on with
+      | empty => simp
+      | insert a s ha ih =>
+        rw [Finset.sum_insert ha, Finset.sum_insert ha, add_apply,
+          add_apply]
+        exact (eNorm_add_le _ _).trans (add_le_add (h_single a) ih)
+    rw [h_eq, h_sum, hν_def]
+    exact h_ind F
+  -- a measurable function is integrable against this finite sum of Dirac masses
+  refine Integrable.mono_measure ⟨hv.aestronglyMeasurable, ?_⟩ h_var
+  rw [HasFiniteIntegral, hν_def, lintegral_finsetSum_measure]
+  refine ENNReal.sum_lt_top.2 fun n _ ↦ ?_
+  rw [lintegral_smul_measure, lintegral_dirac' _ hv.measurable.eNorm]
+  exact ENNReal.mul_lt_top eNorm_lt_top eNorm_lt_top
+
+end StieltjesMeasure
+
 end SumSingleJump
 
 /-! ### The large jumps of a càdlàg adapted process -/
@@ -229,21 +353,21 @@ variable {ι Ω E : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   {P : Measure Ω} {𝓕 : Filtration ι mΩ} [NormedAddCommGroup E] [NormedSpace ℝ E]
   {X : ι → Ω → E}
 
-/-- **The large jumps of a càdlàg adapted process.** For `c > 0`, there is an adapted process `B`
-with finite variation and càdlàg paths, vanishing at `⊥`, whose jumps are the jumps of `X` of norm
-larger than `c`: `B = Σ_{s ≤ ·} ΔX_s 1_{‖ΔX_s‖ > c}`. -/
-theorem exists_jump_eq_ite_lt_norm_jump [SFinite P] [𝓕.IsComplete P] [𝓕.IsRightContinuous]
-    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) {c : ℝ} (hc : 0 < c) :
+open Classical in
+/-- **The jumps of a càdlàg adapted process on a progressive set.** For a progressive set `J`
+whose sections have finitely many points before any time, there is an adapted process `B` with
+finite variation and càdlàg paths, vanishing at `⊥`, whose jumps are the jumps of `X` on `J`:
+`B = Σ_{s ≤ ·} ΔX_s 1_J(s, ·)`. It is a sum of single jumps at locally finite times, so that every
+measurable function is integrable against its paths
+(`integrable_stieltjesMeasureIic_sumSingleJump`). -/
+theorem exists_jump_eq_ite_mem [SFinite P] [𝓕.IsComplete P] [𝓕.IsRightContinuous]
+    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) {J : Set (ι × Ω)}
+    (hJ : ProgMeasurableSet J 𝓕) (hJ_fin : ∀ ω b, ({s | (s, ω) ∈ J} ∩ Iic b).Finite) :
     ∃ B : ι → Ω → E, StronglyAdapted 𝓕 B ∧ HasFiniteVariation B ∧ (∀ ω, IsCadlag (B · ω)) ∧
-      B ⊥ = 0 ∧ ∀ ω t, Δ (B · ω) t = if c < ‖Δ (X · ω) t‖ then Δ (X · ω) t else 0 := by
+      B ⊥ = 0 ∧ (∀ ω t, Δ (B · ω) t = if (t, ω) ∈ J then Δ (X · ω) t else 0) ∧
+      ∃ (T : ℕ → Ω → WithTop ι) (ξ : ℕ → Ω → E), (∀ ω (t : ι), {n | T n ω ≤ t}.Finite) ∧
+        B = sumSingleJump T ξ := by
   borelize E
-  set J : Set (ι × Ω) := {p | c < ‖Δ (X · p.2) p.1‖} with hJ_def
-  have hJ_fin : ∀ ω b, ({s | (s, ω) ∈ J} ∩ Iic b).Finite := fun ω b ↦
-    ((hX_cadlag ω).finite_setOf_le_norm_jump_inter_Iic hc b).subset
-      (inter_subset_inter_left _ fun s (hs : c < ‖Δ (X · ω) s‖) ↦ hs.le)
-  have hJ : ProgMeasurableSet J 𝓕 :=
-    MeasurableSet.progMeasurableSet_preimage (hX.isStronglyProgressive_jump hX_cadlag)
-      (measurableSet_lt measurable_const measurable_norm)
   set T : ℕ → Ω → WithTop ι := nthDebut J with hT_def
   have hT_stop (n : ℕ) : IsStoppingTime 𝓕 (T n) := isStoppingTime_nthDebut P hJ n
   have h_disj := pairwise_disjoint_stochGraph_nthDebut hJ_fin
@@ -269,7 +393,7 @@ theorem exists_jump_eq_ite_lt_norm_jump [SFinite P] [𝓕.IsComplete P] [𝓕.Is
       fun n ↦ hX.stronglyMeasurable_jumpAt P hX_cadlag (hT_stop n),
     hasFiniteVariation_sumSingleJump hT_fin, isCadlag_sumSingleJump hT_fin,
     sumSingleJump_bot hT_fin fun n ω h ↦ by rw [jumpAt_of_eq_coe (h.trans WithTop.coe_bot.symm),
-      jump_bot], fun ω t ↦ ?_⟩
+      jump_bot], fun ω t ↦ ?_, T, _, hT_fin, rfl⟩
   by_cases ht : t = ⊥
   · simp [ht]
   split_ifs with hJt
@@ -280,6 +404,24 @@ theorem exists_jump_eq_ite_lt_norm_jump [SFinite P] [𝓕.IsComplete P] [𝓕.Is
     rw [jump_sumSingleJump_of_eq hT_fin h_disj hn.symm ht, jumpAt_of_eq_coe hn.symm]
   · refine jump_sumSingleJump_of_forall_ne hT_fin fun n hn ↦ hJt ?_
     exact h_sub n (show (t, ω) ∈ stochGraph (T n) from hn.symm)
+
+/-- **The large jumps of a càdlàg adapted process.** For `c > 0`, there is an adapted process `B`
+with finite variation and càdlàg paths, vanishing at `⊥`, whose jumps are the jumps of `X` of norm
+larger than `c`: `B = Σ_{s ≤ ·} ΔX_s 1_{‖ΔX_s‖ > c}`. -/
+theorem exists_jump_eq_ite_lt_norm_jump [SFinite P] [𝓕.IsComplete P] [𝓕.IsRightContinuous]
+    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω)) {c : ℝ} (hc : 0 < c) :
+    ∃ B : ι → Ω → E, StronglyAdapted 𝓕 B ∧ HasFiniteVariation B ∧ (∀ ω, IsCadlag (B · ω)) ∧
+      B ⊥ = 0 ∧ ∀ ω t, Δ (B · ω) t = if c < ‖Δ (X · ω) t‖ then Δ (X · ω) t else 0 := by
+  borelize E
+  obtain ⟨B, hB, hB_fv, hB_cadlag, hB_bot, hB_jump, -⟩ := exists_jump_eq_ite_mem (P := P) hX
+    hX_cadlag (J := {p | c < ‖Δ (X · p.2) p.1‖})
+    (MeasurableSet.progMeasurableSet_preimage (hX.isStronglyProgressive_jump hX_cadlag)
+      (measurableSet_lt measurable_const measurable_norm))
+    fun ω b ↦ ((hX_cadlag ω).finite_setOf_le_norm_jump_inter_Iic hc b).subset
+      (inter_subset_inter_left _ fun s (hs : c < ‖Δ (X · ω) s‖) ↦ hs.le)
+  refine ⟨B, hB, hB_fv, hB_cadlag, hB_bot, fun ω t ↦ ?_⟩
+  rw [hB_jump ω t]
+  by_cases h : c < ‖Δ (X · ω) t‖ <;> simp [h]
 
 end LargeJumps
 

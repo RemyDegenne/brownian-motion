@@ -166,6 +166,17 @@ lemma IsStronglyPredictable.indicator_of_bot {E : Type*} [TopologicalSpace E] [Z
   rw [IsStronglyPredictable, h_eq]
   exact StronglyMeasurable.indicator hX (measurableSet_predictable_univ_prod hs)
 
+/-- The truncations `V 1_{|V| ≤ c}` of a predictable process are predictable. -/
+lemma IsStronglyPredictable.ite_abs_le {V : ι → Ω → ℝ} (hV : IsStronglyPredictable 𝓕 V) (c : ℝ) :
+    IsStronglyPredictable 𝓕 fun t ω ↦ if |V t ω| ≤ c then V t ω else 0 := by
+  have h_eq : uncurry (fun t ω ↦ if |V t ω| ≤ c then V t ω else 0)
+      = {p | |uncurry V p| ≤ c}.indicator (uncurry V) := by
+    ext ⟨t, ω⟩
+    by_cases h : |V t ω| ≤ c <;> simp [h, indicator_apply]
+  rw [IsStronglyPredictable, h_eq]
+  exact StronglyMeasurable.indicator hV
+    (measurableSet_le (continuous_abs.measurable.comp hV.measurable) measurable_const)
+
 /-- A process constant in time with an `𝓕 ⊥`-measurable value is predictable. -/
 lemma isStronglyPredictable_const_bot {E : Type*} [TopologicalSpace E] {f : Ω → E}
     (hf : StronglyMeasurable[𝓕 ⊥] f) :

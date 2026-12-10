@@ -434,6 +434,19 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous]
   [𝓕.IsComplete P] [NormedAddCommGroup F] [CompleteSpace F] {X M A : ι → Ω → F}
 
+omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [IsFiniteMeasure P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
+/-- Along a semimartingale decomposition `X = X ⊥ + M + A` with `M` càdlàg, the jumps of `X` are
+the sums of the jumps of `M` and `A`. -/
+lemma IsSemimartingaleDecomposition.jump_eq_add [NormedSpace ℝ F]
+    (h : IsSemimartingaleDecomposition X M A 𝓕 P) (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (ω : Ω)
+    (t : ι) :
+    Δ (X · ω) t = Δ (M · ω) t + Δ (A · ω) t := by
+  have hX : (X · ω) = ((fun _ ↦ X ⊥ ω) + (M · ω)) + (A · ω) := funext fun s ↦ h.eq_add s ω
+  rw [hX, jump_add ((IsCadlag.const.add (hM_cadlag ω)).tendsto_nhdsLT t)
+      ((h.hasFiniteVariation.isCadlag ω).tendsto_nhdsLT t),
+    jump_add ⟨_, tendsto_const_nhds⟩ ((hM_cadlag ω).tendsto_nhdsLT t), jump_const, zero_add]
+
 omit [CompleteSpace F] in
 /-- A process with integrable variation vanishing at `⊥`, progressively measurable, has
 integrable supremum. -/

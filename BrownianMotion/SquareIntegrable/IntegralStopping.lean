@@ -37,6 +37,8 @@ to the stochastic interval `{(t, ω) | t ≤ τ ω}`.
 
 * `ProbabilityTheory.predQuadVariationMeasure_stoppedProcess`: the Doléans measure of `⟨M^τ⟩` is
   the restriction of the Doléans measure of `⟨M⟩` to `{(t, ω) | t ≤ τ ω}`.
+  `ProbabilityTheory.IsLocallySquareIntegrable.predQuadVariationMeasure_stopIndicator` is the
+  same statement for `1_{τ > ⊥} M^τ` and a locally square-integrable martingale `M`.
 * `ProbabilityTheory.stochasticIntegralL2_stop`: `(V ● M)^τ = V ● M^τ` in the space of
   square-integrable martingales.
 * `ProbabilityTheory.IsSquareIntegrable.martingale_inner_sub_stoppedProcess`: `⟪M - M^τ, M^τ⟫` is a
@@ -496,6 +498,28 @@ theorem predQuadVariationMeasure_stoppedProcess (hM : IsSquareIntegrable M 𝓕 
   refine doleansMeasureOfMono_congr _ _ _ _ _ _ ?_
   rw [← h_stop]
   exact h_ind
+
+/-- The Doléans measure of the predictable quadratic variation of a stopped locally
+square-integrable martingale `1_{τ > ⊥} M^τ` is the restriction of the Doléans measure of `⟨M⟩`
+to `{(t, ω) | t ≤ τ ω}`. -/
+theorem IsLocallySquareIntegrable.predQuadVariationMeasure_stopIndicator
+    (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_cadlag : ∀ ω, IsCadlag (M · ω))
+    (hτ : IsStoppingTime 𝓕 τ) :
+    predQuadVariationMeasure (stopIndicator τ M) P 𝓕
+      = (predQuadVariationMeasure M P 𝓕).restrict {p : ι × Ω | (p.1 : WithTop ι) ≤ τ p.2} := by
+  have hA := isStronglyPredictable_predQuadVariation (X := M) (P := P) (𝓕 := 𝓕)
+  have hA' : StronglyAdapted 𝓕 (stopIndicator τ (predQuadVariation M P 𝓕)) :=
+    stronglyAdapted_stopIndicator hA.stronglyAdapted
+      (isRightContinuous_predQuadVariation M P 𝓕) hτ
+  have hA'_rc (ω : Ω) : IsRightContinuous (stopIndicator τ (predQuadVariation M P 𝓕) · ω) :=
+    isStable_rightContinuous _ (isRightContinuous_predQuadVariation M P 𝓕) τ hτ ω
+  have hA'_mono (ω : Ω) : Monotone (stopIndicator τ (predQuadVariation M P 𝓕) · ω) :=
+    (monotone_predQuadVariation ω).stoppedProcess_indicator _ _
+  rw [predQuadVariationMeasure, predQuadVariationMeasure,
+    ← doleansMeasureOfMono_stopIndicator (adapted_predQuadVariation M P 𝓕)
+      (isRightContinuous_predQuadVariation M P 𝓕) monotone_predQuadVariation hA'.adapted hA'_rc
+      hA'_mono hτ.measurable']
+  exact doleansMeasureOfMono_congr _ _ _ _ _ _ (predQuadVariation_stopIndicator hM hM_cadlag hτ)
 
 /-- The trimmed Doléans measure of `⟨M^τ⟩` is at most the trimmed Doléans measure of `⟨M⟩`. -/
 lemma trim_predQuadVariationMeasure_stoppedProcess_le (hM : IsSquareIntegrable M 𝓕 P)

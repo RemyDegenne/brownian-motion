@@ -177,6 +177,83 @@ lemma stieltjesMeasureOfMono_comp_min (hf : Monotone f) (hf_rc : IsRightContinuo
   · exact nonpos_iff_eq_zero.1 ((Measure.restrict_apply_le _ _).trans
       stieltjesMeasureOfMono_botSet.le)
 
+omit [CompactIccSpace ι] [SecondCountableTopology ι] in
+/-- A lintegral on `ι` is bounded by any bound of the lintegrals on the intervals `Iic t`. -/
+lemma lintegral_le_of_forall_setLIntegral_Iic_le [OrderBot ι]
+    [(atTop : Filter ι).IsCountablyGenerated] {μ : Measure ι} {g : ι → ℝ≥0∞} {a : ℝ≥0∞}
+    (h : ∀ t, ∫⁻ s in Iic t, g s ∂μ ≤ a) : ∫⁻ s, g s ∂μ ≤ a := by
+  have : Nonempty ι := ⟨⊥⟩
+  obtain ⟨u, hu_mono, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  have h_univ : (univ : Set ι) = ⋃ n, Iic (u n) := by
+    ext s
+    simp only [mem_univ, mem_iUnion, mem_Iic, true_iff]
+    exact (hu.eventually_ge_atTop s).exists
+  have h_mono : Monotone fun n ↦ Iic (u n) := fun n m hnm ↦ Iic_subset_Iic.2 (hu_mono hnm)
+  rw [← setLIntegral_univ, ← withDensity_apply _ MeasurableSet.univ, h_univ,
+    h_mono.measure_iUnion]
+  refine iSup_le fun n ↦ ?_
+  rw [withDensity_apply _ measurableSet_Iic]
+  exact h (u n)
+
+/-- For the Stieltjes measure of a function on `ι`, the intervals `Iic t` and `(⊥, t]` are equal
+up to a null set. -/
+lemma Iic_ae_eq_Ioc_bot_stieltjesMeasureOfMono [OrderBot ι] (f : ι → ℝ) (t : ι) :
+    (Iic t : Set ι) =ᵐ[stieltjesMeasureOfMono f] Ioc ⊥ t := by
+  rw [← Icc_bot, ← insert_left_Ioc bot_le, insert_eq]
+  exact union_ae_eq_right_of_ae_eq_empty (ae_eq_empty.2 stieltjesMeasureOfMono_singleton_bot)
+
+/-- If `F t` is the integral of `g` against `df` on `(⊥, t]` for every `t ≤ c`, then the integral
+of `g` on `{s ≤ c}` is bounded by the total variation of `F`. -/
+lemma setLIntegral_le_eVariationOn [OrderBot ι] [(atTop : Filter ι).IsCountablyGenerated]
+    {f : ι → ℝ}
+    {g : ι → ℝ≥0∞} {F : ι → ℝ} {c : WithTop ι}
+    (hF : ∀ t : ι, (t : WithTop ι) ≤ c →
+      ENNReal.ofReal (F t) = ∫⁻ s in Ioc ⊥ t, g s ∂(stieltjesMeasureOfMono f)) :
+    ∫⁻ s in {s : ι | (s : WithTop ι) ≤ c}, g s ∂(stieltjesMeasureOfMono f)
+      ≤ eVariationOn F univ := by
+  have hF_bot : F ⊥ ≤ 0 := by
+    have h := hF ⊥ (by simp)
+    rw [Ioc_self, Measure.restrict_empty, lintegral_zero_measure] at h
+    exact ENNReal.ofReal_eq_zero.1 h
+  have h_le (t : ι) (ht : (t : WithTop ι) ≤ c) :
+      ∫⁻ s in Iic t, g s ∂(stieltjesMeasureOfMono f) ≤ eVariationOn F univ := by
+    rw [setLIntegral_congr (Iic_ae_eq_Ioc_bot_stieltjesMeasureOfMono f t), ← hF t ht]
+    refine le_trans ?_ (eVariationOn.edist_le F (mem_univ t) (mem_univ ⊥))
+    rw [edist_dist, Real.dist_eq]
+    exact ENNReal.ofReal_le_ofReal ((by linarith : F t ≤ F t - F ⊥).trans (le_abs_self _))
+  induction c using WithTop.recTopCoe with
+  | top =>
+    simp only [le_top, ofPred_true, Measure.restrict_univ]
+    exact lintegral_le_of_forall_setLIntegral_Iic_le fun t ↦ h_le t le_top
+  | coe c =>
+    have h_eq : {s : ι | (s : WithTop ι) ≤ c} = Iic c := by
+      ext s
+      simp
+    rw [h_eq]
+    exact h_le c le_rfl
+
+omit [CompactIccSpace ι] [SecondCountableTopology ι] in
+/-- If `ofReal (I t) = ∫_{(⊥, t]} g dμ` for a nonnegative real function `I`, then
+`ofReal (I b - I a) = ∫_{(a, b]} g dμ`. -/
+lemma ofReal_sub_eq_setLIntegral_Ioc [OrderBot ι] {I : ι → ℝ} {μ : Measure ι} {g : ι → ℝ≥0∞}
+    (h_eq : ∀ t, ENNReal.ofReal (I t) = ∫⁻ r in Ioc ⊥ t, g r ∂μ) (h_nonneg : ∀ t, 0 ≤ I t)
+    {a b : ι} (hab : a ≤ b) : ENNReal.ofReal (I b - I a) = ∫⁻ r in Ioc a b, g r ∂μ := by
+  have h_split : ∫⁻ r in Ioc ⊥ b, g r ∂μ = ∫⁻ r in Ioc ⊥ a, g r ∂μ + ∫⁻ r in Ioc a b, g r ∂μ := by
+    rw [← lintegral_union measurableSet_Ioc (Ioc_disjoint_Ioc_of_le le_rfl),
+      Ioc_union_Ioc_eq_Ioc bot_le hab]
+  rw [ENNReal.ofReal_sub _ (h_nonneg a), h_eq, h_eq, h_split,
+    ENNReal.add_sub_cancel_left (by rw [← h_eq]; exact ENNReal.ofReal_ne_top)]
+
+omit [TopologicalSpace ι] [OrderTopology ι] [CompactIccSpace ι] [BorelSpace ι]
+  [SecondCountableTopology ι] in
+/-- If `ofReal (I t) = ∫_{(⊥, t]} g dμ` for a nonnegative real function `I`, then `I` is
+nondecreasing. -/
+lemma monotone_of_ofReal_eq_setLIntegral_Ioc [OrderBot ι] {I : ι → ℝ} {μ : Measure ι}
+    {g : ι → ℝ≥0∞} (h_eq : ∀ t, ENNReal.ofReal (I t) = ∫⁻ r in Ioc ⊥ t, g r ∂μ)
+    (h_nonneg : ∀ t, 0 ≤ I t) : Monotone I := fun a b hab ↦ by
+  rw [← ENNReal.ofReal_le_ofReal_iff (h_nonneg b), h_eq, h_eq]
+  exact lintegral_mono_set (Ioc_subset_Ioc_right hab)
+
 end StieltjesMeasureOfMono
 
 section LeftValue

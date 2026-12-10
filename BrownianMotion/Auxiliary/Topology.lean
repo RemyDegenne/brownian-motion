@@ -1,12 +1,44 @@
 module
 
+public import Mathlib.Dynamics.HittingTime
 public import Mathlib.Topology.MetricSpace.HolderNorm
+public import Mathlib.Topology.Order.Cadlag
 
 @[expose] public section
 
 open Bornology Filter
 
 open scoped NNReal ENNReal Topology
+
+/-- The hitting time of a closed set by a right-continuous function is attained. -/
+lemma Function.hittingAfter_mem_of_isClosed {ι β : Type*} [ConditionallyCompleteLinearOrder ι]
+    [TopologicalSpace ι] [OrderTopology ι] [TopologicalSpace β] {f : ι → β}
+    (hf : IsRightContinuous f) {s : Set β} (hs : IsClosed s) {n x : ι}
+    (hx : Function.hittingAfter f s n = x) : f x ∈ s := by
+  rw [Function.hittingAfter_def] at hx
+  split_ifs at hx with h_ex
+  · have hx' : sInf {i | n ≤ i ∧ f i ∈ s} = x := WithTop.coe_inj.1 hx
+    set S := {i | n ≤ i ∧ f i ∈ s} with hS_def
+    have hS_ne : S.Nonempty := h_ex
+    have hS_bdd : BddBelow S := ⟨n, fun i hi ↦ hi.1⟩
+    have hx_le (i : ι) (hi : i ∈ S) : x ≤ i := hx' ▸ csInf_le hS_bdd hi
+    by_contra hfx
+    have hnx : n ≤ x := hx' ▸ le_csInf hS_ne fun i hi ↦ hi.1
+    have hxS : x ∉ S := fun h ↦ hfx h.2
+    by_cases hmax : IsMax x
+    · obtain ⟨j, hj⟩ := hS_ne
+      exact hxS (le_antisymm (hx_le j hj) (hmax (hx_le j hj)) ▸ hj)
+    obtain ⟨u', hu'⟩ := not_isMax_iff.1 hmax
+    have h_nhds : f ⁻¹' sᶜ ∈ 𝓝[>] x := hf x (hs.isOpen_compl.mem_nhds hfx)
+    obtain ⟨u, hu, hIoo⟩ := (mem_nhdsGT_iff_exists_Ioo_subset' hu').1 h_nhds
+    have h_ge (i : ι) (hi : i ∈ S) : u ≤ i := by
+      by_contra hiu
+      rw [not_le] at hiu
+      rcases (hx_le i hi).eq_or_lt with h | h
+      · exact hxS (h ▸ hi)
+      · exact hIoo ⟨h, hiu⟩ hi.2
+    exact absurd hu (not_lt.2 (hx' ▸ le_csInf hS_ne h_ge))
+  · exact absurd hx WithTop.top_ne_coe
 
 lemma eventually_nhdsGT {α : Type*} [TopologicalSpace α] [LinearOrder α] [ClosedIciTopology α]
     {a b : α} (hab : a < b) {p : α → Prop} (h : ∀ x ∈ Set.Ioc a b, p x) :

@@ -79,3 +79,9 @@ lemma LinearIsometryEquiv.coe_coe_eq_coe {𝕜 E F : Type*} [RCLike 𝕜] [Norme
     ⇑f.toLinearIsometry.toContinuousLinearMap = ⇑f := rfl
 
 end InnerProductSpace
+
+/-- Scalar multiplication on a field is symmetric. -/
+lemma ContinuousLinearMap.lsmul_flip_self {𝕜 : Type*} [NontriviallyNormedField 𝕜] :
+    (ContinuousLinearMap.lsmul 𝕜 𝕜 : 𝕜 →L[𝕜] 𝕜 →L[𝕜] 𝕜).flip = ContinuousLinearMap.lsmul 𝕜 𝕜 := by
+  ext
+  simp

@@ -337,3 +337,33 @@ lemma measurableSpace_le_iff {Ω : Type*} {m1 m2 : MeasurableSpace Ω} :
     m1 ≤ m2 ↔ ∀ s, MeasurableSet[m1] s → MeasurableSet[m2] s := by aesop
 
 end covariance
+
+namespace MeasureTheory
+
+open Filter Set Topology
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
+
+/-- A random variable with almost surely finite values is bounded in probability: for every
+`δ > 0` there is `a < ∞` with `P(f ≥ a) ≤ δ`. -/
+lemma exists_measure_le_le_of_ae_ne_top {f : Ω → ℝ≥0∞} (hf : AEMeasurable f P)
+    (hf_top : ∀ᵐ ω ∂P, f ω ≠ ∞) {δ : ℝ≥0∞} (hδ : 0 < δ) :
+    ∃ a : ℝ≥0∞, a ≠ ∞ ∧ P {ω | a ≤ f ω} ≤ δ := by
+  have h_tend : Tendsto (fun k : ℕ ↦ P {ω | (k : ℝ≥0∞) ≤ f ω}) atTop
+      (𝓝 (P (⋂ k : ℕ, {ω | (k : ℝ≥0∞) ≤ f ω}))) :=
+    tendsto_measure_iInter_atTop (fun k ↦ nullMeasurableSet_le aemeasurable_const hf)
+      (fun k l hkl ω (hω : (l : ℝ≥0∞) ≤ f ω) ↦ (Nat.cast_le.2 hkl).trans hω)
+      ⟨0, measure_ne_top P _⟩
+  have h_zero : P (⋂ k : ℕ, {ω | (k : ℝ≥0∞) ≤ f ω}) = 0 := by
+    refine measure_mono_null (fun ω hω ↦ ?_) (ae_iff.1 hf_top)
+    simp only [mem_iInter, mem_ofPred_eq] at hω
+    simpa [ENNReal.eq_top_of_forall_nnreal_le] using
+      ENNReal.eq_top_of_forall_nnreal_le fun r ↦ by
+        obtain ⟨k, hk⟩ := exists_nat_ge (r : ℝ)
+        exact (ENNReal.coe_le_coe.2 (show r ≤ (k : ℝ≥0) from by exact_mod_cast hk)).trans
+          (by simpa using hω k)
+  rw [h_zero] at h_tend
+  obtain ⟨k, hk⟩ := (h_tend.eventually (ge_mem_nhds hδ)).exists
+  exact ⟨k, ENNReal.natCast_ne_top k, hk⟩
+
+end MeasureTheory

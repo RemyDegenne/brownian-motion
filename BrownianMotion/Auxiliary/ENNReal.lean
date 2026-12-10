@@ -49,6 +49,16 @@ lemma rpow_iSup {ι : Type*} (f : ι → ℝ≥0∞) {x : ℝ} (hx : 0 < x) :
 protected lemma div_pow (a b : ℝ≥0∞) (n : ℕ) : (a / b) ^ n = a ^ n / b ^ n := by
   rw [div_eq_mul_inv, div_eq_mul_inv, mul_pow, ENNReal.inv_pow]
 
+open Filter Topology in
+/-- `c / m² → 0` in `ℝ≥0∞` for `c ≠ ∞`. -/
+lemma tendsto_div_natCast_sq_nhds_zero {c : ℝ≥0∞} (hc : c ≠ ∞) :
+    Tendsto (fun m : ℕ ↦ c / (m : ℝ≥0∞) ^ 2) atTop (𝓝 0) := by
+  have h := ENNReal.Tendsto.const_mul (a := c)
+    (ENNReal.Tendsto.pow (n := 2) ENNReal.tendsto_inv_nat_nhds_zero) (Or.inr hc)
+  simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero] at h
+  refine h.congr fun m ↦ ?_
+  rw [div_eq_mul_inv, ENNReal.inv_pow]
+
 end ENNReal
 
 @[gcongr]

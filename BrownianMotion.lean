@@ -55,6 +55,7 @@ public import BrownianMotion.Compensator.Banach
 public import BrownianMotion.Compensator.Basic
 public import BrownianMotion.Compensator.Doleans
 public import BrownianMotion.Compensator.FiniteVariation
+public import BrownianMotion.Compensator.PredictableDensity
 public import BrownianMotion.Compensator.PredictableLocallyIntegrable
 public import BrownianMotion.Compensator.PredictableVariation
 public import BrownianMotion.Continuity.Chaining
@@ -109,6 +110,7 @@ public import BrownianMotion.Integral.Lenglart
 public import BrownianMotion.Integral.Linearity
 public import BrownianMotion.Integral.Properties
 public import BrownianMotion.Integral.Stopping
+public import BrownianMotion.Ito.ContinuousPart
 public import BrownianMotion.Ito.Covariation
 public import BrownianMotion.Ito.Formula
 public import BrownianMotion.Ito.FormulaFiniteDim
@@ -117,6 +119,7 @@ public import BrownianMotion.Ito.FormulaTrace
 public import BrownianMotion.Ito.FunctionSemimartingale
 public import BrownianMotion.Ito.Pathwise
 public import BrownianMotion.Ito.QuadVariation
+public import BrownianMotion.Ito.QuadVariationMartingale
 public import BrownianMotion.Ito.RiemannSum
 public import BrownianMotion.Ito.SecondOrder
 public import BrownianMotion.Ito.TensorQuadVariation
@@ -136,10 +139,15 @@ public import BrownianMotion.Semimartingale.Quasimartingale
 public import BrownianMotion.Semimartingale.QuasimartingaleSemimartingale
 public import BrownianMotion.Semimartingale.Special
 public import BrownianMotion.Semimartingale.Stability
+public import BrownianMotion.SemimartingaleIntegral.Domination
+public import BrownianMotion.SemimartingaleIntegral.Emery
+public import BrownianMotion.SemimartingaleIntegral.IntegralQuadVariation
 public import BrownianMotion.SemimartingaleIntegral.IsSemimartingale
 public import BrownianMotion.SemimartingaleIntegral.Main
 public import BrownianMotion.SemimartingaleIntegral.MartingaleControl
+public import BrownianMotion.SemimartingaleIntegral.MaximalClass
 public import BrownianMotion.SemimartingaleIntegral.Maximality
+public import BrownianMotion.SemimartingaleIntegral.Memin
 public import BrownianMotion.SemimartingaleIntegral.SemimartingaleControl
 public import BrownianMotion.SemimartingaleIntegral.SquareIntegrable
 public import BrownianMotion.SquareIntegrable.Covariation
