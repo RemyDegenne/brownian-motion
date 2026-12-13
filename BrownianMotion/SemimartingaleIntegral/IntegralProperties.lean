@@ -27,6 +27,8 @@ values and of the integrator, associativity and dominated convergence for scalar
   `(∫ B (V, dX))^τ = ∫ B (1_{[[⊥, τ]]} V, dX)`.
 * `ProbabilityTheory.IsSemimartIntegrable.stoppedProcess`: stopping the integrator,
   `∫ B (V, dX^τ) = (∫ B (V, dX))^τ`.
+* `ProbabilityTheory.IsSemimartIntegrable.congr_right`: the integral depends only on the increments
+  of the integrator, up to indistinguishability.
 * `ProbabilityTheory.IsSemimartIntegrable.add_right`,
   `ProbabilityTheory.IsSemimartIntegrable.smul_right`: linearity in the integrator.
 * `ProbabilityTheory.IsSemimartIntegrable.compL_comp`: `∫ (M ∘ B) (V, dX) = M (∫ B (V, dX))` for a
@@ -251,7 +253,34 @@ theorem IsSemimartIntegrable.stoppedProcess (hX : IsSemimartingale X 𝓕 P)
 
 end Stopping
 
-/-! ### Linearity in the integrator -/
+/-! ### The integrator -/
+
+/-- **The integral depends only on the increments of the integrator**: if `X' - X'_⊥` and
+`X - X_⊥` are indistinguishable, `L(X') = L(X)` and the integrals are indistinguishable. -/
+theorem IsSemimartIntegrable.congr_right {X' : ι → Ω → F}
+    (hX : IsSemimartingale X 𝓕 P) (hX' : IsSemimartingale X' 𝓕 P)
+    (hV : IsSemimartIntegrable B V X 𝓕 P) (h : ∀ᵐ ω ∂P, ∀ t, X' t ω - X' ⊥ ω = X t ω - X ⊥ ω) :
+    IsSemimartIntegrable B V X' 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, (V ●[B; 𝓕, P] X') t ω = (V ●[B; 𝓕, P] X) t ω := by
+  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_stochIntegral_ite (B := B)
+    hV.isStronglyPredictable
+  obtain ⟨A, hA⟩ := hX.exists_isControlProcess B
+  have hY_eq' (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Y n t ω
+      = stochIntegral B (fun t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0) X' 𝓕 P t ω := by
+    have hbdd (ω : Ω) (t : ι) :
+        BddAbove ((fun s ↦ ‖if ‖V s ω‖ ≤ n then V s ω else 0‖) '' Iic t) :=
+      ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ norm_ite_norm_le_le n.cast_nonneg⟩
+    have hint : IsStochIntegrable B (fun t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0) X 𝓕 P :=
+      ⟨A, hA, IsControlIntegrable.of_bddAbove (hV.isStronglyPredictable.ite_norm_le n) hbdd⟩
+    filter_upwards [hY_eq n, stochIntegral_congr hX.isRightContinuous hX.stronglyMeasurable
+      hX'.isRightContinuous hX'.stronglyMeasurable hint h] with ω h₁ h₂ t
+    rw [h₁ t, h₂ t]
+  have hT := hV.tendstoEmery hY hY_eq
+  have hint := IsSemimartIntegrable.of_tendstoEmery hV.isStronglyPredictable hY hY_eq'
+    isSemimartingale_semimartIntegral hT
+  exact ⟨hint, by
+    filter_upwards [hint.ae_eq_of_tendstoEmery hY hY_eq' isSemimartingale_semimartIntegral hT]
+      with ω hω t using (hω t).symm⟩
 
 /-- **Linearity in the integrator**: a process `V ∈ L(X₁) ∩ L(X₂)` is in `L(X₁ + X₂)`, and
 `∫ B (V, d(X₁ + X₂)) = ∫ B (V, dX₁) + ∫ B (V, dX₂)`, up to indistinguishability. -/

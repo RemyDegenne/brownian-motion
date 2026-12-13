@@ -151,7 +151,7 @@ public import BrownianMotion.SemimartingaleIntegral.Main
 public import BrownianMotion.SemimartingaleIntegral.MartingaleControl
 public import BrownianMotion.SemimartingaleIntegral.MaximalClass
 public import BrownianMotion.SemimartingaleIntegral.Memin
-public import BrownianMotion.SemimartingaleIntegral.MeminFiniteDim
+public import BrownianMotion.SemimartingaleIntegral.MeminHilbert
 public import BrownianMotion.SemimartingaleIntegral.Modification
 public import BrownianMotion.SemimartingaleIntegral.Properties
 public import BrownianMotion.SemimartingaleIntegral.SemimartingaleControl

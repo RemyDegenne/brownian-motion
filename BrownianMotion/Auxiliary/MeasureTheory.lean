@@ -366,4 +366,29 @@ lemma exists_measure_le_le_of_ae_ne_top {f : Ω → ℝ≥0∞} (hf : AEMeasurab
   obtain ⟨k, hk⟩ := (h_tend.eventually (ge_mem_nhds hδ)).exists
   exact ⟨k, ENNReal.natCast_ne_top k, hk⟩
 
+/-- A strongly measurable function `f` is the pointwise limit, where `‖f‖ ≤ c`, of finite sums
+`∑_{y ∈ R n} 1_{S n y} y` of indicators of measurable sets, bounded by `c`. -/
+lemma StronglyMeasurable.exists_sum_indicator_smul_tendsto {α E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] {m : MeasurableSpace α} {f : α → E}
+    (hf : StronglyMeasurable f) {c : ℝ} (hc : 0 ≤ c) :
+    ∃ (R : ℕ → Finset E) (S : ℕ → E → Set α), (∀ n y, MeasurableSet (S n y)) ∧
+      (∀ n x, ‖∑ y ∈ R n, (S n y).indicator (1 : α → ℝ) x • y‖ ≤ c) ∧
+      ∀ x, ‖f x‖ ≤ c →
+        Tendsto (fun n ↦ ∑ y ∈ R n, (S n y).indicator (1 : α → ℝ) x • y) atTop (𝓝 (f x)) := by
+  classical
+  set g := hf.approxBounded c with hg_def
+  have h_eq (n : ℕ) (x : α) :
+      ∑ y ∈ (g n).range, (g n ⁻¹' {y}).indicator (1 : α → ℝ) x • y = g n x := by
+    rw [Finset.sum_eq_single (g n x)]
+    · simp
+    · intro y _ hy
+      simp [Ne.symm hy]
+    · exact fun h ↦ absurd ((g n).mem_range_self x) h
+  refine ⟨fun n ↦ (g n).range, fun n y ↦ g n ⁻¹' {y}, fun n y ↦ (g n).measurableSet_fiber y,
+    fun n x ↦ ?_, fun x hx ↦ ?_⟩
+  · rw [h_eq]
+    exact hf.norm_approxBounded_le hc n x
+  · simp_rw [h_eq]
+    exact hf.tendsto_approxBounded_of_norm_le hx
+
 end MeasureTheory

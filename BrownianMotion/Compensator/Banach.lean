@@ -699,6 +699,17 @@ lemma eVariationOn_stieltjesIntegralProcess_le (hA : HasFiniteVariation A)
     _ ≤ eVariationOn (A · ω) univ := eVariationOn.mono _ (subset_univ _)
 
 -- TODO: move to `BrownianMotion/FiniteVariation/Integral.lean`
+/-- The Stieltjes integral of a process bounded by `1` is bounded by `‖B‖ₑ` times the total
+variation of the integrator. -/
+lemma HasFiniteVariation.enorm_stieltjesIntegral_le (hA : HasFiniteVariation A)
+    (hV : ∀ ω, StronglyMeasurable (V · ω)) (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) (ω : Ω) (t : ι) :
+    ‖stieltjesIntegral B (V · ω) (A · ω) t‖ₑ ≤ ‖B‖ₑ * eVariationOn (A · ω) univ := by
+  have h := eVariationOn.edist_le (fun s ↦ stieltjesIntegralProcess B V A s ω) (mem_univ t)
+    (mem_univ ⊥)
+  simp only [stieltjesIntegralProcess_bot, Pi.zero_apply, edist_zero_right] at h
+  exact h.trans (eVariationOn_stieltjesIntegralProcess_le hA hV hV_le ω)
+
+-- TODO: move to `BrownianMotion/FiniteVariation/Integral.lean`
 /-- The integral of a process bounded by `1` against a process with locally integrable variation
 has locally integrable variation. -/
 lemma HasLocallyIntegrableVariation.hasLocallyIntegrableVariation_stieltjesIntegralProcess

@@ -352,6 +352,28 @@ lemma stieltjesIntegral_smul (c : ℝ) :
     stieltjesIntegral B (c • v) f t = c • stieltjesIntegral B v f t :=
   integral_smul _ _ _ c
 
+/-- The Stieltjes integral of a finite sum is the sum of the Stieltjes integrals. -/
+lemma stieltjesIntegral_finsetSum {κ : Type*} (R : Finset κ) {v : κ → ι → E}
+    (hv : ∀ i ∈ R, (stieltjesMeasureIic f t).Integrable (v i)) :
+    stieltjesIntegral B (fun s ↦ ∑ i ∈ R, v i s) f t = ∑ i ∈ R, stieltjesIntegral B (v i) f t :=
+  VectorMeasure.integral_finsetSum R fun i hi ↦ (hv i hi).restrict
+
+/-- The Stieltjes integral of `c • y`, for a real function `c` and a vector `y`, is
+`B y (∫ c df)`. -/
+lemma stieltjesIntegral_smul_const [CompleteSpace G] {c : ι → ℝ}
+    (hc : (stieltjesMeasureIic f t).Integrable c) (y : E) :
+    stieltjesIntegral B (fun s ↦ c s • y) f t
+      = B y (stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ) c f t) := by
+  have hc' := hc.restrict (s := Ioc ⊥ t)
+  have h : (fun s ↦ c s • y) = fun s ↦ ContinuousLinearMap.toSpanSingleton ℝ y (c s) := by
+    ext s
+    simp
+  rw [stieltjesIntegral, stieltjesIntegral, VectorMeasure.continuousLinearMap_apply_integral hc', h,
+    VectorMeasure.integral_continuousLinearMap_comp hc']
+  congr 1
+  ext x
+  simp
+
 /-- The norm of the Stieltjes integral is bounded by `‖B‖` times the integral of `‖v‖` against the
 variation of `df`. -/
 lemma norm_stieltjesIntegral_le :

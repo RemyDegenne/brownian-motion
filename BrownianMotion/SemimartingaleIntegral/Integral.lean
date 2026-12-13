@@ -21,8 +21,8 @@ The class depends on `B`: for `X = (W, -W)` in `ℝ²` and `V = c (1, 1)`, `⟪V
 is integrable for the inner product whatever `c`. It contains the processes integrable for a
 decomposition `X = X_⊥ + N + A` (`IsDecompositionIntegrable`, He–Wang–Yan 9.13), with the same
 integral (`IsSemimartingale.isSemimartIntegrable_of_isDecompositionIntegrable`), and for a real
-integrand and a finite-dimensional `F` it is that class (Mémin's theorem, in
-`BrownianMotion.SemimartingaleIntegral.MeminFiniteDim`). The integrals are semimartingales by
+integrand it is that class (`IsSemimartingale.isSemimartIntegrable_iff_isDecompositionIntegrable`,
+in `BrownianMotion.SemimartingaleIntegral.MeminHilbert`). The integrals are semimartingales by
 definition: in infinite dimension the integrals of the truncations can converge in the Émery
 topology to a process which is not a semimartingale, and the integrand is then not in `L(X)`.
 
