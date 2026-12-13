@@ -366,6 +366,17 @@ lemma exists_measure_le_le_of_ae_ne_top {f : Ω → ℝ≥0∞} (hf : AEMeasurab
   obtain ⟨k, hk⟩ := (h_tend.eventually (ge_mem_nhds hδ)).exists
   exact ⟨k, ENNReal.natCast_ne_top k, hk⟩
 
+/-- A finite sum of lower Lebesgue integrals is at most the lower integral of the sum. -/
+lemma sum_lintegral_le_lintegral_sum {α κ : Type*} {m : MeasurableSpace α} (μ : Measure α)
+    (s : Finset κ) (f : κ → α → ℝ≥0∞) :
+    ∑ i ∈ s, ∫⁻ a, f i a ∂μ ≤ ∫⁻ a, ∑ i ∈ s, f i a ∂μ := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    simp only [Finset.sum_insert hi]
+    exact (add_le_add le_rfl ih).trans (le_lintegral_add _ _)
+
 /-- A strongly measurable function `f` is the pointwise limit, where `‖f‖ ≤ c`, of finite sums
 `∑_{y ∈ R n} 1_{S n y} y` of indicators of measurable sets, bounded by `c`. -/
 lemma StronglyMeasurable.exists_sum_indicator_smul_tendsto {α E : Type*}

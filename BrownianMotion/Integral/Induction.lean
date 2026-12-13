@@ -25,6 +25,8 @@ dominated limits.
   integrable process is integrable.
 * `ProbabilityTheory.IsControlIntegrable.of_bound`: a bounded predictable process is integrable
   with respect to every process.
+* `ProbabilityTheory.IsControlIntegrable.induction_of_norm_le`: the monotone class principle for
+  bounded predictable processes.
 * `ProbabilityTheory.IsControlIntegrable.induction`: the monotone class principle.
 
 ## Implementation notes
@@ -81,12 +83,12 @@ lemma norm (hV : IsControlIntegrable 𝓕 A V) :
 variable [NormedSpace ℝ E]
   {p : (ι → Ω → E) → Prop}
 
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- The monotone class principle for constant processes. -/
 private lemma induction_const (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
-    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃Φ : ι → Ω → ℝ⦄,
-      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → IsControlIntegrable 𝓕 A Φ →
-      (∀ n t ω, ‖V' n t ω‖ ≤ Φ t ω) → (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) →
-      (∀ n, p (V' n)) → p V)
+    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃C : ℝ⦄,
+      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → (∀ n t ω, ‖V' n t ω‖ ≤ C) →
+      (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) → (∀ n, p (V' n)) → p V)
     (c : E) :
     p (fun _ _ ↦ c) := by
   obtain ⟨u, -, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
@@ -104,8 +106,8 @@ private lemma induction_const (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
     rcases eq_or_ne t ⊥ with rfl | ht
     · simp
     · simp [ht, bot_lt_iff_ne_bot.2 ht]
-  refine lim (V' := fun n ↦ ⇑(W n)) (Φ := fun _ _ ↦ ‖c‖) (fun n ↦ (W n).isStronglyPredictable)
-    (const _) (fun n t ω ↦ ?_) (fun t ω ↦ ?_) (fun n ↦ simple (W n))
+  refine lim (V' := fun n ↦ ⇑(W n)) (C := ‖c‖) (fun n ↦ (W n).isStronglyPredictable)
+    (fun n t ω ↦ ?_) (fun t ω ↦ ?_) (fun n ↦ simple (W n))
   · rw [hW]
     split_ifs <;> simp
   · rcases eq_or_ne t ⊥ with rfl | ht
@@ -115,20 +117,22 @@ private lemma induction_const (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
       filter_upwards [hu.eventually_ge_atTop t] with n hn
       simp only [hW, ht, hn, ↓reduceIte]
 
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- The monotone class principle for indicators of predictable sets. -/
 private lemma induction_indicator (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
-    (add : ∀ ⦃V₁ V₂ : ι → Ω → E⦄, IsControlIntegrable 𝓕 A V₁ → IsControlIntegrable 𝓕 A V₂ →
-      p V₁ → p V₂ → p (V₁ + V₂))
-    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃Φ : ι → Ω → ℝ⦄,
-      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → IsControlIntegrable 𝓕 A Φ →
-      (∀ n t ω, ‖V' n t ω‖ ≤ Φ t ω) → (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) →
-      (∀ n, p (V' n)) → p V)
+    (add : ∀ ⦃V₁ V₂ : ι → Ω → E⦄, IsStronglyPredictable 𝓕 V₁ → IsStronglyPredictable 𝓕 V₂ →
+      (∃ C, ∀ t ω, ‖V₁ t ω‖ ≤ C) → (∃ C, ∀ t ω, ‖V₂ t ω‖ ≤ C) → p V₁ → p V₂ → p (V₁ + V₂))
+    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃C : ℝ⦄,
+      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → (∀ n t ω, ‖V' n t ω‖ ≤ C) →
+      (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) → (∀ n, p (V' n)) → p V)
     {S : Set (ι × Ω)} (hS : MeasurableSet[𝓕.predictable] S) (c : E) :
     p (curry (S.indicator fun _ ↦ c)) := by
-  have h_int {S : Set (ι × Ω)} (hS : MeasurableSet[𝓕.predictable] S) (c : E) :
-      IsControlIntegrable 𝓕 A (curry (S.indicator fun _ ↦ c)) :=
-    of_bound (stronglyMeasurable_const.indicator hS) (C := ‖c‖)
-      fun t ω ↦ norm_indicator_le_norm_self _ _
+  have h_pred {S : Set (ι × Ω)} (hS : MeasurableSet[𝓕.predictable] S) (c : E) :
+      IsStronglyPredictable 𝓕 (curry (S.indicator fun _ ↦ c)) :=
+    stronglyMeasurable_const.indicator hS
+  have h_bdd (S : Set (ι × Ω)) (c : E) :
+      ∃ C, ∀ t ω, ‖curry (S.indicator fun _ ↦ c) t ω‖ ≤ C :=
+    ⟨‖c‖, fun t ω ↦ norm_indicator_le_norm_self _ _⟩
   induction S, hS using MeasurableSpace.induction_on_inter
     (𝓕.generateFrom_predictableRectangles).symm 𝓕.isSetSemiring_predictableRectangles.isPiSystem
     generalizing c with
@@ -147,7 +151,8 @@ private lemma induction_indicator (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V
       ext t ω
       by_cases h : (t, ω) ∈ S <;> simp [h]
     rw [h_eq]
-    exact add (const c) (h_int hS (-c)) (induction_const simple lim c) (ih (-c))
+    exact add stronglyMeasurable_const (h_pred hS (-c)) ⟨‖c‖, fun _ _ ↦ le_rfl⟩ (h_bdd S (-c))
+      (induction_const simple lim c) (ih (-c))
   | iUnion f hf_disj hf ih =>
     -- the indicators of the finite unions
     have h_fin (n : ℕ) : p (curry ((⋃ i ∈ Finset.range n, f i).indicator fun _ ↦ c)) := by
@@ -167,12 +172,12 @@ private lemma induction_indicator (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V
             indicator_union_of_disjoint h_disj]
           rfl
         rw [h_eq]
-        exact add (h_int (Finset.measurableSet_biUnion _ fun i _ ↦ hf i) c) (h_int (hf n) c) ihn
-          (ih n c)
+        exact add (h_pred (Finset.measurableSet_biUnion _ fun i _ ↦ hf i) c) (h_pred (hf n) c)
+          (h_bdd _ c) (h_bdd _ c) ihn (ih n c)
     refine lim (V' := fun n ↦ curry ((⋃ i ∈ Finset.range n, f i).indicator fun _ ↦ c))
-      (Φ := fun _ _ ↦ ‖c‖)
+      (C := ‖c‖)
       (fun n ↦ stronglyMeasurable_const.indicator (Finset.measurableSet_biUnion _ fun i _ ↦ hf i))
-      (const _) (fun n t ω ↦ norm_indicator_le_norm_self _ _) (fun t ω ↦ ?_) h_fin
+      (fun n t ω ↦ norm_indicator_le_norm_self _ _) (fun t ω ↦ ?_) h_fin
     by_cases h : (t, ω) ∈ ⋃ i, f i
     · obtain ⟨j, hj⟩ := mem_iUnion.1 h
       refine tendsto_const_nhds.congr' ?_
@@ -187,14 +192,17 @@ private lemma induction_indicator (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V
       obtain ⟨i, -, hi⟩ := mem_iUnion₂.1 h'
       exact mem_iUnion.2 ⟨i, hi⟩
 
-/-- The monotone class principle for bounded predictable processes. -/
-private lemma induction_bounded (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
-    (add : ∀ ⦃V₁ V₂ : ι → Ω → E⦄, IsControlIntegrable 𝓕 A V₁ → IsControlIntegrable 𝓕 A V₂ →
-      p V₁ → p V₂ → p (V₁ + V₂))
-    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃Φ : ι → Ω → ℝ⦄,
-      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → IsControlIntegrable 𝓕 A Φ →
-      (∀ n t ω, ‖V' n t ω‖ ≤ Φ t ω) → (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) →
-      (∀ n, p (V' n)) → p V)
+omit [MeasurableSpace ι] [BorelSpace ι] in
+/-- **Monotone class principle for bounded predictable processes**: let `p` be a property of
+processes which holds for simple processes, is stable under sums of bounded predictable processes,
+and is stable under pointwise limits of uniformly bounded predictable processes. Then `p` holds for
+every bounded predictable process. -/
+theorem induction_of_norm_le (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
+    (add : ∀ ⦃V₁ V₂ : ι → Ω → E⦄, IsStronglyPredictable 𝓕 V₁ → IsStronglyPredictable 𝓕 V₂ →
+      (∃ C, ∀ t ω, ‖V₁ t ω‖ ≤ C) → (∃ C, ∀ t ω, ‖V₂ t ω‖ ≤ C) → p V₁ → p V₂ → p (V₁ + V₂))
+    (lim : ∀ ⦃V' : ℕ → ι → Ω → E⦄ ⦃V : ι → Ω → E⦄ ⦃C : ℝ⦄,
+      (∀ n, IsStronglyPredictable 𝓕 (V' n)) → (∀ n t ω, ‖V' n t ω‖ ≤ C) →
+      (∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) → (∀ n, p (V' n)) → p V)
     (hV : IsStronglyPredictable 𝓕 V) {C : ℝ} (h_le : ∀ t ω, ‖V t ω‖ ≤ C) :
     p V := by
   -- simple functions for the predictable `σ`-algebra
@@ -206,13 +214,13 @@ private lemma induction_bounded (simple : ∀ V : SimpleProcess E 𝓕, p ⇑V)
       ext q
       simp [SimpleFunc.coe_piecewise, piecewise, indicator]
     | @add f g _ hf hg =>
-      have h_int (g : SimpleFunc (ι × Ω) E) : IsControlIntegrable 𝓕 A (curry ⇑g) := by
+      have h_bdd (g : SimpleFunc (ι × Ω) E) : ∃ C, ∀ t ω, ‖curry ⇑g t ω‖ ≤ C := by
         obtain ⟨C, hC⟩ := g.exists_forall_norm_le
-        exact of_bound g.stronglyMeasurable fun t ω ↦ hC (t, ω)
-      exact add (h_int f) (h_int g) hf hg
+        exact ⟨C, fun t ω ↦ hC (t, ω)⟩
+      exact add f.stronglyMeasurable g.stronglyMeasurable (h_bdd f) (h_bdd g) hf hg
   have hC : ∀ t ω, ‖V t ω‖ ≤ max C 0 := fun t ω ↦ (h_le t ω).trans (le_max_left _ _)
-  refine lim (V' := fun n ↦ curry ⇑(hV.approxBounded (max C 0) n)) (Φ := fun _ _ ↦ max C 0)
-    (fun n ↦ (hV.approxBounded (max C 0) n).stronglyMeasurable) (const _)
+  refine lim (V' := fun n ↦ curry ⇑(hV.approxBounded (max C 0) n)) (C := max C 0)
+    (fun n ↦ (hV.approxBounded (max C 0) n).stronglyMeasurable)
     (fun n t ω ↦ hV.norm_approxBounded_le (le_max_right _ _) n (t, ω))
     (fun t ω ↦ hV.tendsto_approxBounded_of_norm_le (x := (t, ω)) (hC t ω))
     fun n ↦ h_simple _
@@ -245,8 +253,11 @@ theorem induction
     rw [indicator_of_mem]
     · rfl
     · exact hn.trans (Nat.cast_le.2 hm)
-  · refine induction_bounded simple add lim (hV_pred.indicator (h_meas n)) (C := n)
-      fun t ω ↦ ?_
+  · refine induction_of_norm_le simple
+      (fun V₁ V₂ h₁ h₂ ⟨C₁, hC₁⟩ ⟨C₂, hC₂⟩ hp₁ hp₂ ↦
+        add (of_bound h₁ hC₁) (of_bound h₂ hC₂) hp₁ hp₂)
+      (fun V' V C hV' hC h_lim hp ↦ lim (Φ := fun _ _ ↦ C) hV' (const C) hC h_lim hp)
+      (hV_pred.indicator (h_meas n)) (C := n) fun t ω ↦ ?_
     simp only [curry_apply, indicator]
     split_ifs with h
     · exact h

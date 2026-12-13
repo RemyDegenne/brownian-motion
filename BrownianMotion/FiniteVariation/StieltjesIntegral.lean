@@ -42,7 +42,7 @@ and the integral is `∑_{0 < k ≤ n} B (v k) (f k - f (k - 1))`.
 * `norm_stieltjesIntegral_le`: `‖∫ B (v, df)‖ ≤ ‖B‖ ∫ ‖v‖ d|df|`.
 * `tendsto_stieltjesIntegral_of_dominated_convergence`,
   `tendstoUniformlyOn_stieltjesIntegral_of_dominated_convergence`: dominated convergence, pointwise
-  and uniformly on `Iic T`.
+  and uniformly on `Iic T`; `tendsto_stieltjesIntegral_of_norm_le`: bounded convergence.
 * `isCadlag_stieltjesIntegral`, `locallyBoundedVariationOn_stieltjesIntegral`,
   `eVariationOn_stieltjesIntegral_Icc_le`: the integral is càdlàg with locally bounded variation,
   and its variation on `[a, b]` is at most `‖B‖ ∫_{(a, b]} ‖v‖ d|df|`.
@@ -335,6 +335,11 @@ noncomputable def stieltjesIntegral (B : E →L[ℝ] F →L[ℝ] G) (v : ι → 
 @[simp] lemma stieltjesIntegral_zero_left : stieltjesIntegral B (0 : ι → E) f t = 0 := by
   simp [stieltjesIntegral]
 
+/-- The Stieltjes integral up to time `t` only depends on the integrand on `(⊥, t]`. -/
+lemma stieltjesIntegral_congr (h : ∀ s ∈ Ioc ⊥ t, v s = w s) :
+    stieltjesIntegral B v f t = stieltjesIntegral B w f t :=
+  VectorMeasure.setIntegral_congr_fun h
+
 lemma stieltjesIntegral_add (hv : (stieltjesMeasureIic f t).Integrable v)
     (hw : (stieltjesMeasureIic f t).Integrable w) :
     stieltjesIntegral B (v + w) f t = stieltjesIntegral B v f t + stieltjesIntegral B w f t :=
@@ -471,6 +476,32 @@ lemma tendsto_stieltjesIntegral_of_dominated_convergence {V : ℕ → ι → E} 
     Tendsto (fun n ↦ stieltjesIntegral B (V n) f t) atTop (𝓝 (stieltjesIntegral B v f t)) := by
   simp_rw [stieltjesIntegral_eq_integral hf hf_rc]
   exact tendsto_integral_of_dominated_convergence bound hV_meas h_bound h_le h_lim
+
+omit [NormedSpace ℝ F] in
+/-- The total variation of the Stieltjes measure of `f` on `Iic t` is carried by `(⊥, t]`. -/
+lemma ae_mem_Ioc_variation_stieltjesMeasureIic :
+    ∀ᵐ s ∂(stieltjesMeasureIic f t).variation, s ∈ Ioc ⊥ t :=
+  (measure_eq_zero_iff_ae_notMem.1 (variation_stieltjesMeasureIic_compl_Ioc_bot hf hf_rc)).mono
+    fun _ hs ↦ not_not.1 hs
+
+omit [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- A strongly measurable function which is bounded on `(⊥, t]` is integrable with respect to the
+Stieltjes measure of `f` on `Iic t`. -/
+lemma integrable_stieltjesMeasureIic_of_norm_le (hv : StronglyMeasurable v) {K : ℝ}
+    (hK : ∀ s ∈ Ioc ⊥ t, ‖v s‖ ≤ K) :
+    (stieltjesMeasureIic f t).Integrable v :=
+  Integrable.of_bound hv.aestronglyMeasurable K
+    ((ae_mem_Ioc_variation_stieltjesMeasureIic hf hf_rc).mono hK)
+
+/-- **Bounded convergence theorem** for the Stieltjes integral. -/
+lemma tendsto_stieltjesIntegral_of_norm_le {V : ℕ → ι → E} (hV : ∀ n, StronglyMeasurable (V n))
+    {K : ℝ} (hK : ∀ n, ∀ s ∈ Ioc ⊥ t, ‖V n s‖ ≤ K)
+    (h_lim : ∀ s ∈ Ioc ⊥ t, Tendsto (fun n ↦ V n s) atTop (𝓝 (v s))) :
+    Tendsto (fun n ↦ stieltjesIntegral B (V n) f t) atTop (𝓝 (stieltjesIntegral B v f t)) :=
+  tendsto_stieltjesIntegral_of_dominated_convergence hf hf_rc (fun _ ↦ K)
+    (fun n ↦ (hV n).aestronglyMeasurable) (integrable_const K)
+    (fun n ↦ (ae_mem_Ioc_variation_stieltjesMeasureIic hf hf_rc).mono (hK n))
+    ((ae_mem_Ioc_variation_stieltjesMeasureIic hf hf_rc).mono h_lim)
 
 /-- The Stieltjes integral of `v` against `f` stopped at `a` is the Stieltjes integral against `f`
 stopped at time `a`. -/

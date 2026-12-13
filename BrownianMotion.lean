@@ -139,6 +139,7 @@ public import BrownianMotion.Semimartingale.Canonical
 public import BrownianMotion.Semimartingale.QuasimartingaleSemimartingale
 public import BrownianMotion.Semimartingale.Special
 public import BrownianMotion.Semimartingale.Stability
+public import BrownianMotion.SemimartingaleIntegral.Bracket
 public import BrownianMotion.SemimartingaleIntegral.ChangeOfMeasure
 public import BrownianMotion.SemimartingaleIntegral.Characterization
 public import BrownianMotion.SemimartingaleIntegral.ControlClass

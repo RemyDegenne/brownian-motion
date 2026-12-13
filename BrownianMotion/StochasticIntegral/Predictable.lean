@@ -516,3 +516,11 @@ lemma predictable_le_prod {T : Type*} [LinearOrder T] [TopologicalSpace T] [Orde
   · exact measurableSet_Ioi.prod (𝓕.le _ _ hA)
 
 end MeasureTheory.Filtration
+
+/-- The paths of a predictable process are strongly measurable. -/
+lemma MeasureTheory.IsStronglyPredictable.stronglyMeasurable_apply_right {T Ω E : Type*}
+    [LinearOrder T] [TopologicalSpace T] [OrderBot T] [OrderTopology T] [MeasurableSpace T]
+    [BorelSpace T] [TopologicalSpace E] {m : MeasurableSpace Ω} {𝓕 : Filtration T m}
+    {X : T → Ω → E} (hX : IsStronglyPredictable 𝓕 X) (ω : Ω) :
+    StronglyMeasurable (X · ω) :=
+  (hX.mono 𝓕.predictable_le_prod).of_uncurry_right
