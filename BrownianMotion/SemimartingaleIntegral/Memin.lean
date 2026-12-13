@@ -80,11 +80,10 @@ variable {ι Ω G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 section Boundedness
 
-omit [Approximable 𝓕 P] in
 /-- **Boundedness of the integrals against a semimartingale**: for every `T` and `δ > 0` there is
 `a < ∞` such that `P(sup_{t ≤ T} ‖(∫ K dZ)_t‖ ≥ a) ≤ δ` for every predictable real process `K`
 with `|K| ≤ 1`. This follows from the inequality of Lenglart type
@@ -255,7 +254,7 @@ lemma CauchyEmery.tendsto_measure_iSup_sub {Y : ℕ → ι → Ω → G} (h : Ca
   abel
 
 omit [MeasurableSpace ι] [BorelSpace ι] [InnerProductSpace ℝ G] [CompleteSpace G]
-  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- A sequence of processes which is Cauchy for the convergence uniformly on compacts in
 probability has a subsequence which is almost surely uniformly Cauchy on every `Iic T`. -/
 lemma exists_subseq_ae_uniformCauchySeqOn {Z : ℕ → ι → Ω → G}
@@ -403,7 +402,6 @@ lemma CauchyEmery.ae_finite_setOf_one_lt_abs_mul_jump (hX : IsSemimartingale X �
   rw [h_eq, jump_sub (((hY (φ k)).isCadlag ω).tendsto_nhdsLT s) ⟨_, tendsto_const_nhds⟩,
     jump_const, sub_zero, h2 (φ k) s]
 
-omit [Approximable 𝓕 P] in
 /-- **Removing the large jumps**: if almost surely the jumps `V ΔX` of absolute value larger than
 `1` are finitely many on compacts, there is an adapted process `J` with finite variation and càdlàg
 paths, vanishing at `⊥`, against which `V` is integrable along every path, such that almost surely
@@ -658,7 +656,7 @@ private lemma ae_stochIntegral_eq_add_add (hX : IsSemimartingale X 𝓕 P) {J M 
     h_FV hJ_ad hJ_fv, hL_eq] with ω h1 h2 h3 h4 h5 h6 h7 t
   rw [h1 t, h2 t, h3 t, h4 t, h5 t, h6 t, h7 t]
 
-omit [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+omit [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- If `∫ K₀ dA = |A|` along almost every path, then `∫ K₀ |V'| dA = ∫ |V'| d|A|`, for a bounded
 predictable process `V'`. -/
 private lemma ae_stieltjesIntegralProcess_mul_abs_eq {A K₀ V' : ι → Ω → ℝ}
@@ -700,7 +698,6 @@ private lemma ae_stieltjesIntegralProcess_mul_abs_eq {A K₀ V' : ι → Ω → 
             (le_max_right _ _)
       _ = max c 0 := mul_one _
 
-omit [Approximable 𝓕 P] in
 /-- **Domination of `∫ |V'| d|A|`** (Mémin), for a bounded predictable `V'` with `Z = ∫ V' dX`,
 along a decomposition `X - J = (X - J)_⊥ + M + A` with `A` predictable and `|V' Δ(X - J)| ≤ 1`, `K₀`
 being a predictable sign with `∫ K₀ dA = |A|`. For `K = ± K₀` with the sign of `V'`,

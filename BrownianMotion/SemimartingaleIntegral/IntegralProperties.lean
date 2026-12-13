@@ -29,6 +29,14 @@ values and of the integrator, associativity and dominated convergence for scalar
   `∫ B (V, dX^τ) = (∫ B (V, dX))^τ`.
 * `ProbabilityTheory.IsSemimartIntegrable.congr_right`: the integral depends only on the increments
   of the integrator, up to indistinguishability.
+* `ProbabilityTheory.IsSemimartIntegrable.congr_of_bot_lt`: the value of the integrand at `⊥` plays
+  no role.
+* `ProbabilityTheory.IsSemimartIntegrable.ae_stoppedProcess_congr_left`,
+  `ProbabilityTheory.IsSemimartIntegrable.ae_stoppedProcess_congr_right`: locality: the integral up
+  to a stopping time `τ` depends only on the integrand and the integrator up to `τ`.
+* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_of_ite_le`: `L(X)` is local, with
+  `ProbabilityTheory.TendstoEmery.of_stoppedProcess`: the convergence in the Émery topology is
+  local.
 * `ProbabilityTheory.IsSemimartIntegrable.add_right`,
   `ProbabilityTheory.IsSemimartIntegrable.smul_right`: linearity in the integrator.
 * `ProbabilityTheory.IsSemimartIntegrable.compL_comp`: `∫ (M ∘ B) (V, dX) = M (∫ B (V, dX))` for a
@@ -47,11 +55,15 @@ values and of the integrator, associativity and dominated convergence for scalar
   `ProbabilityTheory.CauchyEmery.continuousLinearMap_comp`,
   `ProbabilityTheory.TendstoEmery.stoppedProcess`: continuous linear maps and stopping preserve the
   convergence in the Émery topology.
+* `ProbabilityTheory.IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral_iff_bilin`:
+  **associativity**: for `V ∈ L(X)` and a predictable process `W`, `W ∈ L(∫ B (V, dX))` for `B₁` if
+  and only if `B₃ (W, V) ∈ L(X)` for `B₄`, where `B₁ w (B v x) = B₄ (B₃ w v) x`, and then
+  `∫ B₁ (W, d(∫ B (V, dX))) = ∫ B₄ (B₃ (W, V), dX)`.
 * `ProbabilityTheory.IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral_iff`,
   `ProbabilityTheory.IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral`,
-  `ProbabilityTheory.IsSemimartIntegrable.smul_of_isSemimartIntegrable`: **associativity**: for
-  `V ∈ L(X)` and a predictable real process `K`, `K ∈ L(∫ B (V, dX))` if and only if `K V ∈ L(X)`,
-  and then `∫ K d(∫ B (V, dX)) = ∫ B (K V, dX)`.
+  `ProbabilityTheory.IsSemimartIntegrable.smul_of_isSemimartIntegrable`: the case of a real
+  multiplier `K`: `K ∈ L(∫ B (V, dX))` if and only if `K V ∈ L(X)`, and then
+  `∫ K d(∫ B (V, dX)) = ∫ B (K V, dX)`.
 * `ProbabilityTheory.IsSemimartIntegrable.tendstoEmery_semimartIntegral_smul`: dominated
   convergence for scalar multipliers.
 
@@ -80,7 +92,7 @@ variable {ι Ω E F F' G G' : Type*} [ConditionallyCompleteLinearOrderBot ι] [T
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   [NormedAddCommGroup G'] [InnerProductSpace ℝ G'] [CompleteSpace G']
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {X X₁ X₂ : ι → Ω → F} {V : ι → Ω → E}
 
 /-! ### Comparison with the Stieltjes integral and the integral against martingales -/
@@ -253,7 +265,7 @@ theorem IsSemimartIntegrable.stoppedProcess (hX : IsSemimartingale X 𝓕 P)
 
 end Stopping
 
-/-! ### The integrator -/
+/-! ### Indistinguishable integrators -/
 
 /-- **The integral depends only on the increments of the integrator**: if `X' - X'_⊥` and
 `X - X_⊥` are indistinguishable, `L(X') = L(X)` and the integrals are indistinguishable. -/
@@ -281,6 +293,191 @@ theorem IsSemimartIntegrable.congr_right {X' : ι → Ω → F}
   exact ⟨hint, by
     filter_upwards [hint.ae_eq_of_tendstoEmery hY hY_eq' isSemimartingale_semimartIntegral hT]
       with ω hω t using (hω t).symm⟩
+
+/-! ### Locality -/
+
+section Locality
+
+variable {X' : ι → Ω → F} {V' : ι → Ω → E} {τ : Ω → WithTop ι}
+
+/-- **The value of the integrand at `⊥` plays no role**: a predictable process `V'` equal to
+`V ∈ L(X)` after `⊥` is in `L(X)`, with the same integral. -/
+theorem IsSemimartIntegrable.congr_of_bot_lt (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsSemimartIntegrable B V X 𝓕 P) (hV' : IsStronglyPredictable 𝓕 V')
+    (hVV' : ∀ t, ⊥ < t → ∀ ω, V' t ω = V t ω) :
+    IsSemimartIntegrable B V' X 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, (V' ●[B; 𝓕, P] X) t ω = (V ●[B; 𝓕, P] X) t ω := by
+  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_stochIntegral_ite (B := B)
+    hV.isStronglyPredictable
+  have hY_eq' (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Y n t ω
+      = stochIntegral B (fun t ω ↦ if ‖V' t ω‖ ≤ n then V' t ω else 0) X 𝓕 P t ω := by
+    have hint := hX.isStochIntegrable_of_bddAbove (B := B)
+      (hV.isStronglyPredictable.ite_norm_le n)
+      fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ norm_ite_norm_le_le n.cast_nonneg⟩
+    filter_upwards [hY_eq n, (stochIntegral_congr_of_bot_lt hX.isRightContinuous
+      hX.stronglyMeasurable hint (hV'.ite_norm_le n) fun t ht ω ↦ by
+        simp only [hVV' t ht ω]).2] with ω h₁ h₂ t
+    rw [h₁ t, h₂ t]
+  have hT := hV.tendstoEmery hY hY_eq
+  have hint := IsSemimartIntegrable.of_tendstoEmery hV' hY hY_eq'
+    isSemimartingale_semimartIntegral hT
+  exact ⟨hint, by
+    filter_upwards [hint.ae_eq_of_tendstoEmery hY hY_eq' isSemimartingale_semimartIntegral hT]
+      with ω hω t using (hω t).symm⟩
+
+/-- **Locality in the integrand**: the integrals of `V, V' ∈ L(X)` agree up to a stopping time `τ`
+if `V` and `V'` agree on `[[⊥, τ]]`. -/
+theorem IsSemimartIntegrable.ae_stoppedProcess_congr_left (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsSemimartIntegrable B V X 𝓕 P) (hV' : IsSemimartIntegrable B V' X 𝓕 P)
+    (hτ : IsStoppingTime 𝓕 τ) (h : ∀ (t : ι) ω, (t : WithTop ι) ≤ τ ω → V t ω = V' t ω) :
+    ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stoppedProcess (V ●[B; 𝓕, P] X) τ t ω
+      = MeasureTheory.stoppedProcess (V' ●[B; 𝓕, P] X) τ t ω := by
+  have h_eq : (fun (t : ι) ω ↦ if (t : WithTop ι) ≤ τ ω then V t ω else 0)
+      = fun (t : ι) ω ↦ if (t : WithTop ι) ≤ τ ω then V' t ω else 0 := by
+    ext t ω
+    split_ifs with ht
+    · exact h t ω ht
+    · rfl
+  filter_upwards [(hV.ite_le hX hτ).2, (hV'.ite_le hX hτ).2] with ω h₁ h₂ t
+  rw [h₁ t, h₂ t, h_eq]
+
+/-- **Locality in the integrator**: the integrals of `V ∈ L(X) ∩ L(X')` against `X` and `X'` agree
+up to a stopping time `τ` if `X^τ` and `X'^τ` are indistinguishable. -/
+theorem IsSemimartIntegrable.ae_stoppedProcess_congr_right (hX : IsSemimartingale X 𝓕 P)
+    (hX' : IsSemimartingale X' 𝓕 P) (hV : IsSemimartIntegrable B V X 𝓕 P)
+    (hV' : IsSemimartIntegrable B V X' 𝓕 P) (hτ : IsStoppingTime 𝓕 τ)
+    (h : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stoppedProcess X τ t ω
+      = MeasureTheory.stoppedProcess X' τ t ω) :
+    ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stoppedProcess (V ●[B; 𝓕, P] X) τ t ω
+      = MeasureTheory.stoppedProcess (V ●[B; 𝓕, P] X') τ t ω := by
+  obtain ⟨hVτ, h₁⟩ := hV.stoppedProcess hX hτ
+  obtain ⟨-, h₂⟩ := hV'.stoppedProcess hX' hτ
+  obtain ⟨-, h₃⟩ := hVτ.congr_right (hX.stoppedProcess hτ) (hX'.stoppedProcess hτ) (by
+    filter_upwards [h] with ω hω t
+    rw [hω t, hω ⊥])
+  filter_upwards [h₁, h₂, h₃] with ω e₁ e₂ e₃ t
+  rw [← e₁ t, ← e₂ t, e₃ t]
+
+omit [CompleteSpace F] in
+/-- **The convergence in the Émery topology is local**: if `(Y n)^{τ k} → Z^{τ k}` in the Émery
+topology for every `k`, along a localizing sequence `τ`, then `Y n → Z`. Up to time `T`, the
+integrals against `Y n - Z` and against its stopped processes agree on `{T < τ k}`, and
+`P(τ k ≤ T) → 0`. -/
+lemma TendstoEmery.of_stoppedProcess {Y : ℕ → ι → Ω → G} {Z : ι → Ω → G}
+    (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P) (hZ : IsSemimartingale Z 𝓕 P)
+    {σ : ℕ → Ω → WithTop ι} (hσ : IsLocalizingSequence 𝓕 σ P)
+    (h : ∀ k, TendstoEmery 𝓕 P (fun n ↦ MeasureTheory.stoppedProcess (Y n) (σ k))
+      (MeasureTheory.stoppedProcess Z (σ k))) :
+    TendstoEmery 𝓕 P Y Z := by
+  have h_bot (W : ι → Ω → G) (k : ℕ) : MeasureTheory.stoppedProcess W (σ k) ⊥ = W ⊥ := by
+    ext ω
+    rw [MeasureTheory.stoppedProcess, min_eq_left (by simp), WithTop.untopA_coe]
+  refine ⟨by simpa only [h_bot] using (h 0).1, fun T ε hε ↦ ?_⟩
+  refine ENNReal.tendsto_nhds_zero.2 fun δ hδ ↦ ?_
+  have hδ2 : 0 < δ / 2 := ENNReal.half_pos hδ.ne'
+  -- `P(σ k ≤ T) ≤ δ / 2`
+  obtain ⟨k, hk⟩ := (ENNReal.tendsto_atTop_zero.1 (hσ.tendsto_measure_le T)) (δ / 2) hδ2
+  filter_upwards [ENNReal.tendsto_nhds_zero.1 ((h k).2 T ε hε) (δ / 2) hδ2] with n hn
+  refine (iSup₂_le fun K hK ↦ iSup_le fun hK_le ↦ ?_).trans
+    ((add_le_add hn (hk k le_rfl)).trans (ENNReal.add_halves δ).le)
+  have hD : IsSemimartingale (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P := (hY n).sub hZ
+  have hK_int := hD.isStochIntegrable_of_bddAbove (B := ContinuousLinearMap.lsmul ℝ ℝ) hK
+    fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK_le s ω)⟩
+  have h₁ := (hD.ae_stochIntegral_stoppedProcess hK_int (hσ.isStoppingTime k)).2
+  -- up to time `T`, the two integrals agree on `{T < σ k}`
+  refine (measure_mono_ae ?_).trans ((measure_union_le _ {ω | σ k ω ≤ T}).trans
+    (add_le_add (le_iSup₂_of_le K hK (le_iSup_of_le hK_le le_rfl)) le_rfl))
+  filter_upwards [h₁] with ω hω hmem
+  by_cases hσω : σ k ω ≤ T
+  · exact Or.inr hσω
+  refine Or.inl (le_trans hmem (iSup₂_mono fun t ht ↦ le_of_eq ?_))
+  have hω' := hω t
+  rw [MeasureTheory.stoppedProcess, min_eq_left ((WithTop.coe_le_coe.2 ht).trans
+    (not_le.1 hσω).le), WithTop.untopA_coe] at hω'
+  rw [← hω']
+  rfl
+
+/-- **`L(X)` is local**: a predictable process `V` such that `1_{[[⊥, σ k]]} V ∈ L(X)` for a
+localizing sequence `σ` is in `L(X)`. The integrals of the processes `1_{[[⊥, σ k]]} V` glue into a
+semimartingale `Z`, and the integrals of the truncations of `V`, stopped at `σ k`, converge to
+`Z^{σ k}` in the Émery topology (`TendstoEmery.of_stoppedProcess`). -/
+theorem IsSemimartingale.isSemimartIntegrable_of_ite_le (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsStronglyPredictable 𝓕 V) {σ : ℕ → Ω → WithTop ι} (hσ : IsLocalizingSequence 𝓕 σ P)
+    (h : ∀ k, IsSemimartIntegrable B
+      (fun (t : ι) ω ↦ if (t : WithTop ι) ≤ σ k ω then V t ω else 0) X 𝓕 P) :
+    IsSemimartIntegrable B V X 𝓕 P := by
+  set W : ℕ → ι → Ω → E := fun k (t : ι) ω ↦ if (t : WithTop ι) ≤ σ k ω then V t ω else 0
+    with hW_def
+  set Xk : ℕ → ι → Ω → G := fun k ↦ W k ●[B; 𝓕, P] X with hXk_def
+  have hXk (k : ℕ) : IsSemimartingale (Xk k) 𝓕 P := isSemimartingale_semimartIntegral
+  -- `(Xk m)^{σ k} = Xk k` for `k ≤ m`
+  have h_stop (k m : ℕ) (hkm : k ≤ m) :
+      ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stoppedProcess (Xk m) (σ k) t ω = Xk k t ω := by
+    obtain ⟨hint, hs⟩ := (h m).ite_le hX (hσ.isStoppingTime k)
+    obtain ⟨-, hc⟩ := hint.congr hX (h k).isStronglyPredictable (by
+      filter_upwards [hσ.mono] with ω hω t
+      by_cases h₁ : (t : WithTop ι) ≤ σ k ω
+      · simp [h₁, h₁.trans (hω hkm)]
+      · simp [h₁])
+    filter_upwards [hs, hc] with ω h₁ h₂ t
+    rw [h₁ t, ← h₂ t]
+  -- compatibility of the integrals `Xk k`
+  have h_cons (k m : ℕ) (hkm : k ≤ m) :
+      ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stopIndicator (σ k) (Xk m) t ω = Xk k t ω := by
+    filter_upwards [h_stop k m hkm, h_stop k k le_rfl] with ω h₁ h₂ t
+    rw [stopIndicator_apply]
+    split_ifs with hσω
+    · exact h₁ t
+    · rw [← h₂ t, MeasureTheory.stoppedProcess, not_lt.1 hσω |>.antisymm bot_le, min_eq_right
+        (by simp), ← WithTop.coe_bot, WithTop.untopA_coe]
+      simp only [hXk_def, semimartIntegral_bot, Pi.zero_apply]
+  -- the glued process `Z`
+  obtain ⟨Z, hZ_ad, hZ_cadlag, hZ⟩ := exists_stopIndicator_eq_of_compatible hσ.tendsto_top
+    (fun k ↦ (hXk k).stronglyAdapted) (fun k ↦ (hXk k).isCadlag) h_cons
+  have hZs : IsSemimartingale Z 𝓕 P := by
+    refine isSemimartingale_of_locally hZ_ad hZ_cadlag ⟨σ, hσ, fun k ↦ ?_⟩
+    simp only [stoppedProcess_indicator_eq_stopIndicator]
+    exact (hXk k).of_indistinguishable (stronglyAdapted_stopIndicator hZ_ad
+      (fun ω ↦ (hZ_cadlag ω).isRightContinuous) (hσ.isStoppingTime k))
+      (isCadlag_stopIndicator hZ_cadlag (hσ.isStoppingTime k)) (hZ k)
+  have hZ_bot : ∀ᵐ ω ∂P, Z ⊥ ω = 0 := by
+    filter_upwards [hσ.tendsto_top, ae_all_iff.2 hZ] with ω hω hZω
+    obtain ⟨k, hk⟩ := (hω.eventually (lt_mem_nhds (WithTop.coe_lt_top (⊥ : ι)))).exists
+    have := hZω k ⊥
+    rw [stopIndicator_apply_of_lt hk] at this
+    simpa only [hXk_def, semimartIntegral_bot, Pi.zero_apply] using this
+  have hZ_stop (k : ℕ) : ∀ᵐ ω ∂P, ∀ t, Xk k t ω = MeasureTheory.stoppedProcess Z (σ k) t ω := by
+    filter_upwards [hZ k, hZ_bot] with ω h₁ h₂ t
+    rw [← h₁ t, stopIndicator_apply]
+    split_ifs with hσω
+    · rfl
+    · rw [MeasureTheory.stoppedProcess, not_lt.1 hσω |>.antisymm bot_le, min_eq_right (by simp),
+        ← WithTop.coe_bot, WithTop.untopA_coe, h₂]
+  -- the integrals of the truncations, stopped at `σ k`, converge to `Z^{σ k}`
+  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_stochIntegral_ite (B := B) hV
+  refine IsSemimartIntegrable.of_tendstoEmery hV hY hY_eq hZs
+    (TendstoEmery.of_stoppedProcess hY hZs hσ fun k ↦ ?_)
+  have hYk (n : ℕ) := (hY n).stoppedProcess (hσ.isStoppingTime k)
+  have hYk_eq (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stoppedProcess (Y n) (σ k) t ω
+      = stochIntegral B (fun t ω ↦ if ‖W k t ω‖ ≤ n then W k t ω else 0) X 𝓕 P t ω := by
+    have htr : (fun t ω ↦ if ‖W k t ω‖ ≤ n then W k t ω else 0)
+        = fun (t : ι) ω ↦ if (t : WithTop ι) ≤ σ k ω
+          then (if ‖V t ω‖ ≤ n then V t ω else 0) else 0 := by
+      ext t ω
+      simp only [hW_def]
+      split_ifs <;> simp_all
+    have hint := hX.isStochIntegrable_of_bddAbove (B := B) (hV.ite_norm_le n)
+      fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ norm_ite_norm_le_le n.cast_nonneg⟩
+    filter_upwards [hY_eq n, hX.ae_stoppedProcess_stochIntegral hint (hσ.isStoppingTime k)]
+      with ω h₁ h₂ t
+    rw [htr, ← h₂ t]
+    simp only [MeasureTheory.stoppedProcess, h₁]
+  exact ((h k).tendstoEmery hYk hYk_eq).congr_ae hYk (hZs.stoppedProcess (hσ.isStoppingTime k))
+    (fun n ↦ ae_of_all _ fun ω t ↦ rfl) (hZ_stop k)
+
+end Locality
+
+/-! ### Linearity in the integrator -/
 
 /-- **Linearity in the integrator**: a process `V ∈ L(X₁) ∩ L(X₂)` is in `L(X₁ + X₂)`, and
 `∫ B (V, d(X₁ + X₂)) = ∫ B (V, dX₁) + ∫ B (V, dX₂)`, up to indistinguishability. -/
@@ -663,144 +860,180 @@ end ContinuousLinearMap
 
 section Associativity
 
+variable {E' J I : Type*} [NormedAddCommGroup E'] [NormedSpace ℝ E'] [NormedAddCommGroup J]
+  [NormedSpace ℝ J] [NormedAddCommGroup I] [InnerProductSpace ℝ I] [CompleteSpace I]
+  {B₁ : E' →L[ℝ] G →L[ℝ] I} {B₃ : E' →L[ℝ] E →L[ℝ] J} {B₄ : J →L[ℝ] F →L[ℝ] I}
+  {W : ι → Ω → E'}
+
+/-- **Associativity for bounded truncations**: for `V ∈ L(X)`, `W` predictable and
+`K = 1_{‖W‖ ≤ m, ‖V‖ ≤ m}`, `∫ B₁ (K W, d(∫ B (V, dX))) = ∫ B₄ (K B₃ (W, V), dX)`, where
+`B₁ w (B v x) = B₄ (B₃ w v) x`. -/
+lemma IsSemimartIntegrable.ae_stochIntegral_indicator_bilin (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsSemimartIntegrable B V X 𝓕 P) (hB : ∀ x y z, B₁ x (B y z) = B₄ (B₃ x y) z)
+    (hW : IsStronglyPredictable 𝓕 W) (m : ℕ) :
+    ∀ᵐ ω ∂P, ∀ t, stochIntegral B₁
+        (fun t ω ↦ (if ‖W t ω‖ ≤ m ∧ ‖V t ω‖ ≤ m then (1 : ℝ) else 0) • W t ω)
+        (V ●[B; 𝓕, P] X) 𝓕 P t ω
+      = stochIntegral B₄ (fun t ω ↦ (if ‖W t ω‖ ≤ m ∧ ‖V t ω‖ ≤ m then (1 : ℝ) else 0) •
+          B₃ (W t ω) (V t ω)) X 𝓕 P t ω := by
+  have hV_pred := hV.isStronglyPredictable
+  have hZ := isSemimartingale_semimartIntegral (B := B) (V := V) (X := X) (𝓕 := 𝓕) (P := P)
+  set K : ι → Ω → ℝ := fun t ω ↦ if ‖W t ω‖ ≤ m ∧ ‖V t ω‖ ≤ m then 1 else 0 with hK_def
+  have hK : IsStronglyPredictable 𝓕 K :=
+    StronglyMeasurable.ite ((measurableSet_le (StronglyMeasurable.norm hW).measurable
+      measurable_const).inter (measurableSet_le (StronglyMeasurable.norm hV_pred).measurable
+      measurable_const)) stronglyMeasurable_const stronglyMeasurable_const
+  have hK_le (t : ι) (ω : Ω) : |K t ω| ≤ 1 := by
+    simp only [hK_def]
+    split_ifs <;> simp
+  have hKW_le (t : ι) (ω : Ω) : ‖K t ω • W t ω‖ ≤ m := by
+    simp only [hK_def]
+    split_ifs with h
+    · simpa using h.1
+    · simp
+  have hKV_le (t : ι) (ω : Ω) : ‖K t ω • V t ω‖ ≤ m := by
+    simp only [hK_def]
+    split_ifs with h
+    · simpa using h.2
+    · simp
+  have hK_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω‖) '' Iic t) :=
+    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK_le s ω)⟩
+  have hKW_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω • W s ω‖) '' Iic t) :=
+    ⟨m, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hKW_le s ω⟩
+  have hKV_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω • V s ω‖) '' Iic t) :=
+    ⟨m, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hKV_le s ω⟩
+  -- the semimartingale `S = ∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`
+  set S := (fun t ω ↦ K t ω • V t ω) ●[B; 𝓕, P] X with hS_def
+  have hS : IsSemimartingale S 𝓕 P := isSemimartingale_semimartIntegral
+  have hS₁ := (hV.smul_left hX hK hK_le).2
+  have hS₂ := hX.semimartIntegral_eq_stochIntegral_of_bddAbove (B := B) (hK.smul hV_pred)
+    hKV_bdd
+  -- `∫ B₁ (K W, dS) = ∫ B₁ (K K W, d(∫ B (V, dX)))`
+  have hB' : ∀ (x : E') (y : ℝ) (z : G), B₁ x (ContinuousLinearMap.lsmul ℝ ℝ y z)
+      = B₁ ((ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] E' →L[ℝ] E').flip x y) z := by
+    intro x y z
+    simp [map_smul]
+  have a₁ := hZ.ae_stochIntegral_stochIntegral hB' hK hK_bdd hS.isRightContinuous
+    hS.stronglyMeasurable hS₁ (hK.smul hW) hKW_bdd
+  -- `∫ B₁ (K W, dS) = ∫ B₄ (B₃ (K W, K V), dX)`
+  have a₂ := hX.ae_stochIntegral_stochIntegral hB (hK.smul hV_pred) hKV_bdd
+    hS.isRightContinuous hS.stronglyMeasurable hS₂ (hK.smul hW) hKW_bdd
+  have e₁ : (fun s ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] E' →L[ℝ] E').flip
+      (K s ω • W s ω) (K s ω)) = fun s ω ↦ K s ω • W s ω := by
+    ext s ω
+    simp only [hK_def, ContinuousLinearMap.flip_apply, ContinuousLinearMap.lsmul_apply]
+    split_ifs <;> simp
+  have e₂ : (fun s ω ↦ B₃ (K s ω • W s ω) (K s ω • V s ω))
+      = fun s ω ↦ K s ω • B₃ (W s ω) (V s ω) := by
+    ext s ω
+    simp only [hK_def]
+    split_ifs <;> simp
+  rw [e₁] at a₁
+  rw [e₂] at a₂
+  filter_upwards [a₁, a₂] with ω h₁ h₂ t
+  rw [← h₁ t, h₂ t]
+
+/-- **Associativity of the integral for bilinear maps**: for `V ∈ L(X)` for `B` and a predictable
+process `W`, `W ∈ L(∫ B (V, dX))` for `B₁` if and only if `B₃ (W, V) ∈ L(X)` for `B₄`, where
+`B₁ w (B v x) = B₄ (B₃ w v) x`; the integrals `∫ B₁ (W, d(∫ B (V, dX)))` and `∫ B₄ (B₃ (W, V), dX)`
+then agree. For `K = 1_{‖W‖ ≤ m, ‖V‖ ≤ m}`, the integrals of the bounded processes `K W` and
+`K B₃ (W, V)` agree, and converge in the Émery topology. -/
+theorem IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral_iff_bilin
+    (hX : IsSemimartingale X 𝓕 P) (hV : IsSemimartIntegrable B V X 𝓕 P)
+    (hB : ∀ x y z, B₁ x (B y z) = B₄ (B₃ x y) z) (hW : IsStronglyPredictable 𝓕 W) :
+    (IsSemimartIntegrable B₁ W (V ●[B; 𝓕, P] X) 𝓕 P ↔
+      IsSemimartIntegrable B₄ (fun t ω ↦ B₃ (W t ω) (V t ω)) X 𝓕 P) ∧
+    (IsSemimartIntegrable B₁ W (V ●[B; 𝓕, P] X) 𝓕 P →
+      ∀ᵐ ω ∂P, ∀ t, (W ●[B₁; 𝓕, P] (V ●[B; 𝓕, P] X)) t ω
+        = ((fun t ω ↦ B₃ (W t ω) (V t ω)) ●[B₄; 𝓕, P] X) t ω) := by
+  have hV_pred := hV.isStronglyPredictable
+  have hZ := isSemimartingale_semimartIntegral (B := B) (V := V) (X := X) (𝓕 := 𝓕) (P := P)
+  set U : ι → Ω → J := fun t ω ↦ B₃ (W t ω) (V t ω) with hU_def
+  have hU : IsStronglyPredictable 𝓕 U := B₃.continuous₂.comp_stronglyMeasurable (hW.prodMk hV_pred)
+  -- the indicators `K m = 1_{‖W‖ ≤ m, ‖V‖ ≤ m}`
+  set K : ℕ → ι → Ω → ℝ := fun m t ω ↦ if ‖W t ω‖ ≤ m ∧ ‖V t ω‖ ≤ m then 1 else 0
+    with hK_def
+  have hK (m : ℕ) : IsStronglyPredictable 𝓕 (K m) :=
+    StronglyMeasurable.ite ((measurableSet_le (StronglyMeasurable.norm hW).measurable
+      measurable_const).inter (measurableSet_le (StronglyMeasurable.norm hV_pred).measurable
+      measurable_const)) stronglyMeasurable_const stronglyMeasurable_const
+  have hK_le (m : ℕ) (t : ι) (ω : Ω) : |K m t ω| ≤ 1 := by
+    simp only [hK_def]
+    split_ifs <;> simp
+  have hK_lim (t : ι) (ω : Ω) : Tendsto (fun m ↦ K m t ω) atTop (𝓝 1) := by
+    obtain ⟨N, hN⟩ := exists_nat_ge (max ‖W t ω‖ ‖V t ω‖)
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [eventually_ge_atTop N] with m hm
+    have h := hN.trans (Nat.cast_le.2 hm)
+    simp [hK_def, (le_max_left _ _).trans h, (le_max_right _ _).trans h]
+  have hKW_le (m : ℕ) (t : ι) (ω : Ω) : ‖K m t ω • W t ω‖ ≤ m := by
+    simp only [hK_def]
+    split_ifs with h
+    · simpa using h.1
+    · simp
+  have hKU_le (m : ℕ) (t : ι) (ω : Ω) : ‖K m t ω • U t ω‖ ≤ ‖B₃‖ * m * m := by
+    simp only [hK_def, hU_def]
+    split_ifs with h
+    · rw [one_smul]
+      have hB₃ : 0 ≤ ‖B₃‖ := by positivity
+      exact (B₃.le_opNorm₂ _ _).trans (mul_le_mul (mul_le_mul_of_nonneg_left h.1 hB₃)
+        h.2 (norm_nonneg _) (by positivity))
+    · simp only [zero_smul, norm_zero]
+      positivity
+  have h_step (m : ℕ) := hV.ae_stochIntegral_indicator_bilin hX hB hW m
+  -- semimartingale versions of the integrals of the truncations
+  choose Y hY hY_eq using fun m : ℕ ↦ hZ.exists_isSemimartingale_stochIntegral (B := B₁)
+    ((hK m).smul hW) (hKW_le m)
+  have hY_eq' (m : ℕ) : ∀ᵐ ω ∂P, ∀ t, Y m t ω
+      = stochIntegral B₄ (fun t ω ↦ K m t ω • U t ω) X 𝓕 P t ω := by
+    filter_upwards [hY_eq m, h_step m] with ω h₁ h₂ t
+    rw [h₁ t, h₂ t]
+  have h_dir₁ (hWZ : IsSemimartIntegrable B₁ W (V ●[B; 𝓕, P] X) 𝓕 P) :
+      IsSemimartIntegrable B₄ U X 𝓕 P ∧ ∀ᵐ ω ∂P, ∀ t, (U ●[B₄; 𝓕, P] X) t ω
+        = (W ●[B₁; 𝓕, P] (V ●[B; 𝓕, P] X)) t ω :=
+    hX.isSemimartIntegrable_of_tendstoEmery_smul hU hK hK_le hK_lim hKU_le hY hY_eq'
+      isSemimartingale_semimartIntegral (hWZ.tendstoEmery_smul hZ hK hK_le hK_lim hKW_le hY hY_eq)
+  refine ⟨⟨fun hWZ ↦ (h_dir₁ hWZ).1, fun hUX ↦ ?_⟩, fun hWZ ↦ ?_⟩
+  · exact (hZ.isSemimartIntegrable_of_tendstoEmery_smul hW hK hK_le hK_lim hKW_le hY hY_eq
+      isSemimartingale_semimartIntegral
+      (hUX.tendstoEmery_smul hX hK hK_le hK_lim hKU_le hY hY_eq')).1
+  · filter_upwards [(h_dir₁ hWZ).2] with ω hω t using (hω t).symm
+
+omit [CompleteSpace F] [CompleteSpace G] in
+/-- The scalar multiplication factors the real multipliers: `K • B (v, x) = B (K • v, x)`. -/
+private lemma lsmul_bilin_eq (x : ℝ) (y : E) (z : F) :
+    (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] G →L[ℝ] G) x (B y z)
+      = B ((ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] E →L[ℝ] E) x y) z := by
+  simp [map_smul]
+
 /-- **Associativity, integrability of the outer integrand**: for `V ∈ L(X)` and a predictable real
 process `K` with `K V ∈ L(X)`, `K ∈ L(∫ B (V, dX))` and `∫ K d(∫ B (V, dX)) = ∫ B (K V, dX)`, up
-to indistinguishability.
-
-The integrals of the truncations `K 1_{|K| ≤ n}` against `∫ B (V, dX)` are
-`∫ B (1_{|K| ≤ n} K V, dX) = ∫ 1_{|K| ≤ n} d(∫ B (K V, dX))`, which converge to `∫ B (K V, dX)` by
-dominated convergence. -/
+to indistinguishability. The case of real multipliers of
+`IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral_iff_bilin`. -/
 theorem IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral (hX : IsSemimartingale X 𝓕 P)
     (hV : IsSemimartIntegrable B V X 𝓕 P) {K : ι → Ω → ℝ} (hK : IsStronglyPredictable 𝓕 K)
     (hKV : IsSemimartIntegrable B (fun t ω ↦ K t ω • V t ω) X 𝓕 P) :
     IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) K (V ●[B; 𝓕, P] X) 𝓕 P ∧
       ∀ᵐ ω ∂P, ∀ t, (K ●[𝓕, P] (V ●[B; 𝓕, P] X)) t ω
         = ((fun t ω ↦ K t ω • V t ω) ●[B; 𝓕, P] X) t ω := by
-  have hJ' := isSemimartingale_semimartIntegral (B := B) (V := fun t ω ↦ K t ω • V t ω) (X := X)
-    (𝓕 := 𝓕) (P := P)
-  -- the indicators `1_{|K| ≤ n}`
-  set I : ℕ → ι → Ω → ℝ := fun n t ω ↦ if ‖K t ω‖ ≤ n then 1 else 0 with hI_def
-  have hI (n : ℕ) : IsStronglyPredictable 𝓕 (I n) :=
-    StronglyMeasurable.ite (measurableSet_le (StronglyMeasurable.norm hK).measurable
-      measurable_const) stronglyMeasurable_const stronglyMeasurable_const
-  have hI_le (n : ℕ) (t : ι) (ω : Ω) : |I n t ω| ≤ 1 := by
-    simp only [hI_def]
-    split_ifs <;> simp
-  have hI_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ I n t ω) atTop (𝓝 1) := by
-    obtain ⟨N, hN⟩ := exists_nat_ge ‖K t ω‖
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop N] with n hn
-    simp only [hI_def]
-    rw [ite_eq_left (hN.trans (Nat.cast_le.2 hn))]
-  have hIK (n : ℕ) : (fun t ω ↦ I n t ω * K t ω) = fun t ω ↦ if ‖K t ω‖ ≤ n then K t ω else 0 := by
-    ext t ω
-    simp only [hI_def]
-    split_ifs <;> simp
-  have hIK_le (n : ℕ) (t : ι) (ω : Ω) : |I n t ω * K t ω| ≤ n := by
-    rw [congrFun (congrFun (hIK n) t) ω]
-    split_ifs with h
-    · rwa [← Real.norm_eq_abs]
-    · simp
-  -- the integrals `W n = ∫ B (1_{|K| ≤ n} K V, dX)`
-  have hW_eq₁ (n : ℕ) := (hKV.smul_left hX (hI n) (hI_le n)).2
-  have hW_eq₂ (n : ℕ) : ∀ᵐ ω ∂P, ∀ t,
-      ((fun t ω ↦ I n t ω • (K t ω • V t ω)) ●[B; 𝓕, P] X) t ω
-        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
-          (fun t ω ↦ if ‖K t ω‖ ≤ n then K t ω else 0) (V ●[B; 𝓕, P] X) 𝓕 P t ω := by
-    have h := (hV.smul_left hX (K := fun t ω ↦ I n t ω * K t ω) ((hI n).mul hK)
-      (hIK_le n)).2
-    rw [hIK n] at h
-    have h_fun : (fun t ω ↦ (I n t ω * K t ω) • V t ω) = fun t ω ↦ I n t ω • (K t ω • V t ω) := by
-      ext t ω
-      exact mul_smul _ _ _
-    rwa [h_fun] at h
-  have h_lim := hJ'.tendstoEmery_stochIntegral_lsmul hI (isStronglyPredictable_const 𝓕 (1 : ℝ))
-    hI_le hI_lim (fun n ↦ isSemimartingale_semimartIntegral) hW_eq₁ hJ' (by
-      filter_upwards [hJ'.ae_stochIntegral_lsmul_one] with ω hω t
-      rw [hω t, semimartIntegral_bot, Pi.zero_apply, sub_zero])
-  have hint := IsSemimartIntegrable.of_tendstoEmery hK (fun n ↦ isSemimartingale_semimartIntegral)
-    hW_eq₂ hJ' h_lim
-  exact ⟨hint, by
-    filter_upwards [hint.ae_eq_of_tendstoEmery (fun n ↦ isSemimartingale_semimartIntegral) hW_eq₂
-      hJ' h_lim] with ω hω t using (hω t).symm⟩
+  have h := hV.isSemimartIntegrable_semimartIntegral_iff_bilin hX lsmul_bilin_eq hK
+  simp only [ContinuousLinearMap.lsmul_apply] at h
+  have hint := h.1.2 hKV
+  exact ⟨hint, h.2 hint⟩
 
 /-- **Associativity, integrability of the product**: for `V ∈ L(X)` and `K ∈ L(∫ B (V, dX))`,
-`K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`, up to indistinguishability.
-
-With `I n = 1_{|K| ≤ n, ‖V‖ ≤ n}`, `∫ B (I n K V, dX) = ∫ I n K d(∫ B (V, dX))
-= ∫ I n d(∫ K d(∫ B (V, dX)))`, which converge to `∫ K d(∫ B (V, dX))` by dominated
-convergence. -/
+`K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`, up to indistinguishability. The case of
+real multipliers of `IsSemimartIntegrable.isSemimartIntegrable_semimartIntegral_iff_bilin`. -/
 theorem IsSemimartIntegrable.smul_of_isSemimartIntegrable (hX : IsSemimartingale X 𝓕 P)
     (hV : IsSemimartIntegrable B V X 𝓕 P) {K : ι → Ω → ℝ}
     (hK : IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) K (V ●[B; 𝓕, P] X) 𝓕 P) :
     IsSemimartIntegrable B (fun t ω ↦ K t ω • V t ω) X 𝓕 P ∧
       ∀ᵐ ω ∂P, ∀ t, ((fun t ω ↦ K t ω • V t ω) ●[B; 𝓕, P] X) t ω
         = (K ●[𝓕, P] (V ●[B; 𝓕, P] X)) t ω := by
-  have hV_pred := hV.isStronglyPredictable
-  have hK_pred := hK.isStronglyPredictable
-  have hJ := isSemimartingale_semimartIntegral (B := B) (V := V) (X := X) (𝓕 := 𝓕) (P := P)
-  have hJ₂ := isSemimartingale_semimartIntegral (B := ContinuousLinearMap.lsmul ℝ ℝ) (V := K)
-    (X := V ●[B; 𝓕, P] X) (𝓕 := 𝓕) (P := P)
-  -- the indicators `1_{|K| ≤ n, ‖V‖ ≤ n}`
-  set I : ℕ → ι → Ω → ℝ := fun n t ω ↦ if ‖K t ω‖ ≤ n ∧ ‖V t ω‖ ≤ n then 1 else 0 with hI_def
-  have hI (n : ℕ) : IsStronglyPredictable 𝓕 (I n) :=
-    StronglyMeasurable.ite ((measurableSet_le (StronglyMeasurable.norm hK_pred).measurable
-      measurable_const).inter (measurableSet_le (StronglyMeasurable.norm hV_pred).measurable
-      measurable_const)) stronglyMeasurable_const stronglyMeasurable_const
-  have hI_le (n : ℕ) (t : ι) (ω : Ω) : |I n t ω| ≤ 1 := by
-    simp only [hI_def]
-    split_ifs <;> simp
-  have hI_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ I n t ω) atTop (𝓝 1) := by
-    obtain ⟨N, hN⟩ := exists_nat_ge (max ‖K t ω‖ ‖V t ω‖)
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop N] with n hn
-    have h' := hN.trans (Nat.cast_le.2 hn)
-    simp only [hI_def]
-    rw [ite_eq_left ⟨(le_max_left _ _).trans h', (le_max_right _ _).trans h'⟩]
-  have hIK_le (n : ℕ) (t : ι) (ω : Ω) : |I n t ω * K t ω| ≤ n := by
-    simp only [hI_def]
-    split_ifs with h
-    · rw [one_mul, ← Real.norm_eq_abs]
-      exact h.1
-    · simp
-  have hIKV (n : ℕ) (t : ι) (ω : Ω) : ‖I n t ω • (K t ω • V t ω)‖ ≤ n * n := by
-    simp only [hI_def]
-    split_ifs with h
-    · rw [one_smul, norm_smul]
-      exact mul_le_mul h.1 h.2 (norm_nonneg _) n.cast_nonneg
-    · simp only [zero_smul, norm_zero]
-      positivity
-  -- the integrals `Y n = ∫ I n K dJ`
-  have hY_eq₁ (n : ℕ) := (hK.smul_left hJ (hI n) (hI_le n)).2
-  have hY_eq₂ (n : ℕ) : ∀ᵐ ω ∂P, ∀ t,
-      ((fun t ω ↦ I n t ω • K t ω) ●[𝓕, P] (V ●[B; 𝓕, P] X)) t ω
-        = stochIntegral B (fun t ω ↦ I n t ω • (K t ω • V t ω)) X 𝓕 P t ω := by
-    have hIK_pred : IsStronglyPredictable 𝓕 (fun t ω ↦ I n t ω * K t ω) := (hI n).mul hK_pred
-    have e₂ := (hV.smul_left hX hIK_pred (hIK_le n)).2
-    have e₁ := hJ.semimartIntegral_eq_stochIntegral_of_bddAbove
-      (B := ContinuousLinearMap.lsmul ℝ ℝ) hIK_pred
-      fun ω t ↦ ⟨n, by
-        rintro _ ⟨s, _, rfl⟩
-        exact (Real.norm_eq_abs _).trans_le (hIK_le n s ω)⟩
-    have e₃ := hX.semimartIntegral_eq_stochIntegral_of_bddAbove (B := B)
-      (hIK_pred.smul hV_pred) fun ω t ↦ ⟨n * n, by
-        rintro _ ⟨s, _, rfl⟩
-        dsimp only
-        rw [mul_smul]
-        exact hIKV n s ω⟩
-    filter_upwards [e₁, e₂, e₃] with ω h₁ h₂ h₃ t
-    rw [show (fun t ω ↦ I n t ω • K t ω) = fun t ω ↦ I n t ω * K t ω from rfl, h₁ t, ← h₂ t,
-      h₃ t]
-    congr 1
-    ext s ω'
-    exact mul_smul _ _ _
-  -- dominated convergence
-  have h_lim := hJ₂.tendstoEmery_stochIntegral_lsmul hI (isStronglyPredictable_const 𝓕 (1 : ℝ))
-    hI_le hI_lim (fun n ↦ isSemimartingale_semimartIntegral) hY_eq₁ hJ₂ (by
-      filter_upwards [hJ₂.ae_stochIntegral_lsmul_one] with ω hω t
-      rw [hω t, semimartIntegral_bot, Pi.zero_apply, sub_zero])
-  exact hX.isSemimartIntegrable_of_tendstoEmery_smul (hK_pred.smul hV_pred) hI hI_le hI_lim hIKV
-    (fun n ↦ isSemimartingale_semimartIntegral) hY_eq₂ hJ₂ h_lim
+  have h := hV.isSemimartIntegrable_semimartIntegral_iff_bilin hX lsmul_bilin_eq
+    hK.isStronglyPredictable
+  simp only [ContinuousLinearMap.lsmul_apply] at h
+  exact ⟨h.1.1 hK, by filter_upwards [h.2 hK] with ω hω t using (hω t).symm⟩
 
 /-- **Associativity of the integral**: for `V ∈ L(X)` and a predictable real process `K`,
 `K ∈ L(∫ B (V, dX))` if and only if `K V ∈ L(X)`, and then

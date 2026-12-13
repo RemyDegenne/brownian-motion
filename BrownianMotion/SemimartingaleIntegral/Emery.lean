@@ -96,11 +96,10 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {X N A : ι → Ω → F} {V : ι → Ω → E}
 
-omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- Along a localizing sequence `τ`, `P(τ n ≤ T) → 0`. -/
 lemma IsLocalizingSequence.tendsto_measure_le {τ : ℕ → Ω → WithTop ι}
     (hτ : IsLocalizingSequence 𝓕 τ P) (T : ι) :
@@ -294,7 +293,6 @@ lemma IsSquareIntegrable.lintegral_iSup_stochIntegral_stochIntegral_sq_le {M : �
         rw [mul_pow, hX, mul_assoc]
 
 
-omit [Approximable 𝓕 P] in
 /-- The supremum of the norm of the stochastic integral of a bounded predictable process against a
 semimartingale is almost everywhere measurable. -/
 lemma IsSemimartingale.aemeasurable_iSup_enorm_stochIntegral (hX : IsSemimartingale X 𝓕 P)
@@ -421,7 +419,7 @@ lemma IsSemimartingale.measure_le_iSup_stochIntegral_le {D Z : ι → Ω → G}
       (measure_union_le _ _).trans (add_le_add_left (measure_union_le _ _) _)
     _ ≤ _ := by gcongr
 
-omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- Let `W n` be predictable processes with `‖W n‖ ≤ c ‖V‖`, for a process `V` integrable against
 `dA`, converging pointwise to `0`. Then the variations of `∫ B (W n, dA)` on `[⊥, T]` converge to
 `0` in probability. -/

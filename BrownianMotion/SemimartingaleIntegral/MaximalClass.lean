@@ -96,7 +96,7 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
   {B : E →L[ℝ] F →L[ℝ] G} {X N A : ι → Ω → F} {V : ι → Ω → E}
 
-variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 /-- A predictable process `V` is **integrable with respect to the semimartingale `X`**
 (He–Wang–Yan, 9.13) if `X = X_⊥ + N + A` up to indistinguishability, where `N` is an adapted locally
@@ -106,7 +106,7 @@ integrable against `dA` along every path. The first condition makes `V` integrab
 (`IsLocallySquareIntegrable.isStochIntegrable_of_ae`). -/
 def IsDecompositionIntegrable (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-    [𝓕.IsComplete P] [Approximable 𝓕 P] : Prop :=
+    [𝓕.IsComplete P] : Prop :=
   ∃ N A : ι → Ω → F, IsLocallySquareIntegrable N 𝓕 P ∧ StronglyAdapted 𝓕 N ∧
     (∀ ω, IsCadlag (N · ω)) ∧ StronglyAdapted 𝓕 A ∧ HasFiniteVariation A ∧
     (∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) ∧ IsStronglyPredictable 𝓕 V ∧
@@ -129,7 +129,7 @@ Stieltjes integral. It is `0` if `V` is not integrable. It does not depend on th
 to indistinguishability (`IsDecompositionIntegrable.decompositionIntegral_indistinguishable`). -/
 noncomputable def decompositionIntegral (B : E →L[ℝ] F →L[ℝ] G) (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-    [𝓕.IsComplete P] [Approximable 𝓕 P] : ι → Ω → G :=
+    [𝓕.IsComplete P] : ι → Ω → G :=
   if h : IsDecompositionIntegrable V X 𝓕 P then
     stochIntegral B V h.choose 𝓕 P + stieltjesIntegralProcess B V h.choose_spec.choose
   else 0
@@ -248,7 +248,6 @@ lemma IsLocallySquareIntegrable.stochIntegral_add_of_ae
     (isControlIntegrable_ite hV₁ fun ω hω ↦ (h_good ω hω).1)
     (isControlIntegrable_ite hV₂ fun ω hω ↦ (h_good ω hω).2)
 
-omit [Approximable 𝓕 P] in
 /-- **Integral of a constant**: the stochastic integral of the process equal to `e` on `(⊥, ∞)` (and
 to `0` at `⊥`) is `B e (X - X_⊥)`, up to indistinguishability. -/
 theorem IsSemimartingale.ae_stochIntegral_const (hX : IsSemimartingale X 𝓕 P) (e : E) :
@@ -654,8 +653,7 @@ private noncomputable def truncation (V : ι → Ω → E) (n : ℕ) : ι → Ω
 
 omit [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [NormedSpace ℝ E] [CompleteSpace F]
-  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 private lemma norm_truncation_le (V : ι → Ω → E) (n : ℕ) (t : ι) (ω : Ω) :
     ‖truncation V n t ω‖ ≤ ‖V t ω‖ := by
   unfold truncation
@@ -665,8 +663,7 @@ private lemma norm_truncation_le (V : ι → Ω → E) (n : ℕ) (t : ι) (ω : 
 
 omit [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [NormedSpace ℝ E] [CompleteSpace F]
-  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 private lemma norm_truncation_le_nat (V : ι → Ω → E) (n : ℕ) (t : ι) (ω : Ω) :
     ‖truncation V n t ω‖ ≤ n := by
   unfold truncation
@@ -676,8 +673,7 @@ private lemma norm_truncation_le_nat (V : ι → Ω → E) (n : ℕ) (t : ι) (�
 
 omit [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [NormedSpace ℝ E] [CompleteSpace F]
-  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+  [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 private lemma tendsto_truncation (V : ι → Ω → E) (t : ι) (ω : Ω) :
     Tendsto (fun n ↦ truncation V n t ω) atTop (𝓝 (V t ω)) := by
   refine tendsto_const_nhds.congr' ?_
@@ -687,7 +683,7 @@ private lemma tendsto_truncation (V : ι → Ω → E) (t : ι) (ω : Ω) :
 
 omit [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedSpace ℝ E] [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-  [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [𝓕.IsComplete P] in
 private lemma isStronglyPredictable_truncation (hV : IsStronglyPredictable 𝓕 V) (n : ℕ) :
     IsStronglyPredictable 𝓕 (truncation V n) := by
   have h := hV.indicator (measurableSet_le hV.norm.measurable (measurable_const (a := (n : ℝ))))

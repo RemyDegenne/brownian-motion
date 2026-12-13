@@ -340,7 +340,7 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {M : ι → Ω → F}
 
 /-- The elementary integral against a locally square-integrable martingale is a locally
@@ -354,7 +354,7 @@ lemma SimpleProcess.isLocallySquareIntegrable_integral (V : SimpleProcess E 𝓕
 
 omit [NormedSpace ℝ E]
   [InnerProductSpace ℝ F] [CompleteSpace F] [InnerProductSpace ℝ G] [CompleteSpace G]
-  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] [PolishSpace ι] in
+  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [PolishSpace ι] in
 /-- The Stieltjes integral of `‖v‖²` against a monotone right-continuous path is the lower Lebesgue
 integral of `‖v‖²` against its Stieltjes measure. -/
 lemma ofReal_stieltjesIntegral_sq_norm [SecondCountableTopology ι] {A : ι → Ω → ℝ}

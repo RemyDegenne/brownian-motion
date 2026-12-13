@@ -106,7 +106,7 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
   {B : E →L[ℝ] F →L[ℝ] G} {X N A : ι → Ω → F} {V : ι → Ω → E}
 
-variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 omit [NormedSpace ℝ E] in
 /-- Every process satisfies the integrability condition of `IsDecompositionIntegrable` against the

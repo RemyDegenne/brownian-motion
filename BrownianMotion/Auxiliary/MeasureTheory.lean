@@ -392,3 +392,32 @@ lemma StronglyMeasurable.exists_sum_indicator_smul_tendsto {α E : Type*}
     exact hf.tendsto_approxBounded_of_norm_le hx
 
 end MeasureTheory
+
+namespace MeasureTheory.Measure.AbsolutelyContinuous
+
+open Filter Topology
+
+variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P Q : Measure Ω} [IsFiniteMeasure P]
+  [IsFiniteMeasure Q]
+
+/-- **Uniform absolute continuity**: for finite measures `Q ≪ P` and `ε > 0`, there is `δ > 0`
+such that `Q s < ε` for every set `s` with `P s < δ`. -/
+lemma exists_pos_measure_lt (hQP : Q ≪ P) {ε : ℝ≥0∞} (hε : 0 < ε) :
+    ∃ δ > 0, ∀ s, P s < δ → Q s < ε := by
+  obtain ⟨δ, hδ, hδε⟩ := exists_pos_setLIntegral_lt_of_measure_lt (μ := P) (f := Q.rnDeriv P)
+    (Measure.lintegral_rnDeriv_lt_top Q P).ne hε.ne'
+  refine ⟨δ, hδ, fun s hs ↦ ?_⟩
+  rw [← Measure.withDensity_rnDeriv_eq Q P hQP, withDensity_apply']
+  exact hδε s hs
+
+/-- For finite measures `Q ≪ P`, measures of sets tending to `0` under `P` tend to `0` under
+`Q`. -/
+lemma tendsto_measure_zero (hQP : Q ≪ P) {κ : Type*} {l : Filter κ} {s : κ → Set Ω}
+    (h : Tendsto (fun i ↦ P (s i)) l (𝓝 0)) :
+    Tendsto (fun i ↦ Q (s i)) l (𝓝 0) := by
+  refine ENNReal.tendsto_nhds_zero.2 fun ε hε ↦ ?_
+  obtain ⟨δ, hδ, hδε⟩ := hQP.exists_pos_measure_lt hε
+  filter_upwards [h.eventually (gt_mem_nhds hδ)] with i hi
+  exact (hδε _ hi).le
+
+end MeasureTheory.Measure.AbsolutelyContinuous

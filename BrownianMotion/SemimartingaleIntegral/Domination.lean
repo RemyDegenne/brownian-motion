@@ -94,10 +94,10 @@ end BoundedInProbability
 variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [IsFiniteMeasure P]
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- The left value `y t - Δ y t` of a càdlàg function obeys a bound on `y` on `[⊥, t)` and at
 `⊥`. -/
 lemma _root_.IsCadlag.norm_sub_jump_le_of_forall_lt {E : Type*} [NormedAddCommGroup E]
@@ -120,7 +120,7 @@ lemma _root_.IsCadlag.norm_sub_jump_le_of_forall_lt {E : Type*} [NormedAddCommGr
   exact le_of_tendsto hl.norm (eventually_nhdsWithin_of_forall fun s hs ↦ hC s hs)
 
 omit [MeasurableSpace ι] [BorelSpace ι] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-  [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [𝓕.IsComplete P] in
 /-- **Domination by stopped expectations**: let `C` be an adapted process with right-continuous
 paths, `ρ` a stopping time and `σ k` stopping times tending to `⊤` almost surely. If
 `E[1_{ρ ⊓ σ k > ⊥} C_{T ∧ ρ ∧ σ k}] ≤ B` for every `k`, then `P(C_T ≥ b) ≤ P(ρ ≤ T) + B / b`. -/
@@ -263,7 +263,6 @@ lemma measure_le_add_div_of_isLocalMartingale {U L C : ι → Ω → ℝ}
   exact measure_le_add_div_of_lintegral_stopIndicator_le hC hC_rc hρ hσ.isStoppingTime
     hσ.tendsto_top T h_C_le hb
 
-omit [Approximable 𝓕 P] in
 /-- **Stopping at the first exit from a ball**: for an adapted process `U` with càdlàg paths,
 vanishing at `⊥`, with jumps bounded by `c`, the first time `ρ` at which `|U| ≥ a` is a stopping
 time, `|U| ≤ a + c` up to `ρ`, and `|U_t| ≥ a` for some `t ≤ T` on `{ρ ≤ T}`. -/
@@ -301,7 +300,6 @@ lemma exists_isStoppingTime_abs_le_add {U : ι → Ω → ℝ} (hU : StronglyAda
         ((hU_cadlag ω).isRightContinuous s)) isClosed_Ici hx.symm
     simpa [Real.norm_eq_abs] using h_mem
 
-omit [Approximable 𝓕 P] in
 /-- **Domination of an increasing process, with bounded jumps**: let `U = L + C` up to
 indistinguishability, with `L` a local martingale vanishing at `⊥` and `C` an adapted process with
 nonnegative right-continuous paths, and let `U` have càdlàg paths vanishing at `⊥` and jumps
@@ -430,7 +428,7 @@ lemma measure_le_add_div_of_isLocallySquareIntegrable {W : ι → Ω → ℝ}
 /-! ### Lenglart's inequality -/
 
 omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-  [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [𝓕.IsComplete P] in
 /-- If a right-continuous path `x` reaches `[ε, ∞)` at a time `t ≤ T`, then `x ≥ ε` at the time
 `S ∧ u ∧ T`, where `S` is the first time at which `x ≥ ε` and `u ≥ T`. -/
 lemma le_apply_untopA_min_hittingAfter {x : ι → ℝ} (hx : IsRightContinuous x) {ε : ℝ} {t T : ι}
@@ -443,7 +441,7 @@ lemma le_apply_untopA_min_hittingAfter {x : ι → ℝ} (hx : IsRightContinuous 
   rw [← hs, min_eq_left (hsT.trans hu), min_eq_left hsT, WithTop.untopA_coe]
   exact Function.hittingAfter_mem_of_isClosed hx isClosed_Ici hs.symm
 
-omit [IsFiniteMeasure P] [Approximable 𝓕 P] in
+omit [IsFiniteMeasure P] in
 /-- **Lenglart's inequality** (Lenglart 1977, Jacod–Shiryaev I.3.30): let `X` be an adapted
 process with right-continuous paths, dominated by an adapted process `A` with nondecreasing
 right-continuous paths and `A_⊥ = 0`, in the sense that `E[X_τ] ≤ E[A_τ]` for every stopping time
@@ -537,7 +535,6 @@ theorem measure_exists_le_le_add_div_of_dominated [SFinite P] {X A : ι → Ω �
         refine add_le_add (ENNReal.div_le_div_right ((lintegral_mono h_bound).trans_eq ?_) _) le_rfl
         rw [lintegral_add_left measurable_const, lintegral_const]
 
-omit [Approximable 𝓕 P] in
 /-- **Lenglart's inequality for a predictable dominating process** (Lenglart 1977, Jacod–Shiryaev
 I.3.30): let `X` be an adapted process with right-continuous paths, dominated by a predictable
 process `A` with nondecreasing right-continuous paths and `A_⊥ = 0`, in the sense that

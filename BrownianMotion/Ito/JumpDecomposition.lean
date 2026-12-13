@@ -248,10 +248,8 @@ end CompensatedJump
 
 section Decomposition
 
-variable [Approximable 𝓕 P]
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- A limit of a series of purely discontinuous square-integrable martingales is purely
 discontinuous. -/
 lemma tsum_mem_discontinuousSquareIntegrable {v : ℕ → SquareIntegrable F P 𝓕}

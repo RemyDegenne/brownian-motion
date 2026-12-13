@@ -157,7 +157,7 @@ lemma IsGoodIntegrator.sub_const (hX_good : IsGoodIntegrator B X 𝓕 P) (c : Ω
   exact hC V hV
 
 variable [CompleteSpace F] [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι]
-  [IsFiniteMeasure P] [Approximable 𝓕 P] [𝓕.IsRightContinuous]
+  [IsFiniteMeasure P] [𝓕.IsRightContinuous]
 
 /-- **Localization for semimartingales**: an adapted càdlàg process `X` vanishing at `⊥` such that
 for every time `T` and `δ > 0` there is a stopping time `σ`, with `σ ≤ T` with probability at most

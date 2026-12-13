@@ -29,8 +29,6 @@ with values in a Hilbert space are semimartingales (`IsQuasimartingale.isSemimar
 * `indistinguishable_rightContModifReal_sub`: a right-continuous process which agrees with
   `S₁ - S₂` at the times of `regularityTimes ι` is indistinguishable from the difference of the
   right limits of `S₁` and `S₂`.
-* `IsSemimartingale.of_indistinguishable`: an adapted càdlàg process indistinguishable from a
-  semimartingale is a semimartingale.
 
 ## References
 
@@ -185,26 +183,5 @@ lemma indistinguishable_rightContModifReal_sub {S₁ S₂ : ι → Ω → ℝ}
     filter_upwards [self_mem_nhdsWithin] with u hu using (hω u hu.2).symm
 
 end RightLimit
-
-section Indistinguishable
-
-variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] {mΩ : MeasurableSpace Ω}
-  {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
-
-omit [MeasurableSpace ι] [BorelSpace ι] in
-/-- An adapted process with càdlàg paths which is indistinguishable from a semimartingale is a
-semimartingale. -/
-lemma IsSemimartingale.of_indistinguishable {X Y : ι → Ω → F} (hY : IsSemimartingale Y 𝓕 P)
-    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω))
-    (h : ∀ᵐ ω ∂P, ∀ t, X t ω = Y t ω) :
-    IsSemimartingale X 𝓕 P := by
-  obtain ⟨M, A, hMA⟩ := hY.exists_isSemimartingaleDecomposition
-  refine .of_ae_eq hX hX_cadlag hMA.isLocalMartingale hMA.stronglyAdapted hMA.hasFiniteVariation ?_
-  filter_upwards [h] with ω hω t
-  rw [hω t, hω ⊥, hMA.eq_add t ω]
-
-end Indistinguishable
 
 end ProbabilityTheory

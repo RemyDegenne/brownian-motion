@@ -134,14 +134,14 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {X M A : ι → Ω → F} {V : ι → Ω → E}
 
 variable (B) in
 /-- The control process `1 + 4 ‖B‖² (⟨M⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²)` of a locally square-integrable
 martingale `M` (see `IsLocallySquareIntegrable.isControlProcess`). -/
 noncomputable def martingaleControl (M : ι → Ω → F) (P : Measure Ω) [IsFiniteMeasure P]
-    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] :
+    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] :
     ι → Ω → ℝ :=
   fun t ω ↦ 1 + 4 * ‖B‖ ^ 2 * (⟨M; P, 𝓕⟩ₘ t ω + jumpSqSumReal M t ω)
 
@@ -150,7 +150,7 @@ variable (B) in
 process `martingaleControl B M P 𝓕` of the locally square-integrable martingale `M` and `|A|` is
 the variation process of `A` (see `isControlProcess_semimartingaleControl`). -/
 noncomputable def semimartingaleControl (M A : ι → Ω → F) (P : Measure Ω) [IsFiniteMeasure P]
-    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] :
+    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] :
     ι → Ω → ℝ :=
   fun t ω ↦ 2 * (martingaleControl B M P 𝓕 t ω + ‖B‖ * (1 + variationProcess A ⊥ t ω))
 

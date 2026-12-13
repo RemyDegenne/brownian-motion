@@ -61,7 +61,7 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {M : ι → Ω → F} {V : ι → Ω → E}
 
 /-- **Comparison with the predictable quadratic variation**: let `Y` be a square-integrable
@@ -798,7 +798,7 @@ theorem IsLocallySquareIntegrable.ae_stieltjesIntegralProcess_eq_predQuadVariati
   rwa [stopIndicator_apply_of_lt hn, stopIndicator_apply_of_lt hn] at h
 
 omit [InnerProductSpace ℝ F] [CompleteSpace F] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
-  [𝓕.IsComplete P] [Approximable 𝓕 P] in
+  [𝓕.IsComplete P] in
 /-- On a path with finite sums of squared jumps, the integral of `φ` on `(⊥, t]` against the
 Stieltjes measure of the sum of the squared jumps of `M` is `∑_{s ≤ t} φ s ‖ΔM_s‖²`: this measure
 is the atomic measure `∑_s ‖ΔM_s‖² δ_s`. -/

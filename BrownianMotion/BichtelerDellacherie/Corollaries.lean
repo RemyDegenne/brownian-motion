@@ -83,15 +83,12 @@ lemma IsGoodIntegrator.of_absolutelyContinuous {ι Ω E F G : Type*} [LinearOrde
     IsGoodIntegrator B X 𝓕 Q := by
   intro t ε hε
   -- the absolute continuity of `Q` with respect to `P`, uniformly in the sets
-  obtain ⟨δ, hδ, hδε⟩ := exists_pos_setLIntegral_lt_of_measure_lt (μ := P) (f := Q.rnDeriv P)
-    (Measure.lintegral_rnDeriv_lt_top Q P).ne hε.ne'
+  obtain ⟨δ, hδ, hδε⟩ := hQP.exists_pos_measure_lt hε
   set δ' : ℝ≥0∞ := min δ 1
   have hδ' : 0 < δ' := lt_min hδ one_pos
   have hδ'_top : δ' ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (min_le_right _ _)
   obtain ⟨C, hC⟩ := hX t (δ' / 2) (ENNReal.half_pos hδ'.ne')
-  refine ⟨C, fun V hV ↦ ?_⟩
-  rw [← Measure.withDensity_rnDeriv_eq Q P hQP, withDensity_apply']
-  refine (hδε _ ?_).le
+  refine ⟨C, fun V hV ↦ (hδε _ ?_).le⟩
   calc P {ω | C ≤ ‖(V ●[B] X) t ω‖} ≤ δ' / 2 := hC V hV
     _ < δ' := ENNReal.half_lt_self hδ'.ne' hδ'_top
     _ ≤ δ := min_le_left _ _

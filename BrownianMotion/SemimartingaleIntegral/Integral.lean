@@ -37,6 +37,19 @@ the dominated convergence theorem for bounded integrands. This gives the lineari
 and of the integral, and the associativity `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))` for a bounded real
 predictable `K`.
 
+## Conventions
+
+* The time index `ι` is a conditionally complete linear order with a least element `⊥` and a
+  Polish order topology, for example `ℕ`, `ℝ≥0` or a closed interval of `ℝ`. The integral starts at
+  `⊥` and vanishes there: `(V ●[B; 𝓕, P] X) ⊥ = 0` (`semimartIntegral_bot`), as in Jacod–Shiryaev.
+  The value of `V` at `⊥` plays no role (`IsSemimartIntegrable.congr_of_bot_lt`).
+* The integrator takes values in a Hilbert space `F` and the integral in a Hilbert space `G`; the
+  integrand takes values in any real normed space `E`, paired with the integrator by the
+  continuous bilinear map `B`. No separability is assumed.
+* The definitions make sense for any filtration and measure. The theorems assume a finite measure
+  and the usual conditions: `𝓕` is right-continuous and complete.
+* Identities between processes hold up to indistinguishability.
+
 ## Main definitions
 
 * `ProbabilityTheory.IsSemimartIntegrable B V X 𝓕 P`: `V` is integrable with respect to `X` for
@@ -64,7 +77,9 @@ predictable `K`.
 * `ProbabilityTheory.IsSemimartIntegrable.add`, `ProbabilityTheory.IsSemimartIntegrable.const_smul`:
   `L(X)` is a vector space and the integral is linear.
 * `ProbabilityTheory.IsElementaryIntegralExtension.ae_eq_semimartIntegral`: uniqueness of the
-  integral among the extensions of the elementary integral.
+  integral among the extensions of the elementary integral. The characterization by
+  associativity, valid for vector integrands, and the maximality of `L(X)` are in
+  `BrownianMotion.SemimartingaleIntegral.Characterization`.
 
 ## References
 
@@ -100,7 +115,7 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {X : ι → Ω → F} {V V₁ V₂ : ι → Ω → E}
 
 /-! ### Integrals against semimartingales of bounded integrands -/
@@ -314,7 +329,6 @@ lemma IsSemimartingale.tendstoEmery_stochIntegral_lsmul {Z : ι → Ω → G}
       (B := ContinuousLinearMap.lsmul ℝ ℝ) hK₀ (hbdd hK₀_le)] with ω h₁ h₂ t
     rw [h₁ t, h₂ t]
 
-omit [Approximable 𝓕 P] in
 /-- The integral of the constant `1` against a semimartingale `Z` is `Z - Z_⊥`. -/
 lemma IsSemimartingale.ae_stochIntegral_lsmul_one {Z : ι → Ω → G} (hZ : IsSemimartingale Z 𝓕 P) :
     ∀ᵐ ω ∂P, ∀ t, stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (fun _ _ ↦ (1 : ℝ)) Z 𝓕 P t ω
@@ -374,13 +388,13 @@ multiplication `ContinuousLinearMap.lsmul ℝ ℝ`. -/
 scoped notation:25 V " ●[" 𝓕 ", " P "] " X =>
   semimartIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P
 
-omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
+  [𝓕.IsComplete P] in
 lemma IsSemimartIntegrable.isStronglyPredictable (hV : IsSemimartIntegrable B V X 𝓕 P) :
     IsStronglyPredictable 𝓕 V := hV.1
 
-omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
+  [𝓕.IsComplete P] in
 /-- The integral vanishes at `⊥`. -/
 @[simp]
 lemma semimartIntegral_bot : (V ●[B; 𝓕, P] X) ⊥ = 0 := by
@@ -401,7 +415,6 @@ lemma isSemimartingale_semimartIntegral : IsSemimartingale (V ●[B; 𝓕, P] X)
   · exact (hasFiniteVariation_const_fun (fun _ ↦ (0 : G))).isSemimartingale
       fun _ ↦ stronglyMeasurable_const
 
-omit [Approximable 𝓕 P] in
 /-- The integrals of the truncations of a predictable process have versions which are
 semimartingales. -/
 lemma IsSemimartingale.exists_isSemimartingale_stochIntegral_ite (hX : IsSemimartingale X 𝓕 P)
@@ -413,8 +426,8 @@ lemma IsSemimartingale.exists_isSemimartingale_stochIntegral_ite (hX : IsSemimar
     (hV.ite_norm_le n) (C := n) fun _ _ ↦ norm_ite_norm_le_le n.cast_nonneg
   exact ⟨Y, hY, hY_eq⟩
 
-omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [CompleteSpace F] [CompleteSpace G] [IsFiniteMeasure P] [𝓕.IsRightContinuous]
+  [𝓕.IsComplete P] in
 /-- A predictable process whose truncations have integrals converging in the Émery topology to a
 semimartingale is integrable. -/
 lemma IsSemimartIntegrable.of_tendstoEmery (hV : IsStronglyPredictable 𝓕 V)
@@ -425,7 +438,7 @@ lemma IsSemimartIntegrable.of_tendstoEmery (hV : IsStronglyPredictable 𝓕 V)
     IsSemimartIntegrable B V X 𝓕 P :=
   ⟨hV, Z, hZ, Y, hY, hY_eq, h⟩
 
-omit [CompleteSpace G] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+omit [CompleteSpace G] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- If versions of integrals vanishing at `⊥` converge in the Émery topology, the limit vanishes at
 `⊥` almost surely. -/
 lemma TendstoEmery.ae_bot_eq_zero {Y : ℕ → ι → Ω → G} {Z : ι → Ω → G}

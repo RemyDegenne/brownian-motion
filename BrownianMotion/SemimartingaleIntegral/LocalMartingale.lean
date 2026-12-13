@@ -31,8 +31,10 @@ local martingale, but it is a σ-martingale: for the predictable real process
 * `ProbabilityTheory.HasLocallyIntegrableVariation.isLocalMartingale_stieltjesIntegralProcess`: the
   Stieltjes integral of a bounded predictable process against a local martingale with
   locally integrable variation is a local martingale.
-* `ProbabilityTheory.IsLocalMartingale.isLocalMartingale_semimartIntegral`: the integral of a
-  bounded predictable process against a local martingale is a local martingale.
+* `ProbabilityTheory.IsLocalMartingale.isLocalMartingale_semimartIntegral`,
+  `ProbabilityTheory.IsLocalMartingale.isLocalMartingale_semimartIntegral_of_isLocalizingSequence`:
+  the integral of a bounded, or locally bounded, predictable process against a local martingale is
+  a local martingale.
 * `ProbabilityTheory.IsLocalMartingale.isSigmaMartingale_semimartIntegral`: the integral of a
   predictable process `V ∈ L(M)` against a local martingale `M` is a σ-martingale.
 * `ProbabilityTheory.IsSigmaMartingale.isSigmaMartingale_semimartIntegral`: the integral of a
@@ -69,7 +71,7 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 /-! ### Integrals against local martingales with finite variation -/
 
@@ -78,7 +80,7 @@ section FiniteVariation
 variable {E G : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup G]
   [NormedSpace ℝ G] [CompleteSpace G] {B : E →L[ℝ] F →L[ℝ] G}
 
-omit [Approximable 𝓕 P] [CompleteSpace G] in
+omit [CompleteSpace G] in
 /-- The Stieltjes integral of a predictable process bounded by `1` against an adapted process with
 integrable variation is integrable. -/
 lemma HasIntegrableVariation.integrable_stieltjesIntegral {A : ι → Ω → F}
@@ -236,7 +238,6 @@ lemma HasIntegrableVariation.integral_stieltjesIntegral_eq_zero {A : ι → Ω �
     (Eventually.of_forall h_int_n) h_L1) ?_
   simp only [h_zero, tendsto_const_nhds]
 
-omit [Approximable 𝓕 P] in
 /-- **The integral of a bounded predictable process against a process with integrable variation
 whose integrals have zero expectation is a martingale**: let `A` be an adapted process with
 integrable variation such that `E[∫_{(⊥, t]} B(H, dA)] = 0` for every predictable `H` with
@@ -403,6 +404,42 @@ theorem IsLocalMartingale.isLocalMartingale_semimartIntegral {M : ι → Ω → 
     fun ω t ↦ ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_le s ω⟩] with ω h₁ h₂ h₃ t
   rw [Pi.smul_apply, Pi.smul_apply, h₁ t, h₃ t, h₂ t]
 
+/-- **The integral of a locally bounded predictable process against a local martingale is a local
+martingale**: for a local martingale `M` with values in a Hilbert space and a predictable process
+`K` bounded by `C n` on the stochastic intervals `(⊥, τ n]` of a localizing sequence, `∫ B(K, dM)`
+is a local martingale. Stopped at `τ n`, it is the integral of the bounded process
+`1_{(⊥, τ n]} K`. -/
+theorem IsLocalMartingale.isLocalMartingale_semimartIntegral_of_isLocalizingSequence
+    {M : ι → Ω → F} (hM : IsLocalMartingale M 𝓕 P) (hM_ad : StronglyAdapted 𝓕 M)
+    (hM_cadlag : ∀ ω, IsCadlag (M · ω)) {K : ι → Ω → E} (hK : IsStronglyPredictable 𝓕 K)
+    {τ : ℕ → Ω → WithTop ι} (hτ : IsLocalizingSequence 𝓕 τ P) {C : ℕ → ℝ}
+    (hK_le : ∀ n (t : ι) ω, (t : WithTop ι) ≤ τ n ω → ‖K t ω‖ ≤ C n) :
+    IsLocalMartingale (K ●[B; 𝓕, P] M) 𝓕 P := by
+  have hMs : IsSemimartingale M 𝓕 P := hM.isSemimartingale hM_ad hM_cadlag
+  have hJ := isSemimartingale_semimartIntegral (B := B) (V := K) (X := M) (𝓕 := 𝓕) (P := P)
+  by_cases hKM : IsSemimartIntegrable B K M 𝓕 P
+  swap
+  · have h0 : (K ●[B; 𝓕, P] M) = 0 := by
+      unfold semimartIntegral
+      rw [dite_eq_right hKM]
+    rw [h0]
+    exact isLocalMartingale_zero
+  refine (isStable_martingale.locally_locally_iff' (𝓕 := 𝓕) (P := P)).1 ⟨τ, hτ, fun n ↦ ?_⟩
+  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  have hτn := hτ.isStoppingTime n
+  -- stopped at `τ n`, the integral is the integral of the bounded process `1_{(⊥, τ n]} K`
+  obtain ⟨-, h_stop⟩ := hKM.ite_le hMs hτn
+  have hKn := hM.isLocalMartingale_semimartIntegral (B := B) hM_ad hM_cadlag
+    (hK.ite_le hτn) (C := max (C n) 0) fun t ω ↦ by
+      split_ifs with h
+      · exact le_max_of_le_left (hK_le n t ω h)
+      · simp
+  refine hKn.stopIndicator hτn |>.congr (stronglyAdapted_stopIndicator hJ.stronglyAdapted
+    (fun ω ↦ (hJ.isCadlag ω).isRightContinuous) hτn) (isCadlag_stopIndicator hJ.isCadlag hτn) ?_
+  rw [← stopIndicator_stoppedProcess (τ n) (K ●[B; 𝓕, P] M)]
+  have h_ind := Indistinguishable.stopIndicator (P := P) h_stop (τ n)
+  filter_upwards [h_ind] with ω hω t using (hω t).symm
+
 end LocalMartingale
 
 /-! ### σ-martingales -/
@@ -416,8 +453,7 @@ def IsSigmaMartingale (X : ι → Ω → F) (𝓕 : Filtration ι mΩ) (P : Meas
     IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) H X 𝓕 P ∧
     IsLocalMartingale (H ●[𝓕, P] X) 𝓕 P
 
-omit [IsFiniteMeasure P] [CompleteSpace F] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [IsFiniteMeasure P] [CompleteSpace F] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 lemma IsSigmaMartingale.isSemimartingale {X : ι → Ω → F} (hX : IsSigmaMartingale X 𝓕 P) :
     IsSemimartingale X 𝓕 P := hX.1
 

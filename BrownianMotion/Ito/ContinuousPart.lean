@@ -590,7 +590,6 @@ lemma continuousPart_add_indistinguishable (hX : IsAESquareIntegrable X 𝓕 P)
     simp only [Pi.add_apply, discontinuousPart_def, Pi.sub_apply]
     abel
 
-variable [Approximable 𝓕 P]
 
 omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- **Additivity of the continuous martingale part**: if `Y₁` and `Y₂` are continuous martingale
@@ -656,7 +655,7 @@ theorem IsLocalContinuousPart.add (hY₁ : IsLocalContinuousPart M₁ Y₁ 𝓕 
     _ = MeasureTheory.stopIndicator ρ (continuousPart (MeasureTheory.stopIndicator σ M₀) 𝓕 P) t ω :=
         (h4 t).symm
 
-omit [MeasurableSpace ι] [BorelSpace ι] [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- A continuous martingale part of `M` is a continuous martingale part of every adapted process
 with càdlàg paths indistinguishable from `M`. -/
 theorem IsLocalContinuousPart.congr_left (hY : IsLocalContinuousPart M Y 𝓕 P)
@@ -675,7 +674,6 @@ theorem IsLocalContinuousPart.congr_left (hY : IsLocalContinuousPart M Y 𝓕 P)
   rw [continuousPart_congr hK]
   exact hY.stopIndicator_eq τ hτ hK_sq
 
-omit [Approximable 𝓕 P] in
 /-- **A process of finite variation has no continuous martingale part** (He–Wang–Yan, 7.23): `0` is
 a continuous martingale part of a process `M` of finite variation. -/
 theorem HasFiniteVariation.isLocalContinuousPart_zero (hM_fv : HasFiniteVariation M) :

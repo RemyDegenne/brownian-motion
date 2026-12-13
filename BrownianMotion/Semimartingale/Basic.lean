@@ -225,6 +225,17 @@ theorem IsSemimartingale.of_isLocallySquareIntegrable (hX : StronglyAdapted 𝓕
     IsSemimartingale X 𝓕 P :=
   .of_ae_eq hX hX_cadlag (hM.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hA hA_fv hXMA
 
+/-- An adapted process with càdlàg paths which is indistinguishable from a semimartingale is a
+semimartingale. -/
+lemma IsSemimartingale.of_indistinguishable {X Y : ι → Ω → F} (hY : IsSemimartingale Y 𝓕 P)
+    (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω))
+    (h : ∀ᵐ ω ∂P, ∀ t, X t ω = Y t ω) :
+    IsSemimartingale X 𝓕 P := by
+  obtain ⟨M, A, hMA⟩ := hY.exists_isSemimartingaleDecomposition
+  refine .of_ae_eq hX hX_cadlag hMA.isLocalMartingale hMA.stronglyAdapted hMA.hasFiniteVariation ?_
+  filter_upwards [h] with ω hω t
+  rw [hω t, hω ⊥, hMA.eq_add t ω]
+
 /-- An adapted local martingale with càdlàg paths is a semimartingale. -/
 theorem IsLocalMartingale.isSemimartingale (hM : IsLocalMartingale M 𝓕 P)
     (hM_adapted : StronglyAdapted 𝓕 M) (hM_cadlag : ∀ ω, IsCadlag (M · ω)) :

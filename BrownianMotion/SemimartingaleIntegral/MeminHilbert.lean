@@ -81,7 +81,7 @@ variable {ι Ω E F F' : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolo
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup F'] [InnerProductSpace ℝ F'] [CompleteSpace F']
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {X : ι → Ω → F}
 
 /-! ### Linear isometries of the integrator -/

@@ -73,14 +73,14 @@ variable {ι Ω F F' : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topologi
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup F'] [InnerProductSpace ℝ F'] [CompleteSpace F']
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {A : ι → Ω → ℝ} {V : ι → Ω → ℝ}
 
 /-! ### Convergence of the truncations for a control process -/
 
 section Convergence
 
-omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- **The truncations of a process integrable with respect to a control process converge in the
 Émery topology**: let `X` be a semimartingale, `A` a control process of `X` for the real
 integrands and `V` a predictable real process integrable with respect to `A`. If `Y n` are
@@ -216,7 +216,6 @@ theorem IsSemimartingale.tendstoEmery_of_isControlIntegrable {X : ι → Ω → 
     _ ≤ δ / 2 + δ / 2 := add_le_add hk.le (hN n hn).le
     _ = δ := ENNReal.add_halves δ
 
-omit [Approximable 𝓕 P] in
 /-- **The integral with respect to a control process of the real and of the dual integrands is a
 semimartingale**: let `X` be a semimartingale with values in a separable Hilbert space and `A` a
 control process of `X` both for the real integrands and for the integrands in the dual

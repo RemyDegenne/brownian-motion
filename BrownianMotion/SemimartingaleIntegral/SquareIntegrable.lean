@@ -102,11 +102,10 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {M : ι → Ω → F} {V : ι → Ω → E}
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- **Doob's inequality** in terms of the norm of the space of square-integrable martingales:
 `E (sup_t ‖Y_t‖)² ≤ 4 ‖Y‖²`. -/
 lemma IsSquareIntegrable.lintegral_iSup_sq_le_enorm_mk {Y : ι → Ω → G}
@@ -118,8 +117,7 @@ lemma IsSquareIntegrable.lintegral_iSup_sq_le_enorm_mk {Y : ι → Ω → G}
     eLpNorm_two_sq Filtration.stronglyMeasurable_limit_process'.aestronglyMeasurable]
   exact hY.lintegral_iSup_sq_le
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- **Doob's inequality** for an element of the space of square-integrable martingales:
 `E (sup_t ‖X_t‖)² ≤ 4 ‖X‖²`. -/
 lemma SquareIntegrable.lintegral_iSup_sq_le (X : SquareIntegrable G P 𝓕) :
@@ -128,8 +126,7 @@ lemma SquareIntegrable.lintegral_iSup_sq_le (X : SquareIntegrable G P 𝓕) :
   rwa [show SquareIntegrable.mk ⇑X X.isSquareIntegrable_coe.isAESquareIntegrable = X from
     SquareIntegrable.ext (SquareIntegrable.mk_indist _)] at h
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- Doob's inequality for the difference of two elements of the space of square-integrable
 martingales: `E (sup_t ‖X_t - Y_t‖)² ≤ 4 ‖X - Y‖²`. -/
 lemma SquareIntegrable.lintegral_iSup_sq_sub_le (X Y : SquareIntegrable G P 𝓕) :
@@ -145,7 +142,7 @@ lemma SquareIntegrable.lintegral_iSup_sq_sub_le (X Y : SquareIntegrable G P 𝓕
 
 omit [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace ℝ F]
   [CompleteSpace F] [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] [TopologicalSpace ι] in
+  [TopologicalSpace ι] in
 /-- The sum of the squared jumps up to `t` is bounded by the real sum. -/
 lemma jumpSqSumReal_le_toReal (t : ι) (ω : Ω) :
     jumpSqSumReal M t ω ≤ (jumpSqSum M t ω).toReal := by
@@ -154,7 +151,7 @@ lemma jumpSqSumReal_le_toReal (t : ι) (ω : Ω) :
   · rw [jumpSqSumReal_of_not h]
     exact ENNReal.toReal_nonneg
 
-omit [InnerProductSpace ℝ G] [CompleteSpace G] [Approximable 𝓕 P] in
+omit [InnerProductSpace ℝ G] [CompleteSpace G] in
 omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- For a square-integrable martingale, `E Σ_{s ≤ t} ‖ΔM_s‖²` is bounded uniformly in `t`. -/
 lemma IsSquareIntegrable.lintegral_ofReal_jumpSqSumReal_le (hM : IsSquareIntegrable M 𝓕 P)
@@ -179,7 +176,7 @@ lemma IsSquareIntegrable.lintegral_ofReal_jumpSqSumReal_le (hM : IsSquareIntegra
 
 omit [NormedSpace ℝ E]
   [InnerProductSpace ℝ F] [CompleteSpace F] [InnerProductSpace ℝ G] [CompleteSpace G]
-  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] [PolishSpace ι] in
+  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [PolishSpace ι] in
 /-- The squared distance in `L2Predictable E 𝓕 ν` between the classes of two predictable processes
 is the integral of the squared norm of their difference. -/
 lemma enorm_toL2Predictable_sub_sq {ν : Measure (ι × Ω)} {V W : ι → Ω → E}
@@ -443,10 +440,10 @@ variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topolog
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {M : ι → Ω → F} {V : ι → Ω → E}
 
-omit [MeasurableSpace ι] [BorelSpace ι] [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- A process which coincides, up to indistinguishability, with a square-integrable martingale
 when stopped along a localizing sequence, is indistinguishable from an adapted locally
 square-integrable martingale with càdlàg paths. -/
