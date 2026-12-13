@@ -308,14 +308,16 @@ theorem IsCompensator.ae_jump_eq_zero (hC : IsCompensator A C 𝓕 P)
     ((condExp_congr_ae (hA S hS)).trans (Eq.eventuallyEq condExp_zero))
 
 omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
-/-- Orthogonality to the square-integrable martingales of finite variation, in the Hilbert space
-of square-integrable martingales, gives the orthogonality at every finite time, against those which
-vanish at `⊥`. -/
+/-- Orthogonality to the square-integrable martingales of finite variation vanishing at `⊥` and
+jumping only on a set `J`, in the Hilbert space of square-integrable martingales, gives the
+orthogonality at every finite time. -/
 lemma IsSquareIntegrable.integral_inner_eq_zero_of_forall_hasFiniteVariation
-    (hR : IsSquareIntegrable R 𝓕 P)
+    (hR : IsSquareIntegrable R 𝓕 P) {J : Set (ι × Ω)}
     (h : ∀ C, IsSquareIntegrable C 𝓕 P → HasFiniteVariation C →
+      (∀ᵐ ω ∂P, ∀ t, Δ (C · ω) t ≠ 0 → (t, ω) ∈ J) → (∀ᵐ ω ∂P, C ⊥ ω = 0) →
       ∫ ω, ⟪𝓕.limitProcess R P ω, 𝓕.limitProcess C P ω⟫ ∂P = 0)
     {C : ι → Ω → F} (hC : IsSquareIntegrable C 𝓕 P) (hC_fv : HasFiniteVariation C)
+    (hC_jump : ∀ᵐ ω ∂P, ∀ t, Δ (C · ω) t ≠ 0 → (t, ω) ∈ J)
     (hC_bot : ∀ᵐ ω ∂P, C ⊥ ω = 0) (t : ι) :
     ∫ ω, ⟪R t ω, C t ω⟫ ∂P = 0 := by
   rcases eq_or_ne t ⊥ with rfl | ht
@@ -340,7 +342,15 @@ lemma IsSquareIntegrable.integral_inner_eq_zero_of_forall_hasFiniteVariation
     dsimp only [C']
     rw [stopIndicator_apply, ite_eq_left ht', min_eq_right (WithTop.coe_le_coe.2 hs),
       WithTop.untopA_coe]
-  have h1 := h C' hC' hC'_fv
+  have hC'_jump : ∀ᵐ ω ∂P, ∀ s, Δ (C' · ω) s ≠ 0 → (s, ω) ∈ J := by
+    filter_upwards [hC_jump] with ω hω s hs
+    refine hω s fun h0 ↦ hs ?_
+    simp only [C', jump_stopIndicator, h0, ite_self]
+  have hC'_bot : ∀ᵐ ω ∂P, C' ⊥ ω = 0 := by
+    filter_upwards [hC_bot] with ω hω
+    simp only [C', stopIndicator_bot_apply, hω]
+    split_ifs <;> rfl
+  have h1 := h C' hC' hC'_fv hC'_jump hC'_bot
   rw [integral_congr_ae (h_lim.mono fun ω hω ↦ by rw [hω])] at h1
   have h2 := hC.integral_inner_stoppedValue_limitProcess hR hτ (n := t) fun _ ↦ le_rfl
   simp only [stoppedValue, WithTop.untopA_coe] at h2
@@ -350,14 +360,15 @@ lemma IsSquareIntegrable.integral_inner_eq_zero_of_forall_hasFiniteVariation
 
 /-- **Jump detection at a totally inaccessible time**: a square-integrable martingale `R` such that
 `E ⟪R_t, C_t⟫ = 0` for every `t` and every square-integrable martingale `C` of finite variation
-vanishing at `⊥` does not jump at a totally inaccessible time `T`. The jump `ΔR_T`, truncated at
+vanishing at `⊥` and jumping only on the graph of `T` does not jump at the totally inaccessible
+time `T`. The jump `ΔR_T`, truncated at
 level `k`, is the jump of the compensated single jump `C = ξ 1_{[[T, ∞[[} - Ã`, whose compensator
 `Ã` is continuous, and `E ⟪R_t, C_t⟫ = E [R, C]_t = E [⟪ΔR_T, ξ⟫; T ≤ t]` after localization. -/
 theorem IsSquareIntegrable.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime
-    (hR : IsSquareIntegrable R 𝓕 P)
-    (h_t : ∀ C, IsSquareIntegrable C 𝓕 P → HasFiniteVariation C → (∀ᵐ ω ∂P, C ⊥ ω = 0) →
-      ∀ t, ∫ ω, ⟪R t ω, C t ω⟫ ∂P = 0)
-    {T : Ω → WithTop ι} (hT : IsTotallyInaccessibleTime 𝓕 T P) :
+    (hR : IsSquareIntegrable R 𝓕 P) {T : Ω → WithTop ι} (hT : IsTotallyInaccessibleTime 𝓕 T P)
+    (h_t : ∀ C, IsSquareIntegrable C 𝓕 P → HasFiniteVariation C →
+      (∀ᵐ ω ∂P, ∀ t, Δ (C · ω) t ≠ 0 → T ω = t) → (∀ᵐ ω ∂P, C ⊥ ω = 0) →
+      ∀ t, ∫ ω, ⟪R t ω, C t ω⟫ ∂P = 0) :
     jumpAt R T =ᵐ[P] 0 := by
   classical
   have hR_ad : StronglyAdapted 𝓕 R := hR.martingale.stronglyAdapted
@@ -453,8 +464,15 @@ theorem IsSquareIntegrable.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime
         rw [WithTop.coe_bot]
         exact bot_lt_iff_ne_bot.2 hω
       · rfl
+    have hCn_jump : ∀ᵐ ω ∂P, ∀ s, Δ (Cn · ω) s ≠ 0 → T ω = s := by
+      filter_upwards [hM_jump] with ω hωM s hs
+      by_contra hTs
+      refine hs ?_
+      rw [jump_stopIndicator, hωM s]
+      simp [hTs]
     obtain ⟨h_int, h_eq⟩ := hR.integral_semimartCovariation hCn t
-    rw [h_t Cn hCn hCn_fv hCn_bot t, h_t Cn hCn hCn_fv hCn_bot ⊥, sub_zero] at h_eq
+    rw [h_t Cn hCn hCn_fv hCn_jump hCn_bot t, h_t Cn hCn hCn_fv hCn_jump hCn_bot ⊥, sub_zero]
+      at h_eq
     set G := {ω | T ω ≤ t ∧ ⊥ < σ n ω ∧ T ω ≤ σ n ω}
     have h_sum : semimartCovariation R Cn 𝓕 P t =ᵐ[P] G.indicator f := by
       filter_upwards [(hR.martingale.isSemimartingale hR.cadlag).ae_semimartCovariation_eq_tsum
@@ -518,7 +536,8 @@ theorem IsSquareIntegrable.ae_jump_eq_zero_of_forall_hasFiniteVariation
   have hR_ad : StronglyAdapted 𝓕 R := hR.martingale.stronglyAdapted
   have h_t (C : ι → Ω → F) (hC : IsSquareIntegrable C 𝓕 P) (hC_fv : HasFiniteVariation C)
       (hC_bot : ∀ᵐ ω ∂P, C ⊥ ω = 0) (t : ι) : ∫ ω, ⟪R t ω, C t ω⟫ ∂P = 0 :=
-    hR.integral_inner_eq_zero_of_forall_hasFiniteVariation h hC hC_fv hC_bot t
+    hR.integral_inner_eq_zero_of_forall_hasFiniteVariation (J := Set.univ)
+      (fun C hC hC_fv _ _ ↦ h C hC hC_fv) hC hC_fv (ae_of_all _ fun _ _ _ ↦ trivial) hC_bot t
   -- jumps at predictable times
   have h_pred (S : Ω → WithTop ι) (hS : IsPredictableTime 𝓕 S) : jumpAt R S =ᵐ[P] 0 := by
     have hc := hR.isCenteredJump_jumpAt hS
@@ -533,7 +552,8 @@ theorem IsSquareIntegrable.ae_jump_eq_zero_of_forall_hasFiniteVariation
   obtain ⟨S, T, hS, hT, -, -, -, -, h_cover⟩ :=
     exists_isPredictableTime_isTotallyInaccessibleTime_jumpSet P hR_ad hR.cadlag
   filter_upwards [ae_all_iff.2 fun n ↦ h_pred (S n) (hS n),
-    ae_all_iff.2 fun n ↦ hR.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime h_t (hT n)]
+    ae_all_iff.2 fun n ↦ hR.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime (hT n)
+      fun C hC hC_fv _ hC_bot t ↦ h_t C hC hC_fv hC_bot t]
     with ω hωS hωT t
   by_contra ht
   rcases h_cover (show (t, ω) ∈ {p : ι × Ω | Δ (R · p.2) p.1 ≠ 0} from ht) with h | h

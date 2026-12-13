@@ -5,32 +5,48 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.HilbertSemimartingale.Control
 public import BrownianMotion.SemimartingaleIntegral.MeminFiniteDim
 
 /-! # The integrands of control processes belong to `L(X)`
 
-Let `X` be a semimartingale with values in a finite-dimensional inner product space and `V` a real
-predictable process which is integrable with respect to a control process `A` of `X`, in the sense
-that `∫_{(⊥, t]} V² dA < ∞` for all `t` and `ω` (`IsControlIntegrable`). Then `V` is integrable for
-a decomposition of `X`, hence belongs to `L(X)`. The control process may be any one: the integral
-`stochIntegral` is defined on the union over all control processes of `X` of their classes of
-integrands, and that union is contained in `L(X)`.
+Let `X` be a semimartingale with values in a separable Hilbert space `F` and `A` a control process
+of `X` both for the real integrands and for the integrands in the dual `F →L[ℝ] ℝ`. A real
+predictable process `V` integrable with respect to `A`, in the sense that `∫_{(⊥, t]} V² dA < ∞`
+for all `t` and `ω` (`IsControlIntegrable`), belongs to `L(X)`, and its integral is the integral
+`stochIntegral` with respect to control processes.
 
-For a real `X`, the integrals `∫ (V 1_{|V| ≤ n}) dX` of the truncations form a Cauchy sequence in
-the Émery topology: by associativity, `∫ K d(∫ V_n dX - ∫ V_m dX) = ∫ K (V_n - V_m) dX` for
-`|K| ≤ 1`, and the inequality of Lenglart type for the control process bounds its supremum in
-probability by that of `A_T ∫_{(⊥, T]} (V - V_{n ∧ m})² dA`, uniformly in `K`. Mémin's theorem then
-gives `V ∈ L(X)`. In finite dimension, `A` is a control process of each coordinate `⟪b i, X⟫`, and
-the coordinates characterize `L(X)` (`IsSemimartingale.isDecompositionIntegrable_iff_forall_inner`).
+The integrals `∫ (V 1_{|V| ≤ n}) dX` of the truncations converge to `∫ V dX` in the Émery topology
+as soon as `∫ V dX` is a semimartingale: by associativity,
+`∫ K d(∫ V_n dX - ∫ V dX) = ∫ K (V_n - V) dX` for `|K| ≤ 1`, and the inequality of Lenglart type
+for the control process bounds its supremum in probability by that of
+`A_T ∫_{(⊥, T]} (V - V_n)² dA`, uniformly in `K`. The control process for the dual integrands makes
+`∫ V dX` a semimartingale: `A` gives a control process of `∫ V dX` for the dual integrands, and an
+adapted càdlàg process with such a control process is a semimartingale (Métivier 23.14). Neither
+control process can be omitted in infinite dimension (see
+`IsSemimartingale.isSemimartIntegrable_of_isControlIntegrable`). For a real `X`, the two kinds of
+control processes are the same.
+
+In finite dimension, a real process integrable with respect to any control process of `X` for the
+real integrands is integrable for a decomposition of `X`: `A` is a control process of each
+coordinate `⟪b i, X⟫`, Mémin's theorem applies to the coordinates, and the coordinates
+characterize the integrable processes
+(`IsSemimartingale.isDecompositionIntegrable_iff_forall_inner`).
 
 As a consequence, the sum of two `X`-integrable processes, integrable with respect to possibly
 different control processes, belongs to `L(X)`, and its integral is the sum of their integrals.
 
 ## Main statements
 
+* `ProbabilityTheory.IsSemimartingale.tendstoEmery_of_isControlIntegrable`: the integrals of the
+  truncations of a process integrable with respect to a control process converge in the Émery
+  topology to a semimartingale indistinguishable from its integral.
+* `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_of_isControlIntegrable`,
+  `ProbabilityTheory.IsSemimartingale.ae_semimartIntegral_add_of_isControlIntegrable`: in a
+  separable Hilbert space, the integrands of control processes for the real and for the dual
+  integrands belong to `L(X)`, with the same integral, and so do their sums.
 * `ProbabilityTheory.IsSemimartingale.cauchyEmery_of_isControlIntegrable`: for a real `X`, the
-  integrals of the truncations of a process integrable with respect to a control process form a
-  Cauchy sequence in the Émery topology.
+  integrals of the truncations form a Cauchy sequence in the Émery topology.
 * `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_isControlIntegrable`,
   `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_isStochIntegrable`: in finite
   dimension, an `X`-integrable real process is integrable for a decomposition of `X`.
@@ -39,6 +55,10 @@ different control processes, belongs to `L(X)`, and its integral is the sum of t
 * `ProbabilityTheory.IsSemimartingale.ae_semimartIntegral_add_of_isStochIntegrable`: the sum of
   two `X`-integrable real processes belongs to `L(X)` and its integral is the sum of their
   integrals.
+
+## References
+
+* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, 23.14 and 23.15.
 -/
 
 @[expose] public section
@@ -56,37 +76,42 @@ variable {ι Ω F F' : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topologi
   [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
   {A : ι → Ω → ℝ} {V : ι → Ω → ℝ}
 
-omit [Approximable 𝓕 P] in
-/-- **The truncations of a process integrable with respect to a control process are Cauchy in the
-Émery topology**: let `X` be a real semimartingale, `A` a control process of `X` and `V` a
-predictable process integrable with respect to `A`. If `Y n` are semimartingales
-indistinguishable from the integrals of the truncations `V 1_{|V| ≤ n}`, then `Y` is a Cauchy
-sequence in the Émery topology. -/
-theorem IsSemimartingale.cauchyEmery_of_isControlIntegrable {X : ι → Ω → ℝ}
+/-! ### Convergence of the truncations for a control process -/
+
+section Convergence
+
+omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
+/-- **The truncations of a process integrable with respect to a control process converge in the
+Émery topology**: let `X` be a semimartingale, `A` a control process of `X` for the real
+integrands and `V` a predictable real process integrable with respect to `A`. If `Y n` are
+semimartingales indistinguishable from the integrals of the truncations `V 1_{|V| ≤ n}` and `Z` is a
+semimartingale indistinguishable from `∫ V dX`, then `Y n → Z` in the Émery topology.
+
+By associativity, `∫ K d(Y n - Z) = ∫ K (V 1_{|V| ≤ n} - V) dX` for `|K| ≤ 1`, and the inequality
+of Lenglart type for the control process bounds its supremum in probability by that of
+`A_T ∫_{(⊥, T]} (V - V 1_{|V| ≤ n})² dA`, uniformly in `K`. -/
+theorem IsSemimartingale.tendstoEmery_of_isControlIntegrable {X : ι → Ω → F}
     (hX : IsSemimartingale X 𝓕 P)
-    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) X A 𝓕 P)
-    (hV : IsControlIntegrable 𝓕 A V) {Y : ℕ → ι → Ω → ℝ}
+    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A 𝓕 P)
+    (hV : IsControlIntegrable 𝓕 A V) {Y : ℕ → ι → Ω → F}
     (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
-      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
-    CauchyEmery 𝓕 P Y := by
-  set V' : ℕ → ι → Ω → ℝ := fun n t ω ↦ if |V t ω| ≤ n then V t ω else 0 with hV'_def
-  have hV' (n : ℕ) : IsStronglyPredictable 𝓕 (V' n) := hV.isStronglyPredictable.ite_abs_le n
-  have hV'_le (n : ℕ) (t : ι) (ω : Ω) : ‖V' n t ω‖ ≤ n := Real.norm_ite_abs_le_le n.cast_nonneg
+      (fun t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0) X 𝓕 P t ω)
+    {Z : ι → Ω → F} (hZ : IsSemimartingale Z 𝓕 P)
+    (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P t ω) :
+    TendstoEmery 𝓕 P Y Z := by
+  set V' : ℕ → ι → Ω → ℝ := fun n t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0 with hV'_def
+  have hV' (n : ℕ) : IsStronglyPredictable 𝓕 (V' n) := hV.isStronglyPredictable.ite_norm_le n
   have hV'C (n : ℕ) : IsControlIntegrable 𝓕 A (V' n) :=
-    IsControlIntegrable.of_bddAbove (hV' n) fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hV'_le n s ω⟩
-  have h_diff (n m : ℕ) (t : ι) (ω : Ω) :
-      ‖V' n t ω - V' m t ω‖ ≤ ‖V t ω - V' (min n m) t ω‖ := by
-    rcases le_total n m with h | h
-    · rw [min_eq_left h]
-      exact Real.norm_ite_abs_le_sub_ite_abs_le_le _ h
-    · rw [min_eq_right h, norm_sub_rev]
-      exact Real.norm_ite_abs_le_sub_ite_abs_le_le _ h
-  refine ⟨fun ε hε ↦ tendsto_const_nhds.congr fun p ↦ ?_, fun T ε hε ↦ ?_⟩
+    IsControlIntegrable.of_bddAbove (hV' n) fun ω t ↦
+      ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ norm_ite_norm_le_le n.cast_nonneg⟩
+  refine ⟨?_, fun T ε hε ↦ ?_⟩
   · -- the values at `⊥` vanish
-    refine (measure_eq_zero_iff_ae_notMem.2 ?_).symm
-    filter_upwards [hY_eq p.1, hY_eq p.2] with ω h₁ h₂
-    simp [h₁ ⊥, h₂ ⊥, hε.ne']
+    refine tendstoInMeasure_of_tendsto_ae
+      (fun n ↦ ((hY n).stronglyMeasurable ⊥).aestronglyMeasurable) ?_
+    filter_upwards [ae_all_iff.2 hY_eq, hZ_eq] with ω h₁ h₂
+    simp only [h₁ _ ⊥, h₂ ⊥, stochIntegral_bot, Pi.zero_apply]
+    exact tendsto_const_nhds
   -- it suffices to consider `ε < ∞`
   set ε₁ := min ε 1
   have hε₁ : 0 < ε₁ := lt_min hε one_pos
@@ -128,59 +153,47 @@ theorem IsSemimartingale.cauchyEmery_of_isControlIntegrable {X : ι → Ω → �
     · filter_upwards [(hC_lim ω).eventually (gt_mem_nhds hη)] with k hk
       simp [not_le.2 hk]
   -- the bound, uniform in `K`
-  have h_bound (n m : ℕ) (K : ι → Ω → ℝ) (hK : IsStronglyPredictable 𝓕 K)
+  have h_bound (n : ℕ) (K : ι → Ω → ℝ) (hK : IsStronglyPredictable 𝓕 K)
       (hK1 : ∀ t ω, |K t ω| ≤ 1) (η : ℝ≥0∞) :
       P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-        (fun t ω ↦ Y n t ω - Y m t ω) 𝓕 P t ω‖ₑ}
-        ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C (min n m) ω} := by
-    set U : ι → Ω → ℝ := fun s ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) (K s ω)
-      ((V' n - V' m) s ω)
-    have hU_le (s : ι) (ω : Ω) : ‖U s ω‖ ≤ ‖V s ω - V' (min n m) s ω‖ := by
-      simp only [U, ContinuousLinearMap.lsmul_apply, smul_eq_mul, norm_mul, Pi.sub_apply]
-      exact (mul_le_of_le_one_left (norm_nonneg _) ((Real.norm_eq_abs _).trans_le (hK1 s ω))).trans
-        (h_diff n m s ω)
-    have hU_bdd (s : ι) (ω : Ω) : ‖U s ω‖ ≤ n + m := by
-      simp only [U, ContinuousLinearMap.lsmul_apply, smul_eq_mul, norm_mul, Pi.sub_apply]
-      calc ‖K s ω‖ * ‖V' n s ω - V' m s ω‖ ≤ 1 * (n + m) := by
-            gcongr
-            · exact (Real.norm_eq_abs _).trans_le (hK1 s ω)
-            · exact (norm_sub_le _ _).trans (add_le_add (hV'_le n s ω) (hV'_le m s ω))
-        _ = n + m := one_mul _
-    have hU : IsControlIntegrable 𝓕 A U :=
-      IsControlIntegrable.of_bddAbove
-        ((ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ).continuous₂.comp_stronglyMeasurable
-          (hK.prodMk ((hV' n).sub (hV' m)))) fun ω t ↦
-        ⟨n + m, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hU_bdd s ω⟩
-    -- `Y n - Y m` is the integral of `V' n - V' m`, and associativity
-    have hS : ∀ᵐ ω ∂P, ∀ t, Y n t ω - Y m t ω
-        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (V' n - V' m) X 𝓕 P t ω := by
-      filter_upwards [hY_eq n, hY_eq m, stochIntegral_sub hX.isRightContinuous
-        hX.stronglyMeasurable hA (hV'C n) (hV'C m)] with ω h₁ h₂ h₃ t
+        (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω‖ₑ}
+        ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C n ω} := by
+    -- `Y n - Z` is the integral of `V' n - V`
+    have hS : ∀ᵐ ω ∂P, ∀ t, Y n t ω - Z t ω
+        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (V' n - V) X 𝓕 P t ω := by
+      filter_upwards [hY_eq n, hZ_eq, stochIntegral_sub hX.isRightContinuous
+        hX.stronglyMeasurable hA (hV'C n) hV] with ω h₁ h₂ h₃ t
       rw [h₁ t, h₂ t, h₃ t]
-    have h_assoc := hX.ae_stochIntegral_stochIntegral
-      (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ))
+    -- associativity
+    obtain ⟨hU, h_assoc⟩ := ProbabilityTheory.ae_stochIntegral_stochIntegral
+      hX.isRightContinuous hX.stronglyMeasurable hA hA
       (B₁ := ContinuousLinearMap.lsmul ℝ ℝ) (B₃ := ContinuousLinearMap.lsmul ℝ ℝ)
-      (B₄ := ContinuousLinearMap.lsmul ℝ ℝ) (fun x y z ↦ by simp [mul_assoc])
-      ((hV' n).sub (hV' m)) (fun ω t ↦ ⟨n + m, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (norm_sub_le _ _).trans
-        (add_le_add (hV'_le n s ω) (hV'_le m s ω))⟩)
-      (S := fun t ω ↦ Y n t ω - Y m t ω)
-      (fun ω ↦ ((hY n).isCadlag ω).isRightContinuous.sub ((hY m).isCadlag ω).isRightContinuous)
-      (fun t ↦ ((hY n).stronglyMeasurable t).sub ((hY m).stronglyMeasurable t)) hS hK
-      (fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK1 s ω)⟩)
+      (fun x y z ↦ by simp [smul_smul, mul_comm]) ((hV'C n).sub hV)
+      (S := fun t ω ↦ Y n t ω - Z t ω)
+      (fun ω ↦ ((hY n).isCadlag ω).isRightContinuous.sub (hZ.isCadlag ω).isRightContinuous)
+      (fun t ↦ ((hY n).stronglyMeasurable t).sub (hZ.stronglyMeasurable t)) hS
+      (IsControlIntegrable.of_bddAbove hK fun ω t ↦
+        ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK1 s ω)⟩)
+    set U : ι → Ω → ℝ := fun s ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) (K s ω)
+      ((V' n - V) s ω)
+    have hU_le (s : ι) (ω : Ω) : ‖U s ω‖ ≤ ‖D n s ω‖ := by
+      simp only [U, D, ContinuousLinearMap.lsmul_apply, smul_eq_mul, norm_mul, Pi.sub_apply]
+      rw [norm_sub_rev]
+      exact mul_le_of_le_one_left (norm_nonneg _) ((Real.norm_eq_abs _).trans_le (hK1 s ω))
     calc P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-          (fun t ω ↦ Y n t ω - Y m t ω) 𝓕 P t ω‖ₑ}
+          (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω‖ₑ}
         ≤ P {ω | ε₁ ≤ ⨆ (t : ι) (_ : t ≤ T),
           ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) U X 𝓕 P t ω‖ₑ} := by
           refine measure_mono_ae ?_
           filter_upwards [h_assoc] with ω hω h
-          exact (min_le_left _ _).trans (h.trans_eq (by simp_rw [hω]; rfl))
+          exact (min_le_left _ _).trans (h.trans_eq (by simp_rw [hω]))
       _ ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ ENNReal.ofReal (A T ω) *
           ∫⁻ s in Ioc ⊥ T, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω))} :=
           ProbabilityTheory.measure_le_iSup_stochIntegral_le hX.isRightContinuous
             hX.stronglyMeasurable hA hU T hε₁.ne' hε₁_top η
-      _ ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C (min n m) ω} := by
+      _ ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C n ω} := by
           refine add_le_add le_rfl (measure_mono fun ω (hω : η ≤ _) ↦
-            show η ≤ C (min n m) ω from hω.trans ?_)
+            show η ≤ C n ω from hω.trans ?_)
           refine mul_le_mul' le_rfl (lintegral_mono fun s ↦ pow_le_pow_left₀ zero_le ?_ 2)
           rw [← ofReal_norm, ← ofReal_norm]
           exact ENNReal.ofReal_le_ofReal (hU_le s ω)
@@ -197,11 +210,117 @@ theorem IsSemimartingale.cauchyEmery_of_isControlIntegrable {X : ι → Ω → �
   have hη : 0 < (k : ℝ≥0∞)⁻¹ := ENNReal.inv_pos.2 (ENNReal.natCast_ne_top k)
   obtain ⟨N, hN⟩ := eventually_atTop.1
     ((hP hη).eventually (gt_mem_nhds (ENNReal.half_pos hδ.ne')))
-  filter_upwards [eventually_ge_atTop (N, N)] with p hp
+  filter_upwards [eventually_ge_atTop N] with n hn
   refine iSup_le fun K ↦ iSup_le fun hK ↦ iSup_le fun hK1 ↦ ?_
-  calc _ ≤ _ := h_bound p.1 p.2 K hK hK1 _
-    _ ≤ δ / 2 + δ / 2 := add_le_add hk.le (hN _ (le_min hp.1 hp.2)).le
+  calc _ ≤ _ := h_bound n K hK hK1 _
+    _ ≤ δ / 2 + δ / 2 := add_le_add hk.le (hN n hn).le
     _ = δ := ENNReal.add_halves δ
+
+omit [Approximable 𝓕 P] in
+/-- **The integral with respect to a control process of the real and of the dual integrands is a
+semimartingale**: let `X` be a semimartingale with values in a separable Hilbert space and `A` a
+control process of `X` both for the real integrands and for the integrands in the dual
+`F →L[ℝ] ℝ`. For a real predictable process `V` integrable with respect to `A`, `∫ V dX` is
+indistinguishable from a semimartingale.
+
+The integral has a control process for the dual integrands, `φ ↦ ∫ φ d(∫ V dX) = ∫ V φ dX`
+(`isControlProcess_stochIntegral`), and an adapted càdlàg process with such a control process is a
+semimartingale (`IsControlProcess.isSemimartingale_eval`). -/
+theorem IsSemimartingale.exists_isSemimartingale_stochIntegral_of_isControlIntegrable
+    [TopologicalSpace.SeparableSpace F] {X : ι → Ω → F} (hX : IsSemimartingale X 𝓕 P)
+    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A 𝓕 P)
+    (hA' : IsControlProcess (.id ℝ (F →L[ℝ] ℝ)) X A 𝓕 P) (hV : IsControlIntegrable 𝓕 A V) :
+    ∃ Z : ι → Ω → F, IsSemimartingale Z 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P t ω := by
+  obtain ⟨Z, hZ_ad, hZ_cadlag, hZ_eq⟩ := exists_stronglyAdapted_isCadlag_ae_eq
+    (stronglyAdapted_stochIntegral hX.stronglyAdapted) (hX.ae_isCadlag_stochIntegral ⟨A, hA, hV⟩)
+  have hZA := isControlProcess_stochIntegral hX.isRightContinuous hX.stronglyMeasurable hA hA'
+    (B₁ := ContinuousLinearMap.id ℝ (F →L[ℝ] ℝ))
+    (B₃ := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] (F →L[ℝ] ℝ) →L[ℝ] F →L[ℝ] ℝ).flip)
+    (fun x y z ↦ by simp) hV hZ_eq
+  exact ⟨Z, hZA.isSemimartingale_eval hZ_ad hZ_cadlag, hZ_eq⟩
+
+/-- **The integrands of control processes belong to `L(X)`, in infinite dimension**: let `X` be a
+semimartingale with values in a separable Hilbert space and `A` a control process of `X` both for
+the real integrands and for the integrands in the dual `F →L[ℝ] ℝ`. A real predictable process
+integrable with respect to `A` belongs to `L(X)`, and its integral is the integral with respect to
+control processes.
+
+The control process for the dual integrands cannot be omitted: for `X_t = ∑ₖ aₖ 1_{t ≥ tₖ} eₖ`
+with `∑ₖ |aₖ| < ∞` on a one-point space and `V_{tₖ} = cₖ` with `∑ₖ cₖ² aₖ² < ∞ = ∑ₖ |cₖ aₖ|`, `V`
+is integrable with respect to a control process for the real integrands, but `∫ V dX` has infinite
+variation. Nor can the control process for the real integrands: for `X = ∑ₖ ∫ σₖ dWᵏ eₖ` with
+independent Brownian motions `Wᵏ` and, at each time `t`, `σₖ(t)² = f(t) / N(t)` for `N(t)` indices
+`k` and `0` otherwise, `∫ f / N dt` is a control process of `X` for the dual integrands, while
+`V ∈ L(X)` requires `∫ V² f dt < ∞`. -/
+theorem IsSemimartingale.isSemimartIntegrable_of_isControlIntegrable
+    [TopologicalSpace.SeparableSpace F] {X : ι → Ω → F} (hX : IsSemimartingale X 𝓕 P)
+    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A 𝓕 P)
+    (hA' : IsControlProcess (.id ℝ (F →L[ℝ] ℝ)) X A 𝓕 P) (hV : IsControlIntegrable 𝓕 A V) :
+    IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t,
+        (V ●[𝓕, P] X) t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P t ω := by
+  obtain ⟨Z, hZ, hZ_eq⟩ := hX.exists_isSemimartingale_stochIntegral_of_isControlIntegrable hA hA' hV
+  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_stochIntegral_ite
+    (B := ContinuousLinearMap.lsmul ℝ ℝ) hV.isStronglyPredictable
+  have h := hX.tendstoEmery_of_isControlIntegrable hA hV hY hY_eq hZ hZ_eq
+  have hint := IsSemimartIntegrable.of_tendstoEmery hV.isStronglyPredictable hY hY_eq hZ h
+  refine ⟨hint, ?_⟩
+  filter_upwards [hint.ae_eq_of_tendstoEmery hY hY_eq hZ h, hZ_eq] with ω h₁ h₂ t
+  rw [← h₁ t, h₂ t]
+
+/-- **Sums of integrands of different control processes, in infinite dimension**: for real
+processes `V₁` and `V₂` integrable with respect to control processes `A₁` and `A₂` of the
+semimartingale `X`, each a control process both for the real and for the dual integrands,
+`V₁ + V₂ ∈ L(X)` and `∫ (V₁ + V₂) dX = ∫ V₁ dX + ∫ V₂ dX`, up to indistinguishability, the
+integrals on the right being integrals with respect to control processes. -/
+theorem IsSemimartingale.ae_semimartIntegral_add_of_isControlIntegrable
+    [TopologicalSpace.SeparableSpace F] {X : ι → Ω → F} (hX : IsSemimartingale X 𝓕 P)
+    {A₁ A₂ : ι → Ω → ℝ} {V₁ V₂ : ι → Ω → ℝ}
+    (hA₁ : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A₁ 𝓕 P)
+    (hA₁' : IsControlProcess (.id ℝ (F →L[ℝ] ℝ)) X A₁ 𝓕 P) (hV₁ : IsControlIntegrable 𝓕 A₁ V₁)
+    (hA₂ : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A₂ 𝓕 P)
+    (hA₂' : IsControlProcess (.id ℝ (F →L[ℝ] ℝ)) X A₂ 𝓕 P) (hV₂ : IsControlIntegrable 𝓕 A₂ V₂) :
+    IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) (V₁ + V₂) X 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, ((V₁ + V₂) ●[𝓕, P] X) t ω
+        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V₁ X 𝓕 P t ω
+          + stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V₂ X 𝓕 P t ω := by
+  obtain ⟨h₁, e₁⟩ := hX.isSemimartIntegrable_of_isControlIntegrable hA₁ hA₁' hV₁
+  obtain ⟨h₂, e₂⟩ := hX.isSemimartIntegrable_of_isControlIntegrable hA₂ hA₂' hV₂
+  obtain ⟨h, e⟩ := h₁.add hX h₂
+  refine ⟨h, ?_⟩
+  filter_upwards [e, e₁, e₂] with ω h₀ h₁ h₂ t
+  rw [h₀ t, h₁ t, h₂ t]
+
+end Convergence
+
+/-! ### Real semimartingales and finite dimension -/
+
+/-- **The truncations of a process integrable with respect to a control process are Cauchy in the
+Émery topology**: let `X` be a real semimartingale, `A` a control process of `X` and `V` a
+predictable process integrable with respect to `A`. If `Y n` are semimartingales
+indistinguishable from the integrals of the truncations `V 1_{|V| ≤ n}`, then `Y` is a Cauchy
+sequence in the Émery topology. For a real `X`, the control processes for the real and for the dual
+integrands are the same, so that the integrals converge to `∫ V dX`
+(`IsSemimartingale.tendstoEmery_of_isControlIntegrable`). -/
+theorem IsSemimartingale.cauchyEmery_of_isControlIntegrable {X : ι → Ω → ℝ}
+    (hX : IsSemimartingale X 𝓕 P)
+    (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) X A 𝓕 P)
+    (hV : IsControlIntegrable 𝓕 A V) {Y : ℕ → ι → Ω → ℝ}
+    (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    CauchyEmery 𝓕 P Y := by
+  have h_eq : (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ).comp
+      (ContinuousLinearMap.apply ℝ ℝ (1 : ℝ)) = ContinuousLinearMap.id ℝ (ℝ →L[ℝ] ℝ) := by
+    ext φ
+    simp
+  have hA' : IsControlProcess (.id ℝ (ℝ →L[ℝ] ℝ)) X A 𝓕 P := by
+    rw [← h_eq]
+    exact hA.comp_left _ fun φ ↦ (φ.le_opNorm 1).trans (by simp)
+  obtain ⟨Z, hZ, hZ_eq⟩ := hX.exists_isSemimartingale_stochIntegral_of_isControlIntegrable hA hA' hV
+  exact (hX.tendstoEmery_of_isControlIntegrable hA hV hY
+    (fun n ↦ by simpa only [Real.norm_eq_abs] using hY_eq n) hZ hZ_eq).cauchyEmery hY hZ
 
 /-- **The integrands of control processes belong to `L(X)`**: let `X` be a semimartingale with
 values in a finite-dimensional inner product space and `A` a control process of `X` for the real

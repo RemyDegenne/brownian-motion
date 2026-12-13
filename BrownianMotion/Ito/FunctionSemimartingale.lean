@@ -42,32 +42,6 @@ open scoped ENNReal Topology RealInnerProductSpace
 
 namespace ProbabilityTheory
 
-section Modification
-
-variable {ι Ω E : Type*} [LinearOrder ι] [TopologicalSpace ι] {mΩ : MeasurableSpace Ω}
-  {P : Measure Ω} {𝓕 : Filtration ι mΩ} [TopologicalSpace E] [Zero E]
-
--- TODO: move to `BrownianMotion/StochasticIntegral/Locally.lean`
-/-- For a complete filtration, an adapted process with almost surely càdlàg paths is
-indistinguishable from an adapted process with càdlàg paths. -/
-lemma exists_stronglyAdapted_isCadlag_ae_eq [𝓕.IsComplete P] {I : ι → Ω → E}
-    (hI : StronglyAdapted 𝓕 I) (hI_cadlag : ∀ᵐ ω ∂P, IsCadlag (I · ω)) :
-    ∃ I' : ι → Ω → E, StronglyAdapted 𝓕 I' ∧ (∀ ω, IsCadlag (I' · ω)) ∧
-      ∀ᵐ ω ∂P, ∀ t, I' t ω = I t ω := by
-  classical
-  obtain ⟨N, hN_sub, -, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 hI_cadlag)
-  refine ⟨fun t ω ↦ if ω ∈ N then 0 else I t ω, fun t ↦ stronglyMeasurable_const.ite
-    (Filtration.IsComplete.measurableSet_of_null hN0 t) (hI t), fun ω ↦ ?_, ?_⟩
-  · by_cases hω : ω ∈ N
-    · simp only [hω, ite_true]
-      exact IsCadlag.const
-    · simp only [hω, ite_false]
-      exact not_not.1 fun h ↦ hω (hN_sub h)
-  · filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω t
-    simp [hω]
-
-end Modification
-
 section LeftLimit
 
 variable {ι Ω E : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]

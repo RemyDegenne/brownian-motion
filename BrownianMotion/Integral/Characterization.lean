@@ -133,6 +133,37 @@ lemma TendstoUcp.ae_eq {Y : ℕ → ι → Ω → G} {Z Z' : ι → Ω → G} (h
       _ ≤ δ := hk.le
   rwa [eNorm_eq_zero, sub_eq_zero] at h_zero
 
+/-- A sequence of processes converging in ucp has a subsequence which converges almost surely,
+uniformly on every interval `Iic T`. -/
+lemma TendstoUcp.exists_subseq_ae_tendstoUniformlyOn {Y : ℕ → ι → Ω → G} {Z : ι → Ω → G}
+    (h : TendstoUcp P Y Z) :
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧
+      ∀ᵐ ω ∂P, ∀ T, TendstoUniformlyOn (fun k t ↦ Y (φ k) t ω) (Z · ω) atTop (Iic T) := by
+  obtain ⟨u, -, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  set e : ℕ → ℝ≥0∞ := fun k ↦ 2⁻¹ ^ k with he_def
+  have he_pos (k : ℕ) : 0 < e k := ENNReal.pow_pos (by norm_num) k
+  -- a subsequence along which the `k`-th deviation event has probability at most `e k`
+  obtain ⟨φ, hφ, hφ_le⟩ := extraction_forall_of_eventually fun k ↦
+    (h (u k) (e k) (he_pos k)).eventually (ge_mem_nhds (he_pos k))
+  have h_sum : ∑' k, P {ω | e k ≤ ⨆ (t : ι) (_ : t ≤ u k), ‖Y (φ k) t ω - Z t ω‖ₑ} ≠ ∞ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hφ_le)
+    rw [he_def, ENNReal.tsum_geometric, ENNReal.one_sub_inv_two, inv_inv]
+    exact ENNReal.ofNat_ne_top
+  refine ⟨φ, hφ, ?_⟩
+  -- Borel-Cantelli
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 (measure_limsup_atTop_eq_zero h_sum)]
+    with ω hω T
+  rw [mem_limsup_iff_frequently_mem, not_frequently] at hω
+  refine EMetric.tendstoUniformlyOn_iff.2 fun ε hε ↦ ?_
+  filter_upwards [hω, hu.eventually_ge_atTop T,
+    (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (2⁻¹ : ℝ≥0∞) < 1)).eventually
+      (gt_mem_nhds hε)] with k hk hkT hkε t ht
+  rw [edist_comm, eDist_eq_eNorm_sub]
+  calc ‖Y (φ k) t ω - Z t ω‖ₑ ≤ ⨆ (s : ι) (_ : s ≤ u k), ‖Y (φ k) s ω - Z s ω‖ₑ :=
+        le_iSup₂ (f := fun (s : ι) (_ : s ≤ u k) ↦ ‖Y (φ k) s ω - Z s ω‖ₑ) t (ht.trans hkT)
+    _ < e k := not_le.1 hk
+    _ < ε := hkε
+
 end UcpUnique
 
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]

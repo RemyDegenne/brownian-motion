@@ -31,8 +31,9 @@ variable with `E[ξ n 1_{S n < ∞} | 𝓕_{S n -}] = 0` (`IsCenteredJump`).
 ## Main statements
 
 * `ProbabilityTheory.IsCenteredJump.inner_toSquareIntegrable`: `⟪L, ξ 1_{[[S, ∞[[}⟫ = E⟪ΔL_S, ξ⟫`.
-* `ProbabilityTheory.ae_jump_tsum_toSquareIntegrable`: the jumps of a series of single jumps at
-  times with disjoint graphs are the jumps of its terms.
+* `ProbabilityTheory.ae_jump_of_hasSum`, `ProbabilityTheory.ae_jump_tsum_toSquareIntegrable`: the
+  jumps of a convergent series of square-integrable martingales jumping on disjoint graphs, for
+  example of single jumps at times with disjoint graphs, are the jumps of its terms.
 * `ProbabilityTheory.isStronglyOrthogonal_tsum_toSquareIntegrable`: a square-integrable martingale
   which does not jump at the times `S n` is strongly orthogonal to the series.
 * `ProbabilityTheory.IsSquareIntegrable.exists_predictableJumpPart`: the decomposition
@@ -344,6 +345,41 @@ lemma exists_subseq_ae_tendstoUniformly_of_hasSum {X : ℕ → ι → Ω → F}
 
 omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   [Approximable 𝓕 P] in
+/-- **Jumps of a series of martingales with disjoint jumps**: for square-integrable martingales
+`X n` jumping only on the graphs of random times `T n`, pairwise disjoint, whose series converges in
+the Hilbert space of square-integrable martingales, almost surely, the jump of the sum at `t` is
+the jump of `X n` if `T n = t`, and `0` if `t` is not one of the `T n`. -/
+theorem ae_jump_of_hasSum {X : ℕ → ι → Ω → F} (hX : ∀ n, IsSquareIntegrable (X n) 𝓕 P)
+    {T : ℕ → Ω → WithTop ι} (hT : Pairwise fun n m ↦ Disjoint (stochGraph (T n)) (stochGraph (T m)))
+    (hX_jump : ∀ n, ∀ᵐ ω ∂P, ∀ t : ι, T n ω ≠ t → Δ (X n · ω) t = 0)
+    {w : SquareIntegrable F P 𝓕}
+    (h : HasSum (fun n ↦ SquareIntegrable.mk (X n) (hX n).isAESquareIntegrable) w) :
+    ∀ᵐ ω ∂P, (∀ n (t : ι), T n ω = t → Δ (w · ω) t = Δ (X n · ω) t) ∧
+      ∀ t : ι, (∀ n, T n ω ≠ t) → Δ (w · ω) t = 0 := by
+  obtain ⟨φ, hφ, h_unif⟩ := exists_subseq_ae_tendstoUniformly_of_hasSum hX h
+  filter_upwards [h_unif, ae_all_iff.2 hX_jump] with ω hω hj
+  have h_lim (t : ι) := tendsto_jump_of_tendstoUniformlyOn hω.tendstoUniformlyOn
+    (Eventually.of_forall fun k ↦ ⟨_, tendsto_finsetSum _ fun n _ ↦
+      ((hX n).cadlag ω).tendsto_nhdsLT_leftLim t⟩)
+    (w.isSquareIntegrable_coe.cadlag ω |>.tendsto_nhdsLT t)
+  have h_jump (k : ℕ) (t : ι) : Δ (fun u ↦ ∑ n ∈ Finset.range k, X n u ω) t
+      = ∑ n ∈ Finset.range k, Δ (X n · ω) t :=
+    jump_finsetSum fun n _ ↦ ((hX n).cadlag ω).tendsto_nhdsLT t
+  refine ⟨fun n₀ t ht ↦ ?_, fun t ht ↦ ?_⟩
+  · refine tendsto_nhds_unique (h_lim t) (tendsto_const_nhds.congr' ?_)
+    filter_upwards [eventually_gt_atTop n₀] with k hk
+    rw [h_jump (φ k) t, Finset.sum_eq_single n₀]
+    · intro n _ hn
+      exact hj n t fun hn' ↦ WithTop.coe_ne_top
+        (hn'.symm.trans (eq_top_of_disjoint_stochGraph (hT hn) (hn'.trans ht.symm)))
+    · intro h_not
+      exact absurd (Finset.mem_range.2 (hk.trans_le (hφ.id_le k))) h_not
+  · refine tendsto_nhds_unique (h_lim t) (tendsto_const_nhds.congr fun k ↦ ?_)
+    rw [h_jump (φ k) t]
+    exact (Finset.sum_eq_zero fun n _ ↦ hj n t (ht n)).symm
+
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
+  [Approximable 𝓕 P] in
 /-- **Jumps of a series of single jumps.** For a series of single jumps `ξ n 1_{[[S n, ∞[[}` at
 times with pairwise disjoint graphs converging in the Hilbert space of square-integrable
 martingales, almost surely, the jump of the sum at `t` is `ξ n` if `S n = t` and `0` if `t` is not
@@ -355,40 +391,20 @@ theorem ae_jump_tsum_toSquareIntegrable (hξ : ∀ n, IsCenteredJump (S n) (ξ n
         Δ ((∑' n, (hξ n).toSquareIntegrable : SquareIntegrable F P 𝓕) · ω) t = ξ n ω) ∧
       ∀ t : ι, (∀ n, S n ω ≠ t) →
         Δ ((∑' n, (hξ n).toSquareIntegrable : SquareIntegrable F P 𝓕) · ω) t = 0 := by
-  set w := (∑' n, (hξ n).toSquareIntegrable : SquareIntegrable F P 𝓕)
-  obtain ⟨φ, hφ, h_unif⟩ := exists_subseq_ae_tendstoUniformly_of_hasSum
-    (fun n ↦ (hξ n).isSquareIntegrable) h_sum.hasSum
-  filter_upwards [h_unif, ae_all_iff.2 fun n ↦ (hξ n).ae_eq_zero_of_eq_bot] with ω hω h_bot
-  -- the jumps of the partial sums
-  have h_lim (t : ι) := tendsto_jump_of_tendstoUniformlyOn hω.tendstoUniformlyOn
-    (Eventually.of_forall fun k ↦ ⟨_, tendsto_finsetSum _ fun n _ ↦
-      (isCadlag_singleJump (S n) (ξ n) ω).tendsto_nhdsLT_leftLim t⟩)
-    (w.isSquareIntegrable_coe.cadlag ω |>.tendsto_nhdsLT t)
-  have h_jump (k : ℕ) {t : ι} (ht : t ≠ ⊥) :
-      Δ (fun u ↦ ∑ n ∈ Finset.range k, singleJump (S n) (ξ n) u ω) t
-        = ∑ n ∈ Finset.range k, if S n ω = t then ξ n ω else 0 := by
-    rw [jump_finsetSum fun n _ ↦ (isCadlag_singleJump (S n) (ξ n) ω).tendsto_nhdsLT t]
-    exact Finset.sum_congr rfl fun n _ ↦ jump_singleJump (S n) (ξ n) ht ω
-  refine ⟨fun n₀ t ht ↦ ?_, fun t ht ↦ ?_⟩
-  · by_cases ht_bot : t = ⊥
-    · subst ht_bot
-      rw [jump_bot, h_bot n₀ ht]
-    refine tendsto_nhds_unique (h_lim t) (tendsto_const_nhds.congr' ?_)
-    filter_upwards [eventually_gt_atTop n₀] with k hk
-    rw [h_jump (φ k) ht_bot, Finset.sum_eq_single n₀]
-    · simp [ht]
-    · intro n _ hn
-      have hn' : S n ω ≠ t := fun hn' ↦ WithTop.coe_ne_top
-        (hn'.symm.trans (eq_top_of_disjoint_stochGraph (hS hn) (hn'.trans ht.symm)))
-      simp [hn']
-    · intro h_not
-      exact absurd (Finset.mem_range.2 (hk.trans_le (hφ.id_le k))) h_not
-  · by_cases ht_bot : t = ⊥
-    · subst ht_bot
-      exact jump_bot
-    refine tendsto_nhds_unique (h_lim t) (tendsto_const_nhds.congr fun k ↦ ?_)
-    rw [h_jump (φ k) ht_bot]
-    exact (Finset.sum_eq_zero fun n _ ↦ by simp [ht n]).symm
+  have h_jump (n : ℕ) : ∀ᵐ ω ∂P, ∀ t : ι, S n ω ≠ t → Δ (singleJump (S n) (ξ n) · ω) t = 0 :=
+    ae_of_all _ fun ω t ht ↦ by
+      rcases eq_or_ne t ⊥ with rfl | ht_bot
+      · exact jump_bot
+      · rw [jump_singleJump (S n) (ξ n) ht_bot]
+        simp [ht]
+  filter_upwards [ae_jump_of_hasSum (fun n ↦ (hξ n).isSquareIntegrable) hS h_jump h_sum.hasSum,
+    ae_all_iff.2 fun n ↦ (hξ n).ae_eq_zero_of_eq_bot] with ω hω h_bot
+  refine ⟨fun n t ht ↦ ?_, hω.2⟩
+  rw [hω.1 n t ht]
+  rcases eq_or_ne t ⊥ with rfl | ht_bot
+  · rw [jump_bot, h_bot n (ht.trans WithTop.coe_bot)]
+  · rw [jump_singleJump (S n) (ξ n) ht_bot]
+    simp [ht]
 
 /-- A square-integrable martingale `L` which almost surely does not jump at the times `S n`
 satisfies `E⟪L_τ, w_τ⟫ = 0` at every bounded stopping time `τ`, for a convergent series `w` of

@@ -117,6 +117,7 @@ public import BrownianMotion.Ito.FormulaHilbert
 public import BrownianMotion.Ito.FormulaPreliminaries
 public import BrownianMotion.Ito.FormulaTrace
 public import BrownianMotion.Ito.FunctionSemimartingale
+public import BrownianMotion.Ito.JumpDecomposition
 public import BrownianMotion.Ito.Pathwise
 public import BrownianMotion.Ito.QuadVariation
 public import BrownianMotion.Ito.QuadVariationMartingale
@@ -142,7 +143,9 @@ public import BrownianMotion.SemimartingaleIntegral.ControlClass
 public import BrownianMotion.SemimartingaleIntegral.Domination
 public import BrownianMotion.SemimartingaleIntegral.Emery
 public import BrownianMotion.SemimartingaleIntegral.Integral
+public import BrownianMotion.SemimartingaleIntegral.IntegralProperties
 public import BrownianMotion.SemimartingaleIntegral.IntegralQuadVariation
+public import BrownianMotion.SemimartingaleIntegral.LocalMartingale
 public import BrownianMotion.SemimartingaleIntegral.IsSemimartingale
 public import BrownianMotion.SemimartingaleIntegral.Main
 public import BrownianMotion.SemimartingaleIntegral.MartingaleControl

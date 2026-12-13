@@ -718,6 +718,21 @@ lemma HasLocallyIntegrableVariation.hasLocallyIntegrableVariation_stieltjesInteg
         lintegral_const_mul' _ _ (by simp)
     _ < ∞ := ENNReal.mul_lt_top (by simp) (h n).2
 
+-- TODO: move to `BrownianMotion/FiniteVariation/Integral.lean`
+/-- The integral of a process bounded by `1` against a process with integrable variation has
+integrable variation. -/
+lemma HasIntegrableVariation.hasIntegrableVariation_stieltjesIntegralProcess
+    (hA_iv : HasIntegrableVariation A P) (hV : ∀ ω, StronglyMeasurable (V · ω))
+    (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) :
+    HasIntegrableVariation (stieltjesIntegralProcess B V A) P := by
+  refine ⟨hasFiniteVariation_stieltjesIntegralProcess hA_iv.1
+    (stieltjesIntegrable_of_norm_le_one hV hV_le), ?_⟩
+  calc ∫⁻ ω, eVariationOn (stieltjesIntegralProcess B V A · ω) univ ∂P
+      ≤ ∫⁻ ω, ‖B‖ₑ * eVariationOn (A · ω) univ ∂P :=
+        lintegral_mono fun ω ↦ eVariationOn_stieltjesIntegralProcess_le hA_iv.1 hV hV_le ω
+    _ = ‖B‖ₑ * ∫⁻ ω, eVariationOn (A · ω) univ ∂P := lintegral_const_mul' _ _ (by simp)
+    _ < ∞ := ENNReal.mul_lt_top (by simp) hA_iv.2
+
 end VariationIntegral
 
 section Existence
@@ -727,6 +742,15 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
   [NormedAddCommGroup F] [NormedSpace ℝ F] [HasRadonNikodymProp F] {A : ι → Ω → F}
+
+omit [Approximable 𝓕 P] [NormedSpace ℝ F] [HasRadonNikodymProp F] in
+/-- An adapted process with integrable variation, vanishing at `⊥`, is integrable at each time. -/
+lemma HasIntegrableVariation.integrable_of_bot_eq_zero (hA_iv : HasIntegrableVariation A P)
+    (hA : StronglyAdapted 𝓕 A) (hA_bot : A ⊥ = 0) (t : ι) :
+    Integrable (A t) P :=
+  (hA_iv.hasIntegrableSup (hA.isStronglyProgressive_of_rightContinuous
+    hA_iv.hasFiniteVariation.isRightContinuous) hA_bot).integrable
+    (fun t ↦ ((hA t).mono (𝓕.le t)).aestronglyMeasurable) t
 
 /-- **Existence of the compensator**, for a process vanishing at `⊥`. See
 `ProbabilityTheory.HasLocallyIntegrableVariation.exists_isCompensator`. -/

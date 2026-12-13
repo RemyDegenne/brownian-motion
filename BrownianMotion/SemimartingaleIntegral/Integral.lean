@@ -59,7 +59,7 @@ predictable `K`.
 * `ProbabilityTheory.IsSemimartingale.isSemimartIntegrable_of_tendstoEmery_smul`,
   `ProbabilityTheory.IsSemimartIntegrable.tendstoEmery_smul`: any dominated approximation by bounded
   scalar multiples gives the integral.
-* `ProbabilityTheory.IsSemimartIntegrable.smul_left`: for a predictable real `K` with `|K| ≤ 1`,
+* `ProbabilityTheory.IsSemimartIntegrable.smul_left`: for a bounded predictable real `K`,
   `K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`.
 * `ProbabilityTheory.IsSemimartIntegrable.add`, `ProbabilityTheory.IsSemimartIntegrable.const_smul`:
   `L(X)` is a vector space and the integral is linear.
@@ -701,9 +701,10 @@ end Approximation
 
 section Algebra
 
-/-- **Associativity with a bounded real process**: for `V ∈ L(X)` and a predictable real process
-`K` with `|K| ≤ 1`, `K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`. -/
-theorem IsSemimartIntegrable.smul_left (hX : IsSemimartingale X 𝓕 P)
+/-- **Associativity with a real process bounded by `1`**: for `V ∈ L(X)` and a predictable real
+process `K` with `|K| ≤ 1`, `K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`. See
+`IsSemimartIntegrable.smul_left` for any bounded `K`. -/
+theorem IsSemimartIntegrable.smul_left_of_abs_le_one (hX : IsSemimartingale X 𝓕 P)
     (hV : IsSemimartIntegrable B V X 𝓕 P) {K : ι → Ω → ℝ} (hK : IsStronglyPredictable 𝓕 K)
     (hK_le : ∀ t ω, |K t ω| ≤ 1) :
     IsSemimartIntegrable B (fun t ω ↦ K t ω • V t ω) X 𝓕 P ∧
@@ -884,6 +885,39 @@ theorem IsSemimartIntegrable.const_smul (hX : IsSemimartingale X 𝓕 P)
     ext s ω'
     simp only [hI_def, Pi.smul_apply]
     split_ifs <;> simp
+
+/-- **Associativity with a bounded real process**: for `V ∈ L(X)` and a predictable real process
+`K` with `|K| ≤ C`, `K V ∈ L(X)` and `∫ B (K V, dX) = ∫ K d(∫ B (V, dX))`. -/
+theorem IsSemimartIntegrable.smul_left (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsSemimartIntegrable B V X 𝓕 P) {K : ι → Ω → ℝ} (hK : IsStronglyPredictable 𝓕 K)
+    {C : ℝ} (hK_le : ∀ t ω, |K t ω| ≤ C) :
+    IsSemimartIntegrable B (fun t ω ↦ K t ω • V t ω) X 𝓕 P ∧
+      ∀ᵐ ω ∂P, ∀ t, ((fun t ω ↦ K t ω • V t ω) ●[B; 𝓕, P] X) t ω
+        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (V ●[B; 𝓕, P] X) 𝓕 P t ω := by
+  have hJ := isSemimartingale_semimartIntegral (B := B) (V := V) (X := X) (𝓕 := 𝓕) (P := P)
+  -- `K = c K'` with `|K'| ≤ 1`
+  set c : ℝ := max C 1 with hc_def
+  have hc : 0 < c := lt_of_lt_of_le one_pos (le_max_right _ _)
+  set K' : ι → Ω → ℝ := fun t ω ↦ c⁻¹ * K t ω with hK'_def
+  have hK' : IsStronglyPredictable 𝓕 K' := hK.const_mul c⁻¹
+  have hK'_le (t : ι) (ω : Ω) : |K' t ω| ≤ 1 := by
+    rw [hK'_def, abs_mul, abs_inv, abs_of_pos hc, inv_mul_le_iff₀ hc, mul_one]
+    exact (hK_le t ω).trans (le_max_left _ _)
+  have hcK' : c • K' = K := by
+    ext t ω
+    simp [hK'_def, ← mul_assoc, mul_inv_cancel₀ hc.ne']
+  have hcK'V : (c • fun t ω ↦ K' t ω • V t ω) = fun t ω ↦ K t ω • V t ω := by
+    ext t ω
+    simp [hK'_def, smul_smul, ← mul_assoc, mul_inv_cancel₀ hc.ne']
+  obtain ⟨h₁, h₁_eq⟩ := hV.smul_left_of_abs_le_one hX hK' hK'_le
+  obtain ⟨h₂, h₂_eq⟩ := h₁.const_smul hX c
+  rw [hcK'V] at h₂ h₂_eq
+  refine ⟨h₂, ?_⟩
+  have h_smul := hJ.stochIntegral_smul (B := ContinuousLinearMap.lsmul ℝ ℝ) hK'
+    (fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK'_le s ω)⟩) c
+  rw [hcK'] at h_smul
+  filter_upwards [h₁_eq, h₂_eq, h_smul] with ω e₁ e₂ e₃ t
+  rw [e₂ t, e₃ t, e₁ t]
 
 /-- **The integrals of indistinguishable processes are indistinguishable.** -/
 theorem IsSemimartIntegrable.congr (hX : IsSemimartingale X 𝓕 P)
