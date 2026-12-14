@@ -1012,7 +1012,7 @@ theorem IsSemimartIntegrable.tendstoEmery_semimartIntegral_smul (hX : IsSemimart
   have hJ := isSemimartingale_semimartIntegral (B := B) (V := V) (X := X) (𝓕 := 𝓕) (P := P)
   have hK₀_le (t : ι) (ω : Ω) : |K₀ t ω| ≤ C :=
     le_of_tendsto' ((hK_lim t ω).abs) fun n ↦ hK_le n t ω
-  exact hJ.tendstoEmery_stochIntegral_lsmul hK hK₀ hK_le hK_lim
+  exact hJ.tendstoEmery_stochIntegral_lsmul hK hK_le hK_lim
     (fun n ↦ isSemimartingale_semimartIntegral) (fun n ↦ (hV.smul_left hX (hK n) (hK_le n)).2)
     isSemimartingale_semimartIntegral (hV.smul_left hX hK₀ hK₀_le).2
 

@@ -12,11 +12,13 @@ public import Mathlib.Analysis.InnerProductSpace.ProdL2
 # The cross covariation of two Hilbert-valued semimartingales
 
 For semimartingales `X` and `Y` with values in Hilbert spaces `F` and `F'`, the cross covariation
-`[[X, Y]]` is a process with values in the continuous dual of the Banach space of continuous
-bilinear forms on `F × F'`. It pairs a bilinear form `β` with the limit in probability of the sums
-`∑_d β (ΔX_d, ΔY_d)`. We define it as the trace-class tensor quadratic variation of the pair
-`Z = (X, Y)`, with values in the Hilbert product `WithLp 2 (F × F')`, paired with the bilinear
-forms `(z, z') ↦ β (fst z) (snd z')`. For `Y = X`, it pairs `β` with `[[X]]`.
+`[[X, Y]]` is a process with values in the continuous dual of the Banach space
+`BilinFormSpace₂ F F'` of continuous bilinear forms on `F × F'`. It pairs a bilinear form `β`
+with the limit in probability of the sums `∑_d β (ΔX_d, ΔY_d)`. We define it as the trace-class
+tensor quadratic variation of the pair `Z = (X, Y)`, with values in the Hilbert product
+`WithLp 2 (F × F')`, paired with the bilinear forms `(z, z') ↦ β (fst z) (snd z')`. For `Y = X`,
+`[[X, X]]` and `[[X]]` both act on `BilinFormSpace F = BilinFormSpace₂ F F`, and they agree on
+each `β`.
 
 For continuous bilinear maps `B : E →L[ℝ] F →L[ℝ] G` and `B' : E' →L[ℝ] F' →L[ℝ] G` with values in
 a Hilbert space `G` and locally bounded predictable processes `V` and `V'`, the covariation of the
@@ -28,8 +30,6 @@ where `β(v, v')` is the continuous bilinear form `(x, y) ↦ ⟪B v x, B' v' y�
 
 ## Main definitions
 
-* `ProbabilityTheory.BilinFormSpace₂ F F'`: the Banach space of continuous bilinear forms on
-  `F × F'`, a type synonym for `F →L[ℝ] F' →L[ℝ] ℝ`.
 * `ProbabilityTheory.crossBilinFormL F F'`: the continuous linear map sending a bilinear form `β`
   on `F × F'` to the bilinear form `(z, z') ↦ β (fst z) (snd z')` on `WithLp 2 (F × F')`.
 * `ProbabilityTheory.semimartTraceCovariation X Y 𝓕 P`: the cross covariation `[[X, Y]]`.
@@ -75,10 +75,6 @@ For real integrands and scalar multiplications `B = B'`, the bilinear form `β(v
 `[V ● X, Y] = ∫ V d[X, Y]` is the case `W = 1`, since `1 ● Y = Y - Y_⊥` has the same covariations
 as `Y`.
 
-As for `ProbabilityTheory.BilinFormSpace`, the space `F →L[ℝ] F' →L[ℝ] ℝ` is wrapped in the type
-synonym `BilinFormSpace₂ F F'`, since instance search does not find the normed structure of
-`(F →L[ℝ] F' →L[ℝ] ℝ) →L[ℝ] ℝ`.
-
 ## References
 
 * M. Métivier, *Semimartingales: a course on stochastic processes*, de Gruyter, 1982, 26.11, 26.12.
@@ -92,37 +88,6 @@ open MeasureTheory Filter Function Set
 open scoped ENNReal NNReal Topology
 
 namespace ProbabilityTheory
-
-/-! ### Bilinear forms on a product of two spaces -/
-
-section BilinFormSpace₂
-
-variable (F F' : Type*) [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup F']
-  [NormedSpace ℝ F']
-
-/-- The Banach space of continuous bilinear forms on `F × F'`. It is a type synonym for
-`F →L[ℝ] F' →L[ℝ] ℝ`, so that instance search finds the normed structure of its continuous dual,
-which it does not for `(F →L[ℝ] F' →L[ℝ] ℝ) →L[ℝ] ℝ` (see `BilinFormSpace` for the case
-`F = F'`). -/
-def BilinFormSpace₂ : Type _ := F →L[ℝ] F' →L[ℝ] ℝ
-
-/-- The operator norm on the continuous bilinear forms. -/
-noncomputable instance : NormedAddCommGroup (BilinFormSpace₂ F F') :=
-  inferInstanceAs (NormedAddCommGroup (F →L[ℝ] F' →L[ℝ] ℝ))
-
-/-- The real normed space of continuous bilinear forms. -/
-noncomputable instance : NormedSpace ℝ (BilinFormSpace₂ F F') :=
-  inferInstanceAs (NormedSpace ℝ (F →L[ℝ] F' →L[ℝ] ℝ))
-
-/-- The space of continuous bilinear forms is complete. -/
-instance : CompleteSpace (BilinFormSpace₂ F F') :=
-  inferInstanceAs (CompleteSpace (F →L[ℝ] F' →L[ℝ] ℝ))
-
-/-- A continuous bilinear form on `F × F'` as an element of `BilinFormSpace₂ F F'`. -/
-noncomputable def BilinFormSpace₂.of : (F →L[ℝ] F' →L[ℝ] ℝ) ≃ₗᵢ[ℝ] BilinFormSpace₂ F F' :=
-  LinearIsometryEquiv.refl ℝ _
-
-end BilinFormSpace₂
 
 section CrossBilinForm
 
@@ -294,22 +259,20 @@ theorem IsSemimartingale.tendstoInMeasure_sum_semimartTraceCovariation
 bilinear form `β` on `F`, almost surely `⟨β, [[X, X]]_t⟩ = ⟨β, [[X]]_t⟩` for all `t`. Both sides
 are limits in probability of the sums `∑_d β (ΔX_d, ΔX_d)` and have right-continuous paths. -/
 theorem IsSemimartingale.ae_semimartTraceCovariation_self_apply
-    (hX : IsSemimartingale X 𝓕 P) (β : F →L[ℝ] F →L[ℝ] ℝ) :
-    ∀ᵐ ω ∂P, ∀ t, semimartTraceCovariation X X 𝓕 P t ω (BilinFormSpace₂.of F F β)
-      = semimartTraceQuadVariation X 𝓕 P t ω (BilinFormSpace.of F β) := by
-  have h : (fun t ω ↦ semimartTraceCovariation X X 𝓕 P t ω (BilinFormSpace₂.of F F β))
+    (hX : IsSemimartingale X 𝓕 P) (β : BilinFormSpace F) :
+    ∀ᵐ ω ∂P, ∀ t,
+      semimartTraceCovariation X X 𝓕 P t ω β = semimartTraceQuadVariation X 𝓕 P t ω β := by
+  obtain ⟨β, rfl⟩ := (BilinFormSpace.of F).surjective β
+  have hβ := (ContinuousLinearMap.apply ℝ ℝ (BilinFormSpace.of F β)).continuous
+  have h : (fun t ω ↦ semimartTraceCovariation X X 𝓕 P t ω (BilinFormSpace.of F β))
       ≡ᵐ[P] fun t ω ↦ semimartTraceQuadVariation X 𝓕 P t ω (BilinFormSpace.of F β) := by
     refine indistinguishable_of_modification' ?_ ?_ fun t ↦ tendstoInMeasure_ae_unique
       (hX.tendstoInMeasure_sum_semimartTraceCovariation hX β t)
       (hX.tendstoInMeasure_sum_semimartTraceQuadVariation β t)
     · filter_upwards [hX.ae_locallyBoundedVariationOn_semimartTraceCovariation hX]
-        with ω ⟨hrc, _⟩
-      exact fun s ↦ (ContinuousLinearMap.apply ℝ ℝ
-        (BilinFormSpace₂.of F F β)).continuous.continuousAt.comp_continuousWithinAt (hrc s)
+        with ω ⟨hrc, _⟩ s using hβ.continuousAt.comp_continuousWithinAt (hrc s)
     · filter_upwards [hX.ae_locallyBoundedVariationOn_semimartTraceQuadVariation]
-        with ω ⟨hrc, _⟩
-      exact fun s ↦ (ContinuousLinearMap.apply ℝ ℝ
-        (BilinFormSpace.of F β)).continuous.continuousAt.comp_continuousWithinAt (hrc s)
+        with ω ⟨hrc, _⟩ s using hβ.continuousAt.comp_continuousWithinAt (hrc s)
   exact h
 
 end CrossCovariation
@@ -357,76 +320,6 @@ variable {ι Ω E E' F F' G : Type*} [ConditionallyCompleteLinearOrderBot ι] [T
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   {B : E →L[ℝ] F →L[ℝ] G} {B' : E' →L[ℝ] F' →L[ℝ] G} {X : ι → Ω → F} {Y : ι → Ω → F'}
-
-omit [CompleteSpace F] [CompleteSpace F'] [CompleteSpace G] in
-/-- The bilinear form `(x, y) ↦ ⟪B v x, B' v' y⟫` on `F × F'` depends continuously on
-`(v, v')`. -/
-lemma continuous_bilinFormSpace₂_of_bilinearComp :
-    Continuous fun p : E × E' ↦
-      BilinFormSpace₂.of F F' ((innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B p.1) (B' p.2)) := by
-  have h : (fun p : E × E' ↦ (innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B p.1) (B' p.2))
-      = fun p ↦ ((ContinuousLinearMap.compL ℝ F' G ℝ).flip (B' p.2)).comp
-        ((ContinuousLinearMap.compL ℝ F G (G →L[ℝ] ℝ) (innerSL ℝ)) (B p.1)) := by
-    ext p x y
-    rfl
-  refine (BilinFormSpace₂.of F F').continuous.comp ?_
-  rw [h]
-  exact (((ContinuousLinearMap.compL ℝ F' G ℝ).flip).continuous.comp
-    (B'.continuous.comp continuous_snd)).clm_comp
-    ((ContinuousLinearMap.compL ℝ F G (G →L[ℝ] ℝ) (innerSL ℝ)).continuous.comp
-      (B.continuous.comp continuous_fst))
-
-omit [CompleteSpace F] [CompleteSpace F'] [CompleteSpace G] in
-/-- A bound on the norm of the bilinear form `(x, y) ↦ ⟪B v x, B' v' y⟫` on `F × F'`. -/
-lemma norm_bilinFormSpace₂_of_bilinearComp_le {v : E} {v' : E'} {c c' : ℝ} (hv : ‖v‖ ≤ c)
-    (hv' : ‖v'‖ ≤ c') :
-    ‖BilinFormSpace₂.of F F' ((innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B v) (B' v'))‖
-      ≤ ‖B‖ * c * (‖B'‖ * c') := by
-  rw [LinearIsometryEquiv.norm_map]
-  refine ContinuousLinearMap.opNorm_le_bound₂ _ (by
-    have := (norm_nonneg v).trans hv
-    have := (norm_nonneg v').trans hv'
-    positivity) fun x y ↦ ?_
-  calc ‖inner ℝ (B v x) (B' v' y)‖ ≤ ‖B v x‖ * ‖B' v' y‖ := by
-        rw [Real.norm_eq_abs]
-        exact abs_real_inner_le_norm _ _
-    _ ≤ (‖B v‖ * ‖x‖) * (‖B' v'‖ * ‖y‖) := by
-        gcongr <;> exact ContinuousLinearMap.le_opNorm _ _
-    _ ≤ (‖B‖ * c * ‖x‖) * (‖B'‖ * c' * ‖y‖) := by
-        have hc : 0 ≤ c := (norm_nonneg v).trans hv
-        exact mul_le_mul (mul_le_mul_of_nonneg_right ((B.le_opNorm v).trans
-          (mul_le_mul_of_nonneg_left hv (norm_nonneg _))) (norm_nonneg x))
-          (mul_le_mul_of_nonneg_right ((B'.le_opNorm v').trans
-            (mul_le_mul_of_nonneg_left hv' (norm_nonneg _))) (norm_nonneg y))
-          (by positivity) (mul_nonneg (mul_nonneg (norm_nonneg B) hc) (norm_nonneg x))
-    _ = ‖B‖ * c * (‖B'‖ * c') * ‖x‖ * ‖y‖ := by ring
-
-omit [PolishSpace ι] [CompleteSpace F] [CompleteSpace F'] [CompleteSpace G] in
-/-- For strongly measurable functions `v` and `v'` that are bounded on `Iic t`, the bilinear forms
-`β(v, v') = ((x, y) ↦ ⟪B v x, B' v' y⟫)` on `F × F'` are integrable against the Stieltjes measure
-on `Iic t` of a right-continuous function with locally bounded variation. -/
-lemma integrable_stieltjesMeasureIic_bilinFormSpace₂_of_bilinearComp [SecondCountableTopology ι]
-    {H : Type*} [NormedAddCommGroup H] [CompleteSpace H] {A : ι → H}
-    (hA : LocallyBoundedVariationOn A univ) (hA_rc : IsRightContinuous A) {v : ι → E}
-    {v' : ι → E'} (hv : StronglyMeasurable v) (hv' : StronglyMeasurable v') {t : ι}
-    (hv_bdd : BddAbove ((fun s ↦ ‖v s‖) '' Iic t))
-    (hv'_bdd : BddAbove ((fun s ↦ ‖v' s‖) '' Iic t)) :
-    (stieltjesMeasureIic A t).Integrable fun s ↦ BilinFormSpace₂.of F F'
-      ((innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B (v s)) (B' (v' s))) := by
-  obtain ⟨K, hK⟩ := hv_bdd
-  obtain ⟨K', hK'⟩ := hv'_bdd
-  obtain ⟨Φ, hΦ_def⟩ : ∃ Φ : E × E' → BilinFormSpace₂ F F', Φ = fun p ↦ BilinFormSpace₂.of F F'
-      ((innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B p.1) (B' p.2)) := ⟨_, rfl⟩
-  have hΦ : Continuous Φ := by
-    rw [hΦ_def]
-    exact continuous_bilinFormSpace₂_of_bilinearComp
-  have hΦ_le (s : ι) (hs : s ∈ Ioc ⊥ t) : ‖Φ (v s, v' s)‖ ≤ ‖B‖ * K * (‖B'‖ * K') := by
-    rw [hΦ_def]
-    exact norm_bilinFormSpace₂_of_bilinearComp_le (hK ⟨s, hs.2, rfl⟩) (hK' ⟨s, hs.2, rfl⟩)
-  have h := integrable_stieltjesMeasureIic_of_norm_le hA hA_rc
-    (hΦ.comp_stronglyMeasurable (hv.prodMk hv')) hΦ_le
-  subst hΦ_def
-  exact h
 
 /-- **The covariation of integrals against two semimartingales**: for semimartingales `X` and `Y`
 with values in Hilbert spaces `F` and `F'` and predictable processes `V` and `V'` whose paths are

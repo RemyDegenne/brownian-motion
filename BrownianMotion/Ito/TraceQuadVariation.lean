@@ -31,8 +31,8 @@ intervals `Iic t`.
 
 ## Main definitions
 
-* `BilinFormSpace F`: the Banach space of continuous bilinear forms on `F`, a type synonym for
-  `F →L[ℝ] F →L[ℝ] ℝ`.
+* `BilinFormSpace₂ F F'`: the Banach space of continuous bilinear forms on `F × F'`, a type
+  synonym for `F →L[ℝ] F' →L[ℝ] ℝ`, and its diagonal case `BilinFormSpace F = BilinFormSpace₂ F F`.
 * `semimartTensorQuadVariationOn V X 𝓕 P`: the compression `L^V` of the tensor quadratic variation
   to a finite-dimensional subspace `V`.
 * `approxSubspaces X`: an increasing sequence of finite-dimensional subspaces approximating the
@@ -65,25 +65,34 @@ namespace ProbabilityTheory
 
 section BilinFormSpace
 
-variable (F : Type*) [NormedAddCommGroup F] [InnerProductSpace ℝ F]
+variable (F F' : Type*) [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup F']
+  [NormedSpace ℝ F']
 
-/-- The Banach space of continuous bilinear forms on `F`. It is a type synonym for
-`F →L[ℝ] F →L[ℝ] ℝ`, so that instance search finds the normed structure of its continuous dual,
-which it does not for `(F →L[ℝ] F →L[ℝ] ℝ) →L[ℝ] ℝ`. -/
-def BilinFormSpace : Type _ := F →L[ℝ] F →L[ℝ] ℝ
+/-- The Banach space of continuous bilinear forms on `F × F'`. It is a type synonym for
+`F →L[ℝ] F' →L[ℝ] ℝ`, so that instance search finds the normed structure of its continuous dual,
+which it does not for `(F →L[ℝ] F' →L[ℝ] ℝ) →L[ℝ] ℝ`. -/
+def BilinFormSpace₂ : Type _ := F →L[ℝ] F' →L[ℝ] ℝ
 
-noncomputable instance : NormedAddCommGroup (BilinFormSpace F) :=
-  inferInstanceAs (NormedAddCommGroup (F →L[ℝ] F →L[ℝ] ℝ))
+noncomputable instance : NormedAddCommGroup (BilinFormSpace₂ F F') :=
+  inferInstanceAs (NormedAddCommGroup (F →L[ℝ] F' →L[ℝ] ℝ))
 
-noncomputable instance : NormedSpace ℝ (BilinFormSpace F) :=
-  inferInstanceAs (NormedSpace ℝ (F →L[ℝ] F →L[ℝ] ℝ))
+noncomputable instance : NormedSpace ℝ (BilinFormSpace₂ F F') :=
+  inferInstanceAs (NormedSpace ℝ (F →L[ℝ] F' →L[ℝ] ℝ))
 
-instance : CompleteSpace (BilinFormSpace F) :=
-  inferInstanceAs (CompleteSpace (F →L[ℝ] F →L[ℝ] ℝ))
+instance : CompleteSpace (BilinFormSpace₂ F F') :=
+  inferInstanceAs (CompleteSpace (F →L[ℝ] F' →L[ℝ] ℝ))
 
-/-- A continuous bilinear form as an element of `BilinFormSpace F`. -/
-noncomputable def BilinFormSpace.of : (F →L[ℝ] F →L[ℝ] ℝ) ≃ₗᵢ[ℝ] BilinFormSpace F :=
+/-- A continuous bilinear form on `F × F'` as an element of `BilinFormSpace₂ F F'`. -/
+noncomputable def BilinFormSpace₂.of : (F →L[ℝ] F' →L[ℝ] ℝ) ≃ₗᵢ[ℝ] BilinFormSpace₂ F F' :=
   LinearIsometryEquiv.refl ℝ _
+
+/-- The Banach space of continuous bilinear forms on `F`, the case `F' = F` of
+`BilinFormSpace₂ F F'`. -/
+abbrev BilinFormSpace : Type _ := BilinFormSpace₂ F F
+
+/-- A continuous bilinear form on `F` as an element of `BilinFormSpace F`. -/
+noncomputable abbrev BilinFormSpace.of : (F →L[ℝ] F →L[ℝ] ℝ) ≃ₗᵢ[ℝ] BilinFormSpace F :=
+  BilinFormSpace₂.of F F
 
 variable {F}
 

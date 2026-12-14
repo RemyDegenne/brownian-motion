@@ -1267,7 +1267,7 @@ theorem IsSemimartingale.isSemimartIntegrable_of_tendsto_of_tendstoEmery
     ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hL s ω)⟩
   -- `∫ K n dX → ∫ K₀ dX` by dominated convergence
   have h₁ : TendstoEmery 𝓕 P (fun n ↦ (K n ●[𝓕, P] X)) (K₀ ●[𝓕, P] X) :=
-    hX.tendstoEmery_stochIntegral_lsmul hK hK₀ hK_le hK_lim
+    hX.tendstoEmery_stochIntegral_lsmul hK hK_le hK_lim
       (fun n ↦ isSemimartingale_semimartIntegral)
       (fun n ↦ hX.semimartIntegral_eq_stochIntegral_of_bddAbove (hK n) (h_bdd (hK_le n)))
       isSemimartingale_semimartIntegral

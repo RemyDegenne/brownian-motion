@@ -615,10 +615,10 @@ theorem IsSemimartingale.ae_semimartCovariation_semimartIntegral_of_isDecomposit
       ((innerSL ℝ : G →L[ℝ] G →L[ℝ] ℝ).bilinearComp (B p.1) (B' p.2)) := ⟨_, rfl⟩
   have hΦ : Continuous Φ := by
     rw [hΦ_def]
-    exact continuous_bilinearComp_innerSL
+    exact continuous_bilinFormSpace₂_of_bilinearComp
   have hΦ_le (v : E) (v' : E') : ‖Φ (v, v')‖ ≤ ‖B‖ * ‖v‖ * (‖B'‖ * ‖v'‖) := by
     rw [hΦ_def]
-    exact norm_bilinFormSpace_of_bilinearComp_le v v'
+    exact norm_bilinFormSpace₂_of_bilinearComp_le le_rfl le_rfl
   have hV_pred := hV.isStronglyPredictable
   have hV'_pred := hV'.isStronglyPredictable
   have hIs (U : ι → Ω → E) : IsSemimartingale (U ●[B; 𝓕, P] X) 𝓕 P :=

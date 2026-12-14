@@ -236,80 +236,25 @@ lemma TendstoEmery.stochIntegral_lsmul {Y : ℕ → ι → Ω → G} {Z : ι →
     rw [smul_eq_mul, abs_mul]
     exact (mul_le_mul (hK'_le t ω) (hK_le t ω) (abs_nonneg _) zero_le_one).trans_eq (one_mul 1)
 
-/-- **Sums of limits in the Émery topology.** -/
-lemma TendstoEmery.add {Y₁ Y₂ : ℕ → ι → Ω → G} {Z₁ Z₂ : ι → Ω → G}
-    (h₁ : TendstoEmery 𝓕 P Y₁ Z₁) (h₂ : TendstoEmery 𝓕 P Y₂ Z₂)
-    (hY₁ : ∀ n, IsSemimartingale (Y₁ n) 𝓕 P) (hY₂ : ∀ n, IsSemimartingale (Y₂ n) 𝓕 P)
-    (hZ₁ : IsSemimartingale Z₁ 𝓕 P) (hZ₂ : IsSemimartingale Z₂ 𝓕 P) :
-    TendstoEmery 𝓕 P (fun n ↦ Y₁ n + Y₂ n) (Z₁ + Z₂) := by
-  refine ⟨h₁.1.add h₂.1, fun T ε hε ↦ ?_⟩
-  have hε2 : 0 < ε / 2 := ENNReal.half_pos hε.ne'
-  have h_sum := (h₁.2 T (ε / 2) hε2).add (h₂.2 T (ε / 2) hε2)
-  rw [add_zero] at h_sum
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h_sum (fun _ ↦ zero_le)
-    fun n ↦ iSup₂_le fun K hK ↦ iSup_le fun hK_le ↦ ?_
-  have hK_norm (t : ι) (ω : Ω) : ‖K t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK_le t ω)
-  have h_eq : (fun t ω ↦ (Y₁ n + Y₂ n) t ω - (Z₁ + Z₂) t ω)
-      = (fun t ω ↦ Y₁ n t ω - Z₁ t ω) + fun t ω ↦ Y₂ n t ω - Z₂ t ω := by
-    ext t ω
-    simp only [Pi.add_apply]
-    abel
-  have hD₁ : IsSemimartingale (fun t ω ↦ Y₁ n t ω - Z₁ t ω) 𝓕 P := (hY₁ n).sub hZ₁
-  have hD₂ : IsSemimartingale (fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P := (hY₂ n).sub hZ₂
-  have h_add := hD₁.stochIntegral_add_right (B := ContinuousLinearMap.lsmul ℝ ℝ) hD₂ hK
-    fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_norm s ω⟩
-  rw [h_eq]
-  refine le_trans ?_ (add_le_add (le_iSup₂_of_le K hK (le_iSup_of_le hK_le le_rfl))
-    (le_iSup₂_of_le K hK (le_iSup_of_le hK_le le_rfl)))
-  refine (measure_mono_ae ?_).trans (measure_union_le _ _)
-  filter_upwards [h_add] with ω hω (hmem : ε ≤ _)
-  simp only [mem_union, mem_ofPred_eq]
-  by_contra! hlt
-  refine (lt_irrefl ε) (hmem.trans_lt ?_)
-  calc ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-        ((fun t ω ↦ Y₁ n t ω - Z₁ t ω) + fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P t ω‖ₑ
-      ≤ (⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-          (fun t ω ↦ Y₁ n t ω - Z₁ t ω) 𝓕 P t ω‖ₑ)
-        + ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-          (fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P t ω‖ₑ := by
-        refine iSup₂_le fun t ht ↦ ?_
-        rw [hω t]
-        exact (eNorm_add_le _ _).trans (add_le_add (le_iSup₂_of_le t ht le_rfl)
-          (le_iSup₂_of_le t ht le_rfl))
-    _ < ε / 2 + ε / 2 := ENNReal.add_lt_add hlt.1 hlt.2
-    _ = ε := ENNReal.add_halves ε
-
 /-- **Dominated convergence in the Émery topology**, for bounded predictable real integrands: if
 `K n → K₀` pointwise with `|K n| ≤ C`, versions of the integrals `∫ K n dZ` converge to a version
-of `∫ K₀ dZ` in the Émery topology. -/
+of `∫ K₀ dZ` in the Émery topology. This is `tendstoEmery_stochIntegral` for a control process of
+`Z`, with a constant domination. -/
 lemma IsSemimartingale.tendstoEmery_stochIntegral_lsmul {Z : ι → Ω → G}
     (hZ : IsSemimartingale Z 𝓕 P) {K : ℕ → ι → Ω → ℝ} {K₀ : ι → Ω → ℝ}
-    (hK : ∀ n, IsStronglyPredictable 𝓕 (K n)) (hK₀ : IsStronglyPredictable 𝓕 K₀) {C : ℝ}
-    (hK_le : ∀ n t ω, |K n t ω| ≤ C) (hK_lim : ∀ t ω, Tendsto (fun n ↦ K n t ω) atTop (𝓝 (K₀ t ω)))
+    (hK : ∀ n, IsStronglyPredictable 𝓕 (K n)) {C : ℝ} (hK_le : ∀ n t ω, |K n t ω| ≤ C)
+    (hK_lim : ∀ t ω, Tendsto (fun n ↦ K n t ω) atTop (𝓝 (K₀ t ω)))
     {W : ℕ → ι → Ω → G} (hW : ∀ n, IsSemimartingale (W n) 𝓕 P)
     (hW_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t,
       W n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (K n) Z 𝓕 P t ω)
     {W' : ι → Ω → G} (hW' : IsSemimartingale W' 𝓕 P)
     (hW'_eq : ∀ᵐ ω ∂P, ∀ t, W' t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K₀ Z 𝓕 P t ω) :
     TendstoEmery 𝓕 P W W' := by
-  have hK₀_le (t : ι) (ω : Ω) : |K₀ t ω| ≤ C :=
-    le_of_tendsto' ((hK_lim t ω).abs) fun n ↦ hK_le n t ω
-  have hbdd {L : ι → Ω → ℝ} (hL : ∀ t ω, |L t ω| ≤ C) (ω : Ω) (t : ι) :
-      BddAbove ((fun s ↦ ‖L s ω‖) '' Iic t) :=
-    ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hL s ω)⟩
-  have hU : IsDecompositionIntegrable (fun (_ : ι) (_ : Ω) ↦ |C|) Z 𝓕 P :=
-    hZ.isDecompositionIntegrable_of_bddAbove (isStronglyPredictable_const 𝓕 _)
-      fun ω t ↦ ⟨|C|, fun _ ⟨s, _, hs⟩ ↦ hs ▸ by simp⟩
-  refine hZ.tendstoEmery_decompositionIntegral (B := ContinuousLinearMap.lsmul ℝ ℝ) hU hK
-    (fun n t ω ↦ ?_) hK_lim hW (fun n ↦ ?_) hW' ?_
-  · rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_abs]
-    exact (hK_le n t ω).trans (le_abs_self C)
-  · filter_upwards [hW_eq n, hZ.decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := ContinuousLinearMap.lsmul ℝ ℝ) (hK n) (hbdd (hK_le n))] with ω h₁ h₂ t
-    rw [h₁ t, h₂ t]
-  · filter_upwards [hW'_eq, hZ.decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := ContinuousLinearMap.lsmul ℝ ℝ) hK₀ (hbdd hK₀_le)] with ω h₁ h₂ t
-    rw [h₁ t, h₂ t]
+  obtain ⟨A, hA⟩ := hZ.exists_isControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] G →L[ℝ] G)
+  exact tendstoEmery_stochIntegral hZ.isRightContinuous hZ.stronglyMeasurable hA hK
+    (.const C) (fun n t ω ↦ (Real.norm_eq_abs _).trans_le (hK_le n t ω)) hK_lim
+    (fun n ↦ (hW n).isRightContinuous) (fun n ↦ (hW n).stronglyMeasurable) hW_eq
+    hW'.isRightContinuous hW'.stronglyMeasurable hW'_eq
 
 /-- The integral of the constant `1` against a semimartingale `Z` is `Z - Z_⊥`. -/
 lemma IsSemimartingale.ae_stochIntegral_lsmul_one {Z : ι → Ω → G} (hZ : IsSemimartingale Z 𝓕 P) :
@@ -634,7 +579,7 @@ theorem IsSemimartingale.isSemimartIntegrable_of_tendstoEmery_smul (hX : IsSemim
   have hZ' : IsSemimartingale (fun t ω ↦ Z t ω - Z ⊥ ω) 𝓕 P :=
     hZ.sub ((hasFiniteVariation_const_fun (Z ⊥)).isSemimartingale
       fun _ ↦ (hZ.stronglyAdapted ⊥).mono (𝓕.mono bot_le))
-  have hW_lim := hZ.tendstoEmery_stochIntegral_lsmul hI (isStronglyPredictable_const 𝓕 _)
+  have hW_lim := hZ.tendstoEmery_stochIntegral_lsmul hI
     (fun m t ω ↦ hI_le m t ω) hI_lim hW hW_eq hZ' (by
       filter_upwards [hZ.ae_stochIntegral_lsmul_one] with ω hω t
       exact (hω t).symm)
@@ -692,7 +637,7 @@ theorem IsSemimartIntegrable.tendstoEmery_smul (hX : IsSemimartingale X 𝓕 P)
     have h₂ := hY'_lim.tendstoUcp_stochIntegral hY' hJ (hK n) (hK_le n)
     exact h₁.ae_eq (h₂.congr fun m ↦ h_assoc m)
   -- the integrals `∫ K n d(∫ B (V, dX))` converge to `∫ B (V, dX)`
-  refine hJ.tendstoEmery_stochIntegral_lsmul hK (isStronglyPredictable_const 𝓕 _) hK_le hK_lim hY
+  refine hJ.tendstoEmery_stochIntegral_lsmul hK hK_le hK_lim hY
     (fun n ↦ ?_) hJ ?_
   · filter_upwards [hY_eq n, h_step n] with ω h₁ h₂ t
     rw [h₁ t, h₂ t]

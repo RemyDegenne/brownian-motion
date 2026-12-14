@@ -17,13 +17,11 @@ for all `t` and `ω` (`IsControlIntegrable`), belongs to `L(X)`, and its integra
 `stochIntegral` with respect to control processes.
 
 The integrals `∫ (V 1_{|V| ≤ n}) dX` of the truncations converge to `∫ V dX` in the Émery topology
-as soon as `∫ V dX` is a semimartingale: by associativity,
-`∫ K d(∫ V_n dX - ∫ V dX) = ∫ K (V_n - V) dX` for `|K| ≤ 1`, and the inequality of Lenglart type
-for the control process bounds its supremum in probability by that of
-`A_T ∫_{(⊥, T]} (V - V_n)² dA`, uniformly in `K`. The control process for the dual integrands makes
-`∫ V dX` a semimartingale: `A` gives a control process of `∫ V dX` for the dual integrands, and an
-adapted càdlàg process with such a control process is a semimartingale (Métivier 23.14). Neither
-control process can be omitted in infinite dimension (see
+as soon as `∫ V dX` is a semimartingale, by the dominated convergence theorem in the Émery topology
+for control processes (`tendstoEmery_stochIntegral`). The control process for the dual integrands
+makes `∫ V dX` a semimartingale: `A` gives a control process of `∫ V dX` for the dual integrands,
+and an adapted càdlàg process with such a control process is a semimartingale (Métivier 23.14).
+Neither control process can be omitted in infinite dimension (see
 `IsSemimartingale.isSemimartIntegrable_of_isControlIntegrable`). For a real `X`, the two kinds of
 control processes are the same.
 
@@ -85,11 +83,8 @@ omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 Émery topology**: let `X` be a semimartingale, `A` a control process of `X` for the real
 integrands and `V` a predictable real process integrable with respect to `A`. If `Y n` are
 semimartingales indistinguishable from the integrals of the truncations `V 1_{|V| ≤ n}` and `Z` is a
-semimartingale indistinguishable from `∫ V dX`, then `Y n → Z` in the Émery topology.
-
-By associativity, `∫ K d(Y n - Z) = ∫ K (V 1_{|V| ≤ n} - V) dX` for `|K| ≤ 1`, and the inequality
-of Lenglart type for the control process bounds its supremum in probability by that of
-`A_T ∫_{(⊥, T]} (V - V 1_{|V| ≤ n})² dA`, uniformly in `K`. -/
+semimartingale indistinguishable from `∫ V dX`, then `Y n → Z` in the Émery topology. This is the
+dominated convergence theorem `tendstoEmery_stochIntegral`, with the domination `|V|`. -/
 theorem IsSemimartingale.tendstoEmery_of_isControlIntegrable {X : ι → Ω → F}
     (hX : IsSemimartingale X 𝓕 P)
     (hA : IsControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F) X A 𝓕 P)
@@ -100,121 +95,12 @@ theorem IsSemimartingale.tendstoEmery_of_isControlIntegrable {X : ι → Ω → 
     {Z : ι → Ω → F} (hZ : IsSemimartingale Z 𝓕 P)
     (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P t ω) :
     TendstoEmery 𝓕 P Y Z := by
-  set V' : ℕ → ι → Ω → ℝ := fun n t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0 with hV'_def
-  have hV' (n : ℕ) : IsStronglyPredictable 𝓕 (V' n) := hV.isStronglyPredictable.ite_norm_le n
-  have hV'C (n : ℕ) : IsControlIntegrable 𝓕 A (V' n) :=
-    IsControlIntegrable.of_bddAbove (hV' n) fun ω t ↦
-      ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ norm_ite_norm_le_le n.cast_nonneg⟩
-  refine ⟨?_, fun T ε hε ↦ ?_⟩
-  · -- the values at `⊥` vanish
-    refine tendstoInMeasure_of_tendsto_ae
-      (fun n ↦ ((hY n).stronglyMeasurable ⊥).aestronglyMeasurable) ?_
-    filter_upwards [ae_all_iff.2 hY_eq, hZ_eq] with ω h₁ h₂
-    simp only [h₁ _ ⊥, h₂ ⊥, stochIntegral_bot, Pi.zero_apply]
-    exact tendsto_const_nhds
-  -- it suffices to consider `ε < ∞`
-  set ε₁ := min ε 1
-  have hε₁ : 0 < ε₁ := lt_min hε one_pos
-  have hε₁_top : ε₁ ≠ ∞ := ((min_le_right _ _).trans_lt ENNReal.one_lt_top).ne
-  -- the processes `C k = A_T ∫_{(⊥, T]} (V - V' k)² dA` converge to `0` in probability
-  set D : ℕ → ι → Ω → ℝ := fun k ↦ V - V' k
-  have hD (k : ℕ) : IsControlIntegrable 𝓕 A (D k) := hV.sub (hV'C k)
-  set C : ℕ → Ω → ℝ≥0∞ := fun k ω ↦ ENNReal.ofReal (A T ω) *
-    ∫⁻ s in Ioc ⊥ T, ‖D k s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω))
-  have hC_lim (ω : Ω) : Tendsto (fun k ↦ C k ω) atTop (𝓝 0) := by
-    have h_meas (k : ℕ) : Measurable fun s ↦ ‖D k s ω‖ₑ ^ 2 :=
-      (((hD k).isStronglyPredictable.mono 𝓕.predictable_le_prod).comp_measurable
-        measurable_prodMk_right).eNorm.pow_const 2
-    have h_int : Tendsto (fun k ↦ ∫⁻ s in Ioc ⊥ T, ‖D k s ω‖ₑ ^ 2
-        ∂(stieltjesMeasureOfMono (A · ω))) atTop (𝓝 0) := by
-      have h_dct := tendsto_lintegral_of_dominated_convergence
-        (μ := (stieltjesMeasureOfMono (A · ω)).restrict (Ioc ⊥ T)) (f := fun _ ↦ 0)
-        (fun s ↦ ‖V s ω‖ₑ ^ 2) h_meas (fun k ↦ ae_of_all _ fun s ↦ ?_)
-        (by simpa using hV.lintegral_ne_top ω T) (ae_of_all _ fun s ↦ ?_)
-      · simpa using h_dct
-      · refine pow_le_pow_left₀ zero_le ?_ 2
-        simp only [D, Pi.sub_apply, hV'_def]
-        split_ifs <;> simp
-      · refine tendsto_const_nhds.congr' ?_
-        filter_upwards [eventually_ge_atTop ⌈|V s ω|⌉₊] with k hk
-        simp [D, hV'_def, Nat.ceil_le.1 hk]
-    have := ENNReal.Tendsto.const_mul h_int (Or.inr ENNReal.ofReal_ne_top)
-      (a := ENNReal.ofReal (A T ω))
-    simpa using this
-  have hC_meas (k : ℕ) : Measurable (C k) :=
-    ((hA.adapted T).mono (𝓕.le T) le_rfl).ennreal_ofReal.mul
-      ((measurable_lintegral_Ioc_stieltjesMeasureOfMono hA.adapted hA.monotone hA.isRightContinuous
-        (hD k).isStronglyPredictable.isStronglyProgressive T).mono (𝓕.le T) le_rfl)
-  have hP {η : ℝ≥0∞} (hη : 0 < η) : Tendsto (fun k ↦ P {ω | η ≤ C k ω}) atTop (𝓝 0) := by
-    have h := tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure (μ := P) (L := atTop)
-      (A := ∅) (As := fun k ↦ {ω | η ≤ C k ω}) MeasurableSet.empty
-      (fun k ↦ measurableSet_le measurable_const (hC_meas k)) (ae_of_all _ fun ω ↦ ?_)
-    · simpa using h
-    · filter_upwards [(hC_lim ω).eventually (gt_mem_nhds hη)] with k hk
-      simp [not_le.2 hk]
-  -- the bound, uniform in `K`
-  have h_bound (n : ℕ) (K : ι → Ω → ℝ) (hK : IsStronglyPredictable 𝓕 K)
-      (hK1 : ∀ t ω, |K t ω| ≤ 1) (η : ℝ≥0∞) :
-      P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-        (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω‖ₑ}
-        ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C n ω} := by
-    -- `Y n - Z` is the integral of `V' n - V`
-    have hS : ∀ᵐ ω ∂P, ∀ t, Y n t ω - Z t ω
-        = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (V' n - V) X 𝓕 P t ω := by
-      filter_upwards [hY_eq n, hZ_eq, stochIntegral_sub hX.isRightContinuous
-        hX.stronglyMeasurable hA (hV'C n) hV] with ω h₁ h₂ h₃ t
-      rw [h₁ t, h₂ t, h₃ t]
-    -- associativity
-    obtain ⟨hU, h_assoc⟩ := ProbabilityTheory.ae_stochIntegral_stochIntegral
-      hX.isRightContinuous hX.stronglyMeasurable hA hA
-      (B₁ := ContinuousLinearMap.lsmul ℝ ℝ) (B₃ := ContinuousLinearMap.lsmul ℝ ℝ)
-      (fun x y z ↦ by simp [smul_smul, mul_comm]) ((hV'C n).sub hV)
-      (S := fun t ω ↦ Y n t ω - Z t ω)
-      (fun ω ↦ ((hY n).isCadlag ω).isRightContinuous.sub (hZ.isCadlag ω).isRightContinuous)
-      (fun t ↦ ((hY n).stronglyMeasurable t).sub (hZ.stronglyMeasurable t)) hS
-      (IsControlIntegrable.of_bddAbove hK fun ω t ↦
-        ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK1 s ω)⟩)
-    set U : ι → Ω → ℝ := fun s ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) (K s ω)
-      ((V' n - V) s ω)
-    have hU_le (s : ι) (ω : Ω) : ‖U s ω‖ ≤ ‖D n s ω‖ := by
-      simp only [U, D, ContinuousLinearMap.lsmul_apply, smul_eq_mul, norm_mul, Pi.sub_apply]
-      rw [norm_sub_rev]
-      exact mul_le_of_le_one_left (norm_nonneg _) ((Real.norm_eq_abs _).trans_le (hK1 s ω))
-    calc P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-          (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω‖ₑ}
-        ≤ P {ω | ε₁ ≤ ⨆ (t : ι) (_ : t ≤ T),
-          ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) U X 𝓕 P t ω‖ₑ} := by
-          refine measure_mono_ae ?_
-          filter_upwards [h_assoc] with ω hω h
-          exact (min_le_left _ _).trans (h.trans_eq (by simp_rw [hω]))
-      _ ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ ENNReal.ofReal (A T ω) *
-          ∫⁻ s in Ioc ⊥ T, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω))} :=
-          ProbabilityTheory.measure_le_iSup_stochIntegral_le hX.isRightContinuous
-            hX.stronglyMeasurable hA hU T hε₁.ne' hε₁_top η
-      _ ≤ η * P univ / ε₁ ^ 2 + P {ω | η ≤ C n ω} := by
-          refine add_le_add le_rfl (measure_mono fun ω (hω : η ≤ _) ↦
-            show η ≤ C n ω from hω.trans ?_)
-          refine mul_le_mul' le_rfl (lintegral_mono fun s ↦ pow_le_pow_left₀ zero_le ?_ 2)
-          rw [← ofReal_norm, ← ofReal_norm]
-          exact ENNReal.ofReal_le_ofReal (hU_le s ω)
-  -- choice of the level `η`
-  have h_tend : Tendsto (fun k : ℕ ↦ (k : ℝ≥0∞)⁻¹ * P univ / ε₁ ^ 2) atTop (𝓝 0) := by
-    have h1 := ENNReal.Tendsto.mul_const ENNReal.tendsto_inv_nat_nhds_zero
-      (Or.inr (measure_ne_top P univ)) (b := P univ)
-    rw [zero_mul] at h1
-    have h2 := ENNReal.Tendsto.div_const h1 (Or.inr (pow_ne_zero 2 hε₁.ne')) (b := ε₁ ^ 2)
-    rwa [ENNReal.zero_div] at h2
-  rw [ENNReal.tendsto_nhds_zero]
-  intro δ hδ
-  obtain ⟨k, hk⟩ := (h_tend.eventually (gt_mem_nhds (ENNReal.half_pos hδ.ne'))).exists
-  have hη : 0 < (k : ℝ≥0∞)⁻¹ := ENNReal.inv_pos.2 (ENNReal.natCast_ne_top k)
-  obtain ⟨N, hN⟩ := eventually_atTop.1
-    ((hP hη).eventually (gt_mem_nhds (ENNReal.half_pos hδ.ne')))
-  filter_upwards [eventually_ge_atTop N] with n hn
-  refine iSup_le fun K ↦ iSup_le fun hK ↦ iSup_le fun hK1 ↦ ?_
-  calc _ ≤ _ := h_bound n K hK hK1 _
-    _ ≤ δ / 2 + δ / 2 := add_le_add hk.le (hN n hn).le
-    _ = δ := ENNReal.add_halves δ
+  refine tendstoEmery_stochIntegral hX.isRightContinuous hX.stronglyMeasurable hA
+    (fun n ↦ hV.isStronglyPredictable.ite_norm_le n) hV.norm (fun _ _ _ ↦ norm_ite_norm_le_self)
+    (fun t ω ↦ tendsto_const_nhds.congr' ?_) (fun n ↦ (hY n).isRightContinuous)
+    (fun n ↦ (hY n).stronglyMeasurable) hY_eq hZ.isRightContinuous hZ.stronglyMeasurable hZ_eq
+  filter_upwards [eventually_ge_atTop ⌈‖V t ω‖⌉₊] with n hn
+  rw [ite_eq_left (Nat.ceil_le.1 hn)]
 
 /-- **The integral with respect to a control process of the real and of the dual integrands is a
 semimartingale**: let `X` be a semimartingale with values in a separable Hilbert space and `A` a

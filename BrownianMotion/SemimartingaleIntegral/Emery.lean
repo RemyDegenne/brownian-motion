@@ -22,12 +22,17 @@ converge to `0` uniformly on compacts in probability, uniformly in the predictab
 
 ## Main statements
 
+* `ProbabilityTheory.tendstoEmery_stochIntegral`: **dominated convergence in the Émery topology**
+  for the integral with respect to a control process `A` of `X`: if `‖V' n‖ ≤ Φ` with `Φ`
+  integrable with respect to `A` and `V' n → V` pointwise, then `∫ B (V' n, dX) → ∫ B (V, dX)` in
+  the Émery topology.
+* `ProbabilityTheory.tendstoEmery_stieltjesIntegralProcess`: the same for Stieltjes integrals
+  against a process with finite variation, with `‖V' n‖ ≤ ‖U‖` for `U` integrable against `dA`.
+* `ProbabilityTheory.IsSemimartingale.tendstoEmery_decompositionIntegral`: the same for the
+  decomposition integral, with `‖V' n‖ ≤ ‖U‖` for `U` integrable for a decomposition of `X`.
+* `ProbabilityTheory.TendstoEmery.add`: sums of limits in the Émery topology.
 * `ProbabilityTheory.IsSquareIntegrable.lintegral_iSup_stochIntegral_sq_le`: for a
   square-integrable martingale `Z` and `|K| ≤ 1`, `E (sup_t ‖(∫ K dZ)_t‖)² ≤ 4 sup_t E ‖Z_t‖²`.
-* `ProbabilityTheory.IsSemimartingale.tendstoEmery_decompositionIntegral`: **dominated convergence
-  in the Émery topology** for the decomposition integral: if `‖V' n‖ ≤ ‖U‖` with `U` integrable for
-  a decomposition of `X` and `V' n → V` pointwise, then `∫ B (V' n, dX) → ∫ B (V, dX)` in the Émery
-  topology.
 * `ProbabilityTheory.TendstoEmery.tendstoUcp`: for semimartingales, convergence in the Émery
   topology implies convergence uniformly on compacts in probability.
 * `ProbabilityTheory.TendstoEmery.cauchyEmery`: a sequence of semimartingales converging in the
@@ -45,11 +50,17 @@ converge to `0` uniformly on compacts in probability, uniformly in the predictab
 
 ## Implementation notes
 
-In the dominated convergence theorem, `∫ K d(∫ B (V' n - V, dX))` splits into an integral against a
-locally square-integrable martingale and a Stieltjes integral. The second is bounded by the
-variation of `∫ B (V' n - V, dA)`. The first is controlled in `L²` on the stochastic intervals of
-`IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top`, which do not depend on `n`
-or `K`. No associativity of the integral is needed.
+The dominated convergence theorem against a control process reduces to the one in ucp
+(`tendstoUcp_stochIntegral`): by associativity,
+`∫ K d(∫ B (V' n - V, dX)) = ∫ B (K (V' n - V), dX)`, and the supremum over `K` is at most twice
+its value at some `K n`, where the integrands `K n (V' n - V)` converge to `0` with the domination
+`2 Φ`.
+
+For the decomposition integral, with `X = X_⊥ + N + A`, the integrals against `dN` converge by the
+dominated convergence theorem for a control process of `N` for which `U` is integrable
+(`IsLocallySquareIntegrable.isControlProcess_ite`). The Stieltjes integrals against `dA` are
+handled separately, through their variation: the decomposition class asks for `∫ ‖U‖ d|A| < ∞`,
+while the integrability with respect to a control process asks for `∫ ‖U‖² d|A| < ∞`.
 
 ## References
 
@@ -117,6 +128,102 @@ lemma CauchyEmery.comp {𝓕 : Filtration ι mΩ} {P : Measure Ω} {Y : ℕ → 
 
 end Definition
 
+/-! ### Dominated convergence against a control process -/
+
+section DominatedConvergence
+
+variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι]
+  [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+  [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
+  {B : E →L[ℝ] F →L[ℝ] G} {X : ι → Ω → F} {A : ι → Ω → ℝ} {V : ι → Ω → E}
+
+/-- **Dominated convergence theorem in the Émery topology**: let `A` be a control process of `X`
+and `V' n` predictable processes converging pointwise to `V`, with `‖V' n‖ ≤ Φ` for a process `Φ`
+integrable with respect to `A`. If `Y n` and `Z` are processes with right-continuous paths and
+strongly measurable values, indistinguishable from `∫ B (V' n, dX)` and `∫ B (V, dX)`, then
+`Y n → Z` in the Émery topology.
+
+By associativity, `∫ K d(Y n - Z) = ∫ B (K (V' n - V), dX)` for `|K| ≤ 1`. The supremum over `K`
+of `P(sup_{t ≤ T} ‖(∫ K d(Y n - Z))_t‖ ≥ ε)` is at most twice its value at some `K n`, and the
+integrands `K n (V' n - V)`, dominated by `2 Φ`, converge to `0`: the dominated convergence
+theorem in ucp (`tendstoUcp_stochIntegral`) concludes. -/
+theorem tendstoEmery_stochIntegral
+    (hX_rc : ∀ ω, IsRightContinuous (X · ω)) (hX : ∀ t, StronglyMeasurable (X t))
+    (hA : IsControlProcess B X A 𝓕 P) {V' : ℕ → ι → Ω → E}
+    (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n)) {Φ : ι → Ω → ℝ}
+    (hΦ : IsControlIntegrable 𝓕 A Φ) (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ Φ t ω)
+    (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω)))
+    {Y : ℕ → ι → Ω → G} (hY_rc : ∀ n ω, IsRightContinuous (Y n · ω))
+    (hY_meas : ∀ n t, StronglyMeasurable (Y n t))
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral B (V' n) X 𝓕 P t ω)
+    {Z : ι → Ω → G} (hZ_rc : ∀ ω, IsRightContinuous (Z · ω))
+    (hZ_meas : ∀ t, StronglyMeasurable (Z t))
+    (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B V X 𝓕 P t ω) :
+    TendstoEmery 𝓕 P Y Z := by
+  obtain ⟨hV_int, hV'_int, -⟩ :=
+    exists_subseq_tendstoUniformlyOn_stochIntegral (B := B) hX_rc hX hA hV' hΦ h_le h_lim
+  refine ⟨tendstoInMeasure_of_tendsto_ae (fun n ↦ (hY_meas n ⊥).aestronglyMeasurable) ?_,
+    fun T ε hε ↦ ?_⟩
+  · filter_upwards [ae_all_iff.2 hY_eq, hZ_eq] with ω h₁ h₂
+    simp only [h₁ _ ⊥, h₂ ⊥, stochIntegral_bot, Pi.zero_apply]
+    exact tendsto_const_nhds
+  -- the supremum over `K` is at most twice its value at some `K n`
+  set f : ℕ → (ι → Ω → ℝ) → ℝ≥0∞ := fun n K ↦ P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
+    ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω‖ₑ}
+  have h_choice (n : ℕ) : ∃ K : ι → Ω → ℝ, IsStronglyPredictable 𝓕 K ∧ (∀ t ω, |K t ω| ≤ 1) ∧
+      ⨆ (K' : ι → Ω → ℝ) (_ : IsStronglyPredictable 𝓕 K') (_ : ∀ t ω, |K' t ω| ≤ 1), f n K'
+        ≤ 2 * f n K := by
+    by_contra! h
+    have h0 := h 0 (isStronglyPredictable_const 𝓕 0) (by simp)
+    refine (ENNReal.half_lt_self (zero_le.trans_lt h0).ne' (ne_top_of_le_ne_top
+      (measure_ne_top P univ) (iSup₂_le fun _ _ ↦ iSup_le fun _ ↦ measure_mono (subset_univ _))))
+      |>.not_ge (iSup₂_le fun K' hK' ↦ iSup_le fun hK'1 ↦ ?_)
+    rw [ENNReal.le_div_iff_mul_le (Or.inl two_ne_zero) (Or.inl ENNReal.ofNat_ne_top), mul_comm]
+    exact (h K' hK' hK'1).le
+  choose K hK hK1 hK_le using h_choice
+  have hK_norm (n : ℕ) (t : ι) (ω : Ω) : ‖K n t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK1 n t ω)
+  -- `∫ K n d(Y n - Z) = ∫ B (K n (V' n - V), dX)`, by associativity
+  have h_assoc (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) (K n)
+      (fun t ω ↦ Y n t ω - Z t ω) 𝓕 P t ω
+        = stochIntegral B (fun t ω ↦ K n t ω • (V' n - V) t ω) X 𝓕 P t ω := by
+    have hS : ∀ᵐ ω ∂P, ∀ t, Y n t ω - Z t ω = stochIntegral B (V' n - V) X 𝓕 P t ω := by
+      filter_upwards [hY_eq n, hZ_eq, stochIntegral_sub hX_rc hX hA (hV'_int n) hV_int]
+        with ω h₁ h₂ h₃ t
+      rw [h₁ t, h₂ t, h₃ t]
+    exact (ae_stochIntegral_stochIntegral hX_rc hX hA hA (B₁ := ContinuousLinearMap.lsmul ℝ ℝ)
+      (B₃ := ContinuousLinearMap.lsmul ℝ ℝ) (fun x y z ↦ by simp) ((hV'_int n).sub hV_int)
+      (fun ω ↦ (hY_rc n ω).sub (hZ_rc ω)) (fun t ↦ (hY_meas n t).sub (hZ_meas t)) hS
+      (.of_bound (hK n) (hK_norm n))).2
+  -- the integrands `K n (V' n - V)` converge to `0`, dominated by `2 Φ`
+  have hV_le (t : ι) (ω : Ω) : ‖V t ω‖ ≤ Φ t ω :=
+    le_of_tendsto' ((continuous_norm.tendsto _).comp (h_lim t ω)) fun n ↦ h_le n t ω
+  have hD_le (n : ℕ) (t : ι) (ω : Ω) : ‖K n t ω • (V' n - V) t ω‖ ≤ 2 * Φ t ω := by
+    rw [norm_smul, two_mul]
+    exact (mul_le_of_le_one_left (norm_nonneg _) (hK_norm n t ω)).trans
+      ((norm_sub_le _ _).trans (add_le_add (h_le n t ω) (hV_le t ω)))
+  have hD_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ K n t ω • (V' n - V) t ω) atTop (𝓝 0) := by
+    refine squeeze_zero_norm (fun n ↦ ?_) (tendsto_iff_norm_sub_tendsto_zero.1 (h_lim t ω))
+    rw [norm_smul]
+    exact mul_le_of_le_one_left (norm_nonneg _) (hK_norm n t ω)
+  have h_ucp := tendstoUcp_stochIntegral hX_rc hX hA (V := 0)
+    (fun n ↦ (hK n).smul ((hV' n).sub hV_int.isStronglyPredictable)) (hΦ.smul 2) hD_le hD_lim
+    T ε hε
+  -- `∫ B (0, dX) = 0`
+  have h0 := stochIntegral_smul hX_rc hX hA hV_int 0
+  simp only [zero_smul] at h0
+  have h2 := ENNReal.Tendsto.const_mul h_ucp (Or.inr ENNReal.ofNat_ne_top) (a := 2)
+  rw [mul_zero] at h2
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h2 (fun _ ↦ zero_le)
+    fun n ↦ (hK_le n).trans ?_
+  gcongr 2 * ?_
+  refine measure_mono_ae ?_
+  filter_upwards [h_assoc n, h0] with ω h₁ h₂ (hmem : ε ≤ _)
+  simpa only [h₁, h₂, sub_zero] using hmem
+
+end DominatedConvergence
+
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
   [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedAddCommGroup E] [NormedSpace ℝ E]
@@ -162,6 +269,7 @@ lemma IsSquareIntegrable.predQuadVariationMeasure_univ_le {Z : ι → Ω → G}
   simp_rw [ENNReal.rpow_two] at h
   simpa [predQuadVariation_bot_apply] using h
 
+-- TODO: unused
 /-- For a square-integrable martingale `Z` and a predictable process `K` with `|K| ≤ 1`,
 `E (sup_t ‖(∫ K dZ)_t‖)² ≤ 4 sup_t E ‖Z_t‖²`. -/
 lemma IsSquareIntegrable.lintegral_iSup_stochIntegral_sq_le {Z : ι → Ω → G}
@@ -266,60 +374,7 @@ lemma ofReal_variationProcess_stieltjesIntegralProcess_le (hA : HasFiniteVariati
     (eVariationOn_stieltjesIntegral_Icc_le (hA.locallyBoundedVariationOn ω) (hA.isRightContinuous ω)
       (hWA ω T) le_rfl)
 
-/-- For a square-integrable martingale `M`, an `M`-integrable predictable process `W` with
-`∫ ‖W‖² dμ_M < ∞`, a process `Z` indistinguishable from `∫ B (W, dM)` and `|K| ≤ 1`:
-`E (sup_t ‖(∫ K dZ)_t‖)² ≤ 4 ‖B‖² ∫ ‖W‖² dμ_M`. -/
-lemma IsSquareIntegrable.lintegral_iSup_stochIntegral_stochIntegral_sq_le {M : ι → Ω → F}
-    (hM : IsSquareIntegrable M 𝓕 P) {W : ι → Ω → E} (hW : IsStronglyPredictable 𝓕 W)
-    (hW_fin : ∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure M P 𝓕) < ∞)
-    (hWM : IsStochIntegrable B W M 𝓕 P) {Z : ι → Ω → G}
-    (hZ_rc : ∀ ω, IsRightContinuous (Z · ω)) (hZ_meas : ∀ t, StronglyMeasurable (Z t))
-    (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B W M 𝓕 P t ω) {K : ι → Ω → ℝ}
-    (hK : IsStronglyPredictable 𝓕 K) (hK1 : ∀ t ω, |K t ω| ≤ 1) :
-    ∫⁻ ω, (⨆ t, ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Z 𝓕 P t ω‖ₑ) ^ 2 ∂P
-      ≤ 4 * ‖B‖ₑ ^ 2 * ∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure M P 𝓕) := by
-  have hW_mem := hW.memLp_two_of_lintegral_lt_top hW_fin
-  have h_agree := hM.ae_stochIntegral_eq_stochasticIntegralL2_of_isStochIntegrable hW hW_mem hWM
-  have hX : ‖hW.toL2Predictable hW_mem‖ₑ ^ 2
-      = ∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure M P 𝓕) := by
-    rw [Lp.eNorm_def, eLpNorm_congr_ae (hW.coeFn_toL2Predictable hW_mem),
-      eLpNorm_trim 𝓕.predictable_le_prod hW,
-      eLpNorm_two_sq (hW.mono 𝓕.predictable_le_prod).aestronglyMeasurable]
-    rfl
-  have hL_le : ‖stochasticIntegralL2 B hM (hW.toL2Predictable hW_mem)‖ₑ
-      ≤ ‖B‖ₑ * ‖hW.toL2Predictable hW_mem‖ₑ := by
-    rw [← ofReal_norm, ← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)]
-    exact ENNReal.ofReal_le_ofReal (((stochasticIntegralL2 B hM).le_opNorm _).trans
-      (mul_le_mul_of_nonneg_right (norm_stochasticIntegralL2_le hM) (norm_nonneg _)))
-  generalize stochasticIntegralL2 B hM (hW.toL2Predictable hW_mem) = L at h_agree hL_le
-  have hL := L.isSquareIntegrable_coe
-  have hLs : IsSemimartingale (L : ι → Ω → G) 𝓕 P := hL.martingale.isSemimartingale hL.cadlag
-  have hKL : IsStochIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) K (L : ι → Ω → G) 𝓕 P :=
-    hLs.isStochIntegrable_of_bddAbove hK fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ by
-      rw [← hs]
-      exact (Real.norm_eq_abs _).trans_le (hK1 s ω)⟩
-  have h_congr := stochIntegral_congr hLs.isRightContinuous hLs.stronglyMeasurable hZ_rc hZ_meas
-    hKL (by
-      filter_upwards [hZ_eq, h_agree] with ω h1 h2 t
-      rw [h1 t, h1 ⊥, h2 t, h2 ⊥])
-  calc ∫⁻ ω, (⨆ t, ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Z 𝓕 P t ω‖ₑ) ^ 2 ∂P
-      = ∫⁻ ω, (⨆ t, ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
-          (L : ι → Ω → G) 𝓕 P t ω‖ₑ) ^ 2 ∂P := by
-        refine lintegral_congr_ae ?_
-        filter_upwards [h_congr] with ω hω
-        simp_rw [hω]
-    _ ≤ 4 * ⨆ t, ∫⁻ ω, ‖(L : ι → Ω → G) t ω‖ₑ ^ 2 ∂P :=
-        hL.lintegral_iSup_stochIntegral_sq_le hK hK1
-    _ = 4 * ‖L‖ₑ ^ 2 := by
-        rw [SquareIntegrable.enorm_eq_iSup, ENNReal.iSup_pow]
-        congr 1
-        refine iSup_congr fun t ↦ (eLpNorm_two_sq ?_).symm
-        exact ((hL.martingale.stronglyAdapted t).mono (𝓕.le t)).aestronglyMeasurable
-    _ ≤ 4 * (‖B‖ₑ * ‖hW.toL2Predictable hW_mem‖ₑ) ^ 2 := by gcongr
-    _ = 4 * ‖B‖ₑ ^ 2 * ∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure M P 𝓕) := by
-        rw [mul_pow, hX, mul_assoc]
-
-
+-- TODO: unused
 /-- The supremum of the norm of the stochastic integral of a bounded predictable process against a
 semimartingale is almost everywhere measurable. -/
 lemma IsSemimartingale.aemeasurable_iSup_enorm_stochIntegral (hX : IsSemimartingale X 𝓕 P)
@@ -330,195 +385,143 @@ lemma IsSemimartingale.aemeasurable_iSup_enorm_stochIntegral (hX : IsSemimarting
   filter_upwards [hY_eq] with ω hω
   simp_rw [hω]
 
-/-- The bound behind `IsSemimartingale.tendstoEmery_decompositionIntegral`. Let `D` be a
-semimartingale whose increments are those of `Z + ∫ B (W, dA)`, for a semimartingale `Z`
-indistinguishable from `∫ B (W, dN)`, and let `τ` be a stopping time such that `1_{τ > ⊥} N^τ` is
-square integrable. For `|K| ≤ 1` and `η + η ≤ ε`, `P(sup_{t ≤ T} ‖(∫ K dD)_t‖ ≥ ε)` is at most
-`P(τ ≤ T) + 4 ‖B‖² ‖W‖²_{L²(N^τ)} / η² + P(|∫ B (W, dA)|_T ≥ η)`. -/
-lemma IsSemimartingale.measure_le_iSup_stochIntegral_le {D Z : ι → Ω → G}
-    (hD : IsSemimartingale D 𝓕 P) (hZ : IsSemimartingale Z 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
-    (hN_cadlag : ∀ ω, IsCadlag (N · ω)) (hA_ad : StronglyAdapted 𝓕 A) (hA : HasFiniteVariation A)
-    {W : ι → Ω → E} (hW : IsStronglyPredictable 𝓕 W) (hWN : IsStochIntegrable B W N 𝓕 P)
-    (hWA : StieltjesIntegrable W A) (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B W N 𝓕 P t ω)
-    (hD_eq : ∀ᵐ ω ∂P, ∀ t, D t ω - D ⊥ ω = Z t ω + stieltjesIntegralProcess B W A t ω)
-    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ)
-    (hNτ : IsSquareIntegrable (MeasureTheory.stopIndicator τ N) 𝓕 P)
-    (hW_fin : ∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2
-      ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator τ N) P 𝓕) < ∞)
-    {K : ι → Ω → ℝ} (hK : IsStronglyPredictable 𝓕 K) (hK1 : ∀ t ω, |K t ω| ≤ 1) (T : ι)
-    {ε η : ℝ≥0∞} (hη : η ≠ 0) (hη_top : η ≠ ∞) (hεη : η + η ≤ ε) :
-    P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
-        ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K D 𝓕 P t ω‖ₑ}
-      ≤ P {ω | τ ω ≤ T}
-        + 4 * ‖B‖ₑ ^ 2 * (∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2
-          ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator τ N) P 𝓕)) / η ^ 2
-        + P {ω | η ≤ ENNReal.ofReal
-          (variationProcess (stieltjesIntegralProcess B W A) ⊥ T ω)} := by
-  set S := stieltjesIntegralProcess B W A with hS_def
-  have hS_fv : HasFiniteVariation S := hasFiniteVariation_stieltjesIntegralProcess hA hWA
-  have hS_ad : StronglyAdapted 𝓕 S :=
-    stronglyAdapted_stieltjesIntegralProcess_of_isStronglyPredictable hA_ad hA hW hWA
-  have hSs : IsSemimartingale S 𝓕 P := hS_fv.isSemimartingale hS_ad
-  have hN_rc (ω : Ω) : IsRightContinuous (N · ω) := (hN_cadlag ω).isRightContinuous
-  have hK_le (t : ι) (ω : Ω) : ‖K t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK1 t ω)
-  have hK_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω‖) '' Iic t) :=
-    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_le s ω⟩
-  have hZS : IsSemimartingale (Z + S) 𝓕 P := hZ.add hSs
-  -- `∫ K dD = ∫ K dZ + ∫ K dS`
-  have h_congr := stochIntegral_congr hZS.isRightContinuous hZS.stronglyMeasurable
-    hD.isRightContinuous hD.stronglyMeasurable
-    (hZS.isStochIntegrable_of_bddAbove (B := ContinuousLinearMap.lsmul ℝ ℝ) hK hK_bdd) (by
-      filter_upwards [hD_eq] with ω hω t
-      have h_bot := hω ⊥
-      simp only [sub_self, hS_def, stieltjesIntegralProcess_bot, Pi.zero_apply,
-        add_zero] at h_bot
-      simp only [Pi.add_apply, hω t, ← h_bot, hS_def, stieltjesIntegralProcess_bot,
-        Pi.zero_apply, add_zero, sub_zero])
-  have h_add := hZ.stochIntegral_add_right (B := ContinuousLinearMap.lsmul ℝ ℝ) hSs hK hK_bdd
-  have h_FV := hS_fv.stochIntegral_ae_eq_stieltjesIntegralProcess
-    (B := ContinuousLinearMap.lsmul ℝ ℝ) (P := P) hS_ad hK fun ω t ↦ by
-      refine ne_top_of_le_ne_top (measure_Ioc_lt_top (a := ⊥) (b := t) (μ :=
-        stieltjesMeasureOfMono (variationProcess S ⊥ · ω))).ne ?_
-      rw [← setLIntegral_one]
-      refine lintegral_mono fun s ↦ ?_
-      rw [← one_pow (M := ℝ≥0∞) 2]
-      refine pow_le_pow_left₀ zero_le ?_ 2
-      rw [← ofReal_norm]
-      exact ENNReal.ofReal_le_one.2 (hK_le s ω)
-  -- stopping the martingale part at `τ`
-  have h_stop := ProbabilityTheory.stochIntegral_stopIndicator hZ.isRightContinuous
-    hZ.stronglyAdapted
-    (hZ.isStochIntegrable_of_bddAbove (B := ContinuousLinearMap.lsmul ℝ ℝ) hK hK_bdd) hτ
-  set Iτ := stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (MeasureTheory.stopIndicator τ Z) 𝓕 P
-   
-  have h_sub : ∀ᵐ ω ∂P, ω ∈ {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
-      ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K D 𝓕 P t ω‖ₑ} →
-      ω ∈ ({ω | τ ω ≤ T} ∪ {ω | η ≤ ⨆ t, ‖Iτ t ω‖ₑ})
-        ∪ {ω | η ≤ ENNReal.ofReal (variationProcess S ⊥ T ω)} := by
-    filter_upwards [h_congr, h_add, h_FV, h_stop] with ω h1 h2 h3 h4 hω
-    by_contra h_not
-    simp only [mem_union, mem_ofPred_eq, not_or, not_le] at h_not hω
-    obtain ⟨⟨hτT, hIτ⟩, hvar⟩ := h_not
-    refine absurd hω (not_le.2 ?_)
-    calc ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K D 𝓕 P t ω‖ₑ
-        ≤ (⨆ t, ‖Iτ t ω‖ₑ) + ENNReal.ofReal (variationProcess S ⊥ T ω) := by
-          refine iSup₂_le fun t ht ↦ ?_
-          rw [h1 t, h2 t, h3 t]
-          refine (eNorm_add_le _ _).trans (add_le_add ?_ ?_)
-          · have h_eq : stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Z 𝓕 P t ω = Iτ t ω := by
-              rw [h4 t, MeasureTheory.stopIndicator_apply_of_lt
-                ((WithTop.coe_le_coe.2 ht).trans_lt hτT)]
-            rw [h_eq]
-            exact le_iSup (fun t ↦ ‖Iτ t ω‖ₑ) t
-          · exact (enorm_stieltjesIntegralProcess_lsmul_le hS_fv hK1 t ω).trans
-              (ENNReal.ofReal_le_ofReal (hS_fv.monotone_variationProcess ω ht))
-      _ < η + η := ENNReal.add_lt_add hIτ hvar
-      _ ≤ ε := hεη
-  -- the martingale part, by Markov's inequality and the isometry
-  obtain ⟨C, hC, hW_int⟩ := hWN
-  have hZτ_eq : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stopIndicator τ Z t ω
-      = stochIntegral B W (MeasureTheory.stopIndicator τ N) 𝓕 P t ω := by
-    filter_upwards [hZ_eq,
-      ProbabilityTheory.stochIntegral_stopIndicator hN_rc hN_ad ⟨C, hC, hW_int⟩ hτ]
-      with ω h1 h2 t
-    rw [h2 t]
-    exact stopIndicator_apply_congr rfl fun s _ ↦ h1 s
-  have h_L2 := hNτ.lintegral_iSup_stochIntegral_stochIntegral_sq_le hW hW_fin
-    ⟨C, hC.stopIndicator τ, hW_int⟩ (hZ.stopIndicator hτ).isRightContinuous
-    (hZ.stopIndicator hτ).stronglyMeasurable hZτ_eq hK hK1
-  have h_meas : AEMeasurable (fun ω ↦ (⨆ t, ‖Iτ t ω‖ₑ) ^ 2) P :=
-    (hZ.stopIndicator hτ).aemeasurable_iSup_enorm_stochIntegral hK hK_le |>.pow_const 2
-  have h_markov : P {ω | η ≤ ⨆ t, ‖Iτ t ω‖ₑ}
-      ≤ 4 * ‖B‖ₑ ^ 2 * (∫⁻ p, ‖W p.1 p.2‖ₑ ^ 2
-        ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator τ N) P 𝓕)) / η ^ 2 := by
-    calc P {ω | η ≤ ⨆ t, ‖Iτ t ω‖ₑ}
-        ≤ P {ω | η ^ 2 ≤ (⨆ t, ‖Iτ t ω‖ₑ) ^ 2} :=
-          measure_mono fun ω (hω : η ≤ _) ↦ pow_le_pow_left₀ zero_le hω 2
-      _ ≤ (∫⁻ ω, (⨆ t, ‖Iτ t ω‖ₑ) ^ 2 ∂P) / η ^ 2 :=
-          meas_ge_le_lintegral_div h_meas (pow_ne_zero 2 hη) (ENNReal.pow_ne_top hη_top)
-      _ ≤ _ := by gcongr
-  calc P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
-        ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K D 𝓕 P t ω‖ₑ}
-      ≤ P (({ω | τ ω ≤ T} ∪ {ω | η ≤ ⨆ t, ‖Iτ t ω‖ₑ})
-        ∪ {ω | η ≤ ENNReal.ofReal (variationProcess S ⊥ T ω)}) := measure_mono_ae h_sub
-    _ ≤ P {ω | τ ω ≤ T} + P {ω | η ≤ ⨆ t, ‖Iτ t ω‖ₑ}
-        + P {ω | η ≤ ENNReal.ofReal (variationProcess S ⊥ T ω)} :=
-      (measure_union_le _ _).trans (add_le_add_left (measure_union_le _ _) _)
-    _ ≤ _ := by gcongr
+/-- **Sums of limits in the Émery topology.** -/
+lemma TendstoEmery.add {Y₁ Y₂ : ℕ → ι → Ω → G} {Z₁ Z₂ : ι → Ω → G}
+    (h₁ : TendstoEmery 𝓕 P Y₁ Z₁) (h₂ : TendstoEmery 𝓕 P Y₂ Z₂)
+    (hY₁ : ∀ n, IsSemimartingale (Y₁ n) 𝓕 P) (hY₂ : ∀ n, IsSemimartingale (Y₂ n) 𝓕 P)
+    (hZ₁ : IsSemimartingale Z₁ 𝓕 P) (hZ₂ : IsSemimartingale Z₂ 𝓕 P) :
+    TendstoEmery 𝓕 P (fun n ↦ Y₁ n + Y₂ n) (Z₁ + Z₂) := by
+  refine ⟨h₁.1.add h₂.1, fun T ε hε ↦ ?_⟩
+  have hε2 : 0 < ε / 2 := ENNReal.half_pos hε.ne'
+  have h_sum := (h₁.2 T (ε / 2) hε2).add (h₂.2 T (ε / 2) hε2)
+  rw [add_zero] at h_sum
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h_sum (fun _ ↦ zero_le)
+    fun n ↦ iSup₂_le fun K hK ↦ iSup_le fun hK_le ↦ ?_
+  have hK_norm (t : ι) (ω : Ω) : ‖K t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK_le t ω)
+  have h_eq : (fun t ω ↦ (Y₁ n + Y₂ n) t ω - (Z₁ + Z₂) t ω)
+      = (fun t ω ↦ Y₁ n t ω - Z₁ t ω) + fun t ω ↦ Y₂ n t ω - Z₂ t ω := by
+    ext t ω
+    simp only [Pi.add_apply]
+    abel
+  have hD₁ : IsSemimartingale (fun t ω ↦ Y₁ n t ω - Z₁ t ω) 𝓕 P := (hY₁ n).sub hZ₁
+  have hD₂ : IsSemimartingale (fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P := (hY₂ n).sub hZ₂
+  have h_add := hD₁.stochIntegral_add_right (B := ContinuousLinearMap.lsmul ℝ ℝ) hD₂ hK
+    fun ω t ↦ ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_norm s ω⟩
+  rw [h_eq]
+  refine le_trans ?_ (add_le_add (le_iSup₂_of_le K hK (le_iSup_of_le hK_le le_rfl))
+    (le_iSup₂_of_le K hK (le_iSup_of_le hK_le le_rfl)))
+  refine (measure_mono_ae ?_).trans (measure_union_le _ _)
+  filter_upwards [h_add] with ω hω (hmem : ε ≤ _)
+  simp only [mem_union, mem_ofPred_eq]
+  by_contra! hlt
+  refine (lt_irrefl ε) (hmem.trans_lt ?_)
+  calc ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+        ((fun t ω ↦ Y₁ n t ω - Z₁ t ω) + fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P t ω‖ₑ
+      ≤ (⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+          (fun t ω ↦ Y₁ n t ω - Z₁ t ω) 𝓕 P t ω‖ₑ)
+        + ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+          (fun t ω ↦ Y₂ n t ω - Z₂ t ω) 𝓕 P t ω‖ₑ := by
+        refine iSup₂_le fun t ht ↦ ?_
+        rw [hω t]
+        exact (eNorm_add_le _ _).trans (add_le_add (le_iSup₂_of_le t ht le_rfl)
+          (le_iSup₂_of_le t ht le_rfl))
+    _ < ε / 2 + ε / 2 := ENNReal.add_lt_add hlt.1 hlt.2
+    _ = ε := ENNReal.add_halves ε
 
 omit [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
-/-- Let `W n` be predictable processes with `‖W n‖ ≤ c ‖V‖`, for a process `V` integrable against
-`dA`, converging pointwise to `0`. Then the variations of `∫ B (W n, dA)` on `[⊥, T]` converge to
-`0` in probability. -/
-lemma tendsto_measure_le_ofReal_variationProcess_stieltjesIntegralProcess
-    (hA : HasFiniteVariation A) (hVA : StieltjesIntegrable V A) {W : ℕ → ι → Ω → E}
-    (hW : ∀ n, IsStronglyPredictable 𝓕 (W n)) {c : ℝ} (hW_le : ∀ n t ω, ‖W n t ω‖ ≤ c * ‖V t ω‖)
-    (hW_lim : ∀ t ω, Tendsto (fun n ↦ W n t ω) atTop (𝓝 0))
-    (hS_ad : ∀ n, StronglyAdapted 𝓕 (stieltjesIntegralProcess B (W n) A)) (T : ι) {η : ℝ≥0∞}
-    (hη : η ≠ 0) :
-    Tendsto (fun n ↦ P {ω | η ≤ ENNReal.ofReal
-      (variationProcess (stieltjesIntegralProcess B (W n) A) ⊥ T ω)}) atTop (𝓝 0) := by
-  have hWA (n : ℕ) : StieltjesIntegrable (W n) A := fun ω t ↦
-    ((show Integrable (V · ω) (stieltjesMeasureIic (A · ω) t).variation from
-      hVA ω t).norm.const_mul c).mono'
-      ((hW n).isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
-      (ae_of_all _ fun x ↦ hW_le n x ω)
+/-- **Dominated convergence theorem in the Émery topology for Stieltjes integrals**: let `A` be an
+adapted process with finite variation, `U` integrable against `dA` and `V' n` predictable processes
+with `‖V' n‖ ≤ ‖U‖` converging pointwise to `V`. Then `∫ B (V' n, dA) → ∫ B (V, dA)` in the Émery
+topology.
+
+For `|K| ≤ 1`, `∫ K d(∫ B (V' n - V, dA))` is a Stieltjes integral, bounded by the variation of
+`∫ B (V' n - V, dA)`, which is at most `‖B‖ ∫ ‖V' n - V‖ d|A|` and tends to `0` by dominated
+convergence. -/
+lemma tendstoEmery_stieltjesIntegralProcess (hA_ad : StronglyAdapted 𝓕 A)
+    (hA : HasFiniteVariation A) {U : ι → Ω → E} (hUA : StieltjesIntegrable U A)
+    {V' : ℕ → ι → Ω → E} (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n))
+    (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖U t ω‖)
+    (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) :
+    TendstoEmery 𝓕 P (fun n ↦ stieltjesIntegralProcess B (V' n) A)
+      (stieltjesIntegralProcess B V A) := by
+  have hV : IsStronglyPredictable 𝓕 V :=
+    stronglyMeasurable_of_tendsto atTop hV' (tendsto_pi_nhds.2 fun p ↦ h_lim p.1 p.2)
+  have hV_le (t : ι) (ω : Ω) : ‖V t ω‖ ≤ ‖U t ω‖ :=
+    le_of_tendsto' ((continuous_norm.tendsto _).comp (h_lim t ω)) fun n ↦ h_le n t ω
+  -- the differences `V' n - V`, dominated by `2 ‖U‖`
+  have hW (n : ℕ) : IsStronglyPredictable 𝓕 (V' n - V) := (hV' n).sub hV
+  have hW_le (n : ℕ) (t : ι) (ω : Ω) : ‖(V' n - V) t ω‖ ≤ 2 * ‖U t ω‖ := by
+    rw [two_mul]
+    exact (norm_sub_le _ _).trans (add_le_add (h_le n t ω) (hV_le t ω))
+  have hWA (n : ℕ) : StieltjesIntegrable (V' n - V) A :=
+    .of_norm_le hA hUA (hW n).isStronglyProgressive 2 (hW_le n)
   have hS_fv (n : ℕ) := hasFiniteVariation_stieltjesIntegralProcess (B := B) hA (hWA n)
-  have h_meas (n : ℕ) : AEStronglyMeasurable
-      (fun ω ↦ variationProcess (stieltjesIntegralProcess B (W n) A) ⊥ T ω) P :=
-    (((hS_ad n).measurable_variationProcess_of_continuousWithinAt_Ioi
-      (fun ω ↦ (hS_fv n).isRightContinuous ω) bot_le).mono (𝓕.le T) le_rfl).aestronglyMeasurable
-  have h_lim (ω : Ω) :
-      Tendsto (fun n ↦ variationProcess (stieltjesIntegralProcess B (W n) A) ⊥ T ω) atTop
-        (𝓝 0) := by
-    have hV_int : Integrable (V · ω) (stieltjesMeasureIic (A · ω) T).variation := hVA ω T
-    have h_dct : Tendsto (fun n ↦ ∫⁻ x in Ioc ⊥ T, ‖W n x ω‖ₑ
-        ∂(stieltjesMeasureIic (A · ω) T).variation) atTop (𝓝 0) := by
-      have h := tendsto_lintegral_of_dominated_convergence' (fun x ↦ ENNReal.ofReal c * ‖V x ω‖ₑ)
-        (F := fun n x ↦ ‖W n x ω‖ₑ) (f := 0)
-        (μ := ((stieltjesMeasureIic (A · ω) T).variation).restrict (Ioc ⊥ T))
-        (fun n ↦ ((hW n).isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω
-          T).restrict.eNorm)
-        (fun n ↦ ae_of_all _ fun x ↦ by
-          change ‖W n x ω‖ₑ ≤ ENNReal.ofReal c * ‖V x ω‖ₑ
-          rw [← ofReal_norm, ← ofReal_norm]
-          exact (ENNReal.ofReal_le_ofReal (hW_le n x ω)).trans_eq
-            (ENNReal.ofReal_mul' (norm_nonneg _)))
-        (by
-          rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-          exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top
-            (ne_top_of_le_ne_top hV_int.2.ne (setLIntegral_le_lintegral _ _)))
-        (ae_of_all _ fun x ↦ by simpa using (hW_lim x ω).eNorm)
-      simpa using h
-    have h_up : Tendsto (fun n ↦ ‖B‖ₑ * ∫⁻ x in Ioc ⊥ T, ‖W n x ω‖ₑ
-        ∂(stieltjesMeasureIic (A · ω) T).variation) atTop (𝓝 0) := by
-      have h := ENNReal.Tendsto.const_mul (a := ‖B‖ₑ) h_dct (Or.inr (by simp))
-      rwa [mul_zero] at h
-    have h0 : Tendsto (fun n ↦ ENNReal.ofReal
-        (variationProcess (stieltjesIntegralProcess B (W n) A) ⊥ T ω)) atTop (𝓝 0) :=
-      tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h_up (fun n ↦ zero_le)
+  have hS_ad (n : ℕ) : StronglyAdapted 𝓕 (stieltjesIntegralProcess B (V' n - V) A) :=
+    stronglyAdapted_stieltjesIntegralProcess_of_isStronglyPredictable hA_ad hA (hW n) (hWA n)
+  have h_sub (n : ℕ) : (fun t ω ↦ stieltjesIntegralProcess B (V' n) A t ω
+      - stieltjesIntegralProcess B V A t ω) = stieltjesIntegralProcess B (V' n - V) A := by
+    have h := stieltjesIntegralProcess_add_left (B := B) (hWA n)
+      (.of_norm_le hA hUA hV.isStronglyProgressive 1 (by simpa using hV_le))
+    rw [sub_add_cancel] at h
+    ext t ω
+    rw [h, Pi.add_apply, Pi.add_apply, add_sub_cancel_right]
+  refine ⟨?_, fun T ε hε ↦ ?_⟩
+  · simp only [stieltjesIntegralProcess_bot]
+    exact tendstoInMeasure_of_tendsto_ae (fun _ ↦ aestronglyMeasurable_const)
+      (ae_of_all _ fun _ ↦ tendsto_const_nhds)
+  -- the variations `v n` of `∫ B (V' n - V, dA)` on `[⊥, T]` converge to `0`
+  set v : ℕ → Ω → ℝ≥0∞ := fun n ω ↦
+    ENNReal.ofReal (variationProcess (stieltjesIntegralProcess B (V' n - V) A) ⊥ T ω)
+  have hv_lim (ω : Ω) : Tendsto (fun n ↦ v n ω) atTop (𝓝 0) := by
+    have h := tendsto_lintegral_of_dominated_convergence' (fun x ↦ 2 * ‖U x ω‖ₑ)
+      (F := fun n x ↦ ‖(V' n - V) x ω‖ₑ) (f := 0)
+      (μ := ((stieltjesMeasureIic (A · ω) T).variation).restrict (Ioc ⊥ T))
+      (fun n ↦ ((hW n).isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω
+        T).restrict.eNorm) (fun n ↦ ae_of_all _ fun x ↦ ?_) ?_ (ae_of_all _ fun x ↦ ?_)
+    · have h' := ENNReal.Tendsto.const_mul (a := ‖B‖ₑ) h (Or.inr eNorm_ne_top)
+      simp only [Pi.zero_apply, lintegral_zero, mul_zero] at h'
+      exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h' (fun n ↦ zero_le)
         fun n ↦ ofReal_variationProcess_stieltjesIntegralProcess_le hA (hWA n) le_rfl ω
-    have h := (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp h0
-    simpa [Function.comp_def, ENNReal.toReal_ofReal (variationProcess_nonneg _ bot_le _)]
-      using h
-  have h := tendstoInMeasure_of_tendsto_ae (g := fun _ ↦ (0 : ℝ)) h_meas (ae_of_all _ h_lim)
-    η (pos_iff_ne_zero.2 hη)
-  refine h.congr fun n ↦ ?_
-  congr 1
-  ext ω
-  simp [edist_dist, abs_of_nonneg (variationProcess_nonneg _ bot_le _)]
+    · change ‖(V' n - V) x ω‖ₑ ≤ 2 * ‖U x ω‖ₑ
+      rw [← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_ofNat 2, ← ENNReal.ofReal_mul zero_le_two]
+      exact ENNReal.ofReal_le_ofReal (hW_le n x ω)
+    · rw [lintegral_const_mul' _ _ (by simp)]
+      exact ENNReal.mul_ne_top (by simp)
+        (ne_top_of_le_ne_top (hUA ω T).2.ne (setLIntegral_le_lintegral _ _))
+    · simpa using ((h_lim x ω).sub_const (V x ω)).eNorm
+  have hv_meas (n : ℕ) : Measurable (v n) :=
+    (((hS_ad n).measurable_variationProcess_of_continuousWithinAt_Ioi
+      (fun ω ↦ (hS_fv n).isRightContinuous ω) bot_le).mono (𝓕.le T) le_rfl).ennreal_ofReal
+  have hP : Tendsto (fun n ↦ P {ω | ε ≤ v n ω}) atTop (𝓝 0) := by
+    have h := tendsto_measure_of_ae_tendsto_indicator_of_isFiniteMeasure (μ := P) (L := atTop)
+      (A := ∅) (As := fun n ↦ {ω | ε ≤ v n ω}) MeasurableSet.empty
+      (fun n ↦ measurableSet_le measurable_const (hv_meas n)) (ae_of_all _ fun ω ↦ ?_)
+    · simpa using h
+    · filter_upwards [(hv_lim ω).eventually (gt_mem_nhds hε)] with n hn
+      simp [not_le.2 hn]
+  -- for `|K| ≤ 1`, the integral against `∫ B (V' n - V, dA)` is bounded by `v n`
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hP (fun _ ↦ zero_le)
+    fun n ↦ iSup₂_le fun K hK ↦ iSup_le fun hK1 ↦ ?_
+  rw [h_sub n]
+  refine measure_mono_ae ?_
+  filter_upwards [(hS_fv n).stochIntegral_ae_eq_stieltjesIntegralProcess
+    (B := ContinuousLinearMap.lsmul ℝ ℝ) (P := P) (hS_ad n) hK fun ω t ↦
+      (IsControlIntegrable.of_bound (A := variationProcess _ ⊥) hK fun t ω ↦
+        (Real.norm_eq_abs _).trans_le (hK1 t ω)).lintegral_ne_top ω t] with ω hω (hmem : ε ≤ _)
+  refine hmem.trans (iSup₂_le fun t ht ↦ ?_)
+  rw [hω t]
+  exact (enorm_stieltjesIntegralProcess_lsmul_le (hS_fv n) hK1 t ω).trans
+    (ENNReal.ofReal_le_ofReal ((hS_fv n).monotone_variationProcess ω ht))
 
 /-- **Dominated convergence theorem in the Émery topology**: let `U` be integrable for a
 decomposition of `X` and let `V' n` be predictable processes with `‖V' n‖ ≤ ‖U‖` converging
 pointwise to `V`. If `Y' n` and `Y` are semimartingales indistinguishable from `∫ B (V' n, dX)` and
 `∫ B (V, dX)`, then `Y' n → Y` in the Émery topology.
 
-For `|K| ≤ 1`, `∫ K d(Y' n - Y)` is the sum of `∫ K dZ n`, for a locally square-integrable
-martingale `Z n` indistinguishable from `∫ B (V' n - V, dN)`, and of the Stieltjes integral
-`∫ K dS n` for `S n = ∫ B (V' n - V, dA)`, where `X = X_⊥ + N + A` is a decomposition for `U`. The
-second one is bounded by the variation of `S n`, at most `‖B‖ ∫ ‖V' n - V‖ d|A|`. On the stochastic
-intervals of `IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top`, which do not
-depend on `n`, the first one is bounded in `L²` by `2 ‖B‖ ‖V' n - V‖_{L²(N)}`. -/
+Let `X = X_⊥ + N + A` be a decomposition for `U`. The integrals against `dN` converge by the
+dominated convergence theorem for a control process of `N` for which `U` is integrable
+(`tendstoEmery_stochIntegral`), and the Stieltjes integrals against `dA` by
+`tendstoEmery_stieltjesIntegralProcess`. -/
 theorem IsSemimartingale.tendstoEmery_decompositionIntegral (hX : IsSemimartingale X 𝓕 P)
     {U : ι → Ω → E} (hU : IsDecompositionIntegrable U X 𝓕 P) {V' : ℕ → ι → Ω → E}
     (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n)) (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖U t ω‖)
@@ -529,144 +532,38 @@ theorem IsSemimartingale.tendstoEmery_decompositionIntegral (hX : IsSemimartinga
     (hY_eq : ∀ᵐ ω ∂P, ∀ t, Y t ω = (V ●ᵈ[B; 𝓕, P] X) t ω) :
     TendstoEmery 𝓕 P Y' Y := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hU_pred, hUN, hUA⟩ := hU
-  have hV_pred : IsStronglyPredictable 𝓕 V :=
-    stronglyMeasurable_of_tendsto atTop (fun n ↦ hV' n) (tendsto_pi_nhds.2 fun p ↦ h_lim p.1 p.2)
-  have h_le_lim (t : ι) (ω : Ω) : ‖V t ω‖ ≤ ‖U t ω‖ :=
+  have hV : IsStronglyPredictable 𝓕 V :=
+    stronglyMeasurable_of_tendsto atTop hV' (tendsto_pi_nhds.2 fun p ↦ h_lim p.1 p.2)
+  have hV_le (t : ι) (ω : Ω) : ‖V t ω‖ ≤ ‖U t ω‖ :=
     le_of_tendsto' ((continuous_norm.tendsto _).comp (h_lim t ω)) fun n ↦ h_le n t ω
-  have hVN := ae_lintegral_ne_top_of_norm_le hUN h_le_lim
-  -- the differences `W n = V' n - V`
-  set W : ℕ → ι → Ω → E := fun n t ω ↦ V' n t ω - V t ω
-  have hW (n : ℕ) : IsStronglyPredictable 𝓕 (W n) := (hV' n).sub hV_pred
-  have hW_le (n : ℕ) (t : ι) (ω : Ω) : ‖W n t ω‖ ≤ ‖(2 : ℝ) • U t ω‖ := by
-    rw [norm_smul, Real.norm_two, two_mul]
-    exact (norm_sub_le _ _).trans (add_le_add (h_le n t ω) (h_le_lim t ω))
-  have hW_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ W n t ω) atTop (𝓝 0) := by
-    simpa using (h_lim t ω).sub_const (V t ω)
-  have h2UN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(2 : ℝ) • U s ω‖ₑ ^ 2
-      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ := by
-    filter_upwards [hUN] with ω hω t
-    simp_rw [eNorm_smul, mul_pow]
-    rw [lintegral_const_mul' _ _ (by simp)]
-    exact ENNReal.mul_ne_top (by simp) (hω t)
-  have hV'N (n : ℕ) := ae_lintegral_ne_top_of_norm_le hUN (h_le n)
-  have hWN (n : ℕ) := ae_lintegral_ne_top_of_norm_le h2UN (hW_le n)
-  -- integrability against `dA`, by domination
-  have h_int {U' : ι → Ω → E} (hU' : IsStronglyPredictable 𝓕 U') {c : ℝ}
-      (hUV : ∀ t ω, ‖U' t ω‖ ≤ c * ‖U t ω‖) : StieltjesIntegrable U' A := fun ω t ↦
-    ((show Integrable (U · ω) (stieltjesMeasureIic (A · ω) t).variation from
-      hUA ω t).norm.const_mul c).mono'
-      (hU'.isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
-      (ae_of_all _ fun x ↦ hUV x ω)
-  have hV'A (n : ℕ) := h_int (hV' n) (c := 1) (by simpa using h_le n)
-  have hVA := h_int hV_pred (c := 1) (by simpa using h_le_lim)
-  have hWA (n : ℕ) := h_int (hW n) (c := 2) fun t ω ↦ by
-    have := hW_le n t ω
-    rwa [norm_smul, Real.norm_two] at this
-  -- the martingale parts `Z n` and the finite variation parts `S n`
-  have hZ (n : ℕ) := hN.exists_isLocallySquareIntegrable_stochIntegral_of_ae (B := B) hN_ad
-    hN_cadlag (hW n) (hWN n)
-  choose Z hZ_loc hZ_ad hZ_cadlag hZ_bot hZ_eq using hZ
-  set S : ℕ → ι → Ω → G := fun n ↦ stieltjesIntegralProcess B (W n) A with hS_def
-  have hS_fv (n : ℕ) : HasFiniteVariation (S n) :=
-    hasFiniteVariation_stieltjesIntegralProcess hA (hWA n)
-  have hS_ad (n : ℕ) : StronglyAdapted 𝓕 (S n) :=
-    stronglyAdapted_stieltjesIntegralProcess_of_isStronglyPredictable hA_ad hA (hW n) (hWA n)
-  have hZs (n : ℕ) : IsSemimartingale (Z n) 𝓕 P :=
-    IsLocalMartingale.isSemimartingale ((hZ_loc n).mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩)
-      (hZ_ad n) (hZ_cadlag n)
-  -- `Y' n - Y = Z n + S n` up to indistinguishability
-  have hY'_dec (n : ℕ) := hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
-    hA_ad hA hXNA (hV' n) (hV'N n) (hV'A n)
-  have hY_dec := hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
-      hXNA
-    hV_pred hVN hVA
-  have h_diff (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Y' n t ω - Y t ω = Z n t ω + S n t ω := by
-    filter_upwards [hY'_eq n, hY_eq, hY'_dec n, hY_dec, hZ_eq n,
-      hN.stochIntegral_add_of_ae (B := B) hN_ad hN_cadlag (hW n) (hWN n) hV_pred hVN]
-      with ω h1 h2 h3 h4 h5 h6 t
-    have hV'_eq : V' n = W n + V := by
-      ext t ω
-      simp [W]
-    rw [h1 t, h2 t, h3 t, h4 t, h5 t, hV'_eq, h6 t, stieltjesIntegralProcess_add_left (hWA n) hVA]
-    simp only [Pi.add_apply, S]
-    abel
-  -- the values at `⊥`
-  have h_bot (n : ℕ) : ∀ᵐ ω ∂P, Y' n ⊥ ω = Y ⊥ ω := by
-    filter_upwards [hY'_eq n, hY_eq, hY'_dec n, hY_dec] with ω h1 h2 h3 h4
-    rw [h1, h2, h3, h4]
-    simp
-  refine ⟨fun ε hε ↦ tendsto_const_nhds.congr fun n ↦ ?_, fun T ε hε ↦ ?_⟩
-  · refine (measure_eq_zero_iff_ae_notMem.2 ?_).symm
-    filter_upwards [h_bot n] with ω hω
-    simp [hω, hε.ne']
-  -- the localizing sequence, which does not depend on `n`
-  obtain ⟨τ, hτ, hτN⟩ := hN.exists_isLocalizingSequence_lintegral_lt_top hN_cadlag hU_pred hUN
-  set ε₁ := min ε 1
-  have hε₁ : 0 < ε₁ := lt_min hε one_pos
-  have hε₁_top : ε₁ ≠ ∞ := ((min_le_right _ _).trans_lt ENNReal.one_lt_top).ne
-  set η := ε₁ / 2
-  have hη : η ≠ 0 := (ENNReal.half_pos hε₁.ne').ne'
-  have hη_top : η ≠ ∞ := ENNReal.div_ne_top hε₁_top two_ne_zero
-  have hηε : η + η ≤ ε := (ENNReal.add_halves ε₁).trans_le (min_le_left _ _)
-  -- the domination of `‖W n‖²` in `L²(N^{τ k})`
-  have hW_sq (n : ℕ) (p : ι × Ω) : ‖W n p.1 p.2‖ₑ ^ 2 ≤ 4 * ‖U p.1 p.2‖ₑ ^ 2 := by
-    calc ‖W n p.1 p.2‖ₑ ^ 2 ≤ ‖(2 : ℝ) • U p.1 p.2‖ₑ ^ 2 :=
-          pow_le_pow_left₀ zero_le (eNorm_le_iff_norm_le.2 (hW_le n p.1 p.2)) 2
-      _ = 4 * ‖U p.1 p.2‖ₑ ^ 2 := by
-          rw [eNorm_smul, mul_pow, ← ofReal_norm, Real.norm_two, ENNReal.ofReal_ofNat]
-          norm_num
-  have h4V (k : ℕ) : ∫⁻ p, 4 * ‖U p.1 p.2‖ₑ ^ 2
-      ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕) < ∞ := by
-    rw [lintegral_const_mul' _ _ (by simp)]
-    exact ENNReal.mul_lt_top (by simp) (hτN k).2
-  have hW_fin (n k : ℕ) : ∫⁻ p, ‖W n p.1 p.2‖ₑ ^ 2
-      ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕) < ∞ :=
-    (lintegral_mono (hW_sq n)).trans_lt (h4V k)
-  -- the bound for each `n`, `k` and `K`
-  have h_bound (n k : ℕ) (K : ι → Ω → ℝ) (hK : IsStronglyPredictable 𝓕 K)
-      (hK1 : ∀ t ω, |K t ω| ≤ 1) :=
-    ((hY' n).sub hY).measure_le_iSup_stochIntegral_le (hZs n) hN_ad hN_cadlag hA_ad hA (hW n)
-      (hN.isStochIntegrable_of_ae hN_ad hN_cadlag (hW n) (hWN n)) (hWA n) (hZ_eq n)
-      (by
-        filter_upwards [h_diff n] with ω hω t
-        have h_bot := hω ⊥
-        simp only [hZ_bot n, Pi.zero_apply, zero_add, hS_def, stieltjesIntegralProcess_bot]
-          at h_bot
-        simp only [Pi.sub_apply]
-        rw [h_bot, sub_zero, hω t])
-      (hτ.isStoppingTime k) (hτN k).1 (hW_fin n k) hK hK1 T hη hη_top hηε
-  -- the three terms of the bound tend to `0`
-  rw [ENNReal.tendsto_atTop_zero]
-  intro δ hδ
-  have hδ3 : 0 < δ / 3 := ENNReal.div_pos hδ.ne' (by simp)
-  obtain ⟨k, hk⟩ := ENNReal.tendsto_atTop_zero.1 (hτ.tendsto_measure_le T) (δ / 3) hδ3
-  have h_dct : Tendsto (fun n ↦ ∫⁻ p, ‖W n p.1 p.2‖ₑ ^ 2
-      ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕)) atTop (𝓝 0) := by
-    have h := tendsto_lintegral_of_dominated_convergence
-      (fun p : ι × Ω ↦ 4 * ‖U p.1 p.2‖ₑ ^ 2) (F := fun n (p : ι × Ω) ↦ ‖W n p.1 p.2‖ₑ ^ 2)
-      (f := 0) (fun n ↦ ((hW n).mono 𝓕.predictable_le_prod).eNorm.pow_const 2)
-      (fun n ↦ ae_of_all _ (hW_sq n)) (h4V k).ne
-      (ae_of_all _ fun p ↦ by simpa using ENNReal.Tendsto.pow (n := 2) (hW_lim p.1 p.2).eNorm)
-    simpa using h
-  have h_mart : Tendsto (fun n ↦ 4 * ‖B‖ₑ ^ 2 * (∫⁻ p, ‖W n p.1 p.2‖ₑ ^ 2
-      ∂(predQuadVariationMeasure (MeasureTheory.stopIndicator (τ k) N) P 𝓕)) / η ^ 2)
-      atTop (𝓝 0) := by
-    have h₁ := ENNReal.Tendsto.const_mul (a := 4 * ‖B‖ₑ ^ 2) h_dct
-      (Or.inr (ENNReal.mul_ne_top (by simp) (by simp)))
-    rw [mul_zero] at h₁
-    have h₂ := ENNReal.Tendsto.div_const (b := η ^ 2) h₁ (Or.inr (pow_ne_zero 2 hη))
-    rwa [ENNReal.zero_div] at h₂
-  have h_fv := tendsto_measure_le_ofReal_variationProcess_stieltjesIntegralProcess (B := B) (P := P)
-    hA hUA hW (c := 2) (fun n t ω ↦ by
-      have := hW_le n t ω
-      rwa [norm_smul, Real.norm_two] at this) hW_lim hS_ad T hη
-  obtain ⟨N₁, hN₁⟩ := ENNReal.tendsto_atTop_zero.1 h_mart (δ / 3) hδ3
-  obtain ⟨N₂, hN₂⟩ := ENNReal.tendsto_atTop_zero.1 h_fv (δ / 3) hδ3
-  refine ⟨max N₁ N₂, fun n hn ↦ iSup_le fun K ↦ iSup_le fun hK ↦ iSup_le fun hK1 ↦ ?_⟩
-  calc _ ≤ _ := h_bound n k K hK hK1
-    _ ≤ δ / 3 + δ / 3 + δ / 3 := add_le_add (add_le_add (hk k le_rfl)
-        (hN₁ n (le_of_max_le_left hn))) (hN₂ n (le_of_max_le_right hn))
-    _ = δ := ENNReal.add_thirds δ
+  -- for `W` dominated by `U`, `∫ B (W, dA)` is a semimartingale, and subtracting it from a version
+  -- of `∫ B (W, dX)` gives a version of `∫ B (W, dN)`
+  have h_dec {W : ι → Ω → E} (hW : IsStronglyPredictable 𝓕 W) (hWU : ∀ t ω, ‖W t ω‖ ≤ ‖U t ω‖)
+      {Z : ι → Ω → G} (hZ_eq : ∀ᵐ ω ∂P, ∀ t, Z t ω = (W ●ᵈ[B; 𝓕, P] X) t ω) :
+      IsSemimartingale (stieltjesIntegralProcess B W A) 𝓕 P ∧ ∀ᵐ ω ∂P, ∀ t,
+        (Z - stieltjesIntegralProcess B W A) t ω = stochIntegral B W N 𝓕 P t ω := by
+    have hWA : StieltjesIntegrable W A :=
+      .of_norm_le hA hUA hW.isStronglyProgressive 1 (by simpa using hWU)
+    refine ⟨(hasFiniteVariation_stieltjesIntegralProcess hA hWA).isSemimartingale
+      (stronglyAdapted_stieltjesIntegralProcess_of_isStronglyPredictable hA_ad hA hW hWA), ?_⟩
+    filter_upwards [hZ_eq, hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
+      hA_ad hA hXNA hW (ae_lintegral_ne_top_of_norm_le hUN hWU) hWA] with ω h₁ h₂ t
+    rw [Pi.sub_apply, Pi.sub_apply, h₁ t, h₂ t, add_sub_cancel_right]
+  choose hS' hY'_dec using fun n ↦ h_dec (hV' n) (h_le n) (hY'_eq n)
+  obtain ⟨hS, hY_dec⟩ := h_dec hV hV_le hY_eq
+  -- a control process of `N` for which `U` is integrable
+  obtain ⟨s, hs_sub, -, hs0⟩ := exists_measurable_superset_of_null (ae_iff.1
+    (hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hU_pred hUN))
+  have h_mart := tendstoEmery_stochIntegral (fun ω ↦ (hN_cadlag ω).isRightContinuous)
+    (fun t ↦ (hN_ad t).mono (𝓕.le t)) (hN.isControlProcess_ite (B := B) hN_ad hN_cadlag hs0) hV'
+    (isControlIntegrable_ite (B₀ := B) hU_pred fun ω hω ↦ not_not.1 fun h ↦ hω (hs_sub h)).norm
+    h_le h_lim (Y := fun n ↦ Y' n - stieltjesIntegralProcess B (V' n) A)
+    (fun n ↦ ((hY' n).sub (hS' n)).isRightContinuous)
+    (fun n ↦ ((hY' n).sub (hS' n)).stronglyMeasurable) hY'_dec (hY.sub hS).isRightContinuous
+    (hY.sub hS).stronglyMeasurable hY_dec
+  simpa only [sub_add_cancel] using h_mart.add
+    (tendstoEmery_stieltjesIntegralProcess hA_ad hA hUA hV' h_le h_lim)
+    (fun n ↦ (hY' n).sub (hS' n)) hS' (hY.sub hS) hS
 
 /-- **Convergence in the Émery topology implies convergence in ucp**, for semimartingales: the
 integral of `K = 1_{(⊥, ∞)}` against `Y n - Y'` is `Y n - Y' - (Y n ⊥ - Y' ⊥)`. -/
