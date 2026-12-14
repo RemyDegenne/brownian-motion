@@ -52,9 +52,6 @@ for both definitions.
   `stochIntegral`.
 * `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_bddAbove`: locally bounded
   predictable processes are integrable.
-* `ProbabilityTheory.IsSemimartingale.exists_subseq_tendstoUniformlyOn_decompositionIntegral`: the
-  dominated convergence theorem.
-* `ProbabilityTheory.IsSemimartingale.ae_jump_decompositionIntegral`: `Δ (∫ B (V, dX)) = B (V, ΔX)`.
 * `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_add`,
   `ProbabilityTheory.IsSemimartingale.decompositionIntegral_add`,
   `ProbabilityTheory.IsDecompositionIntegrable.smul`,
@@ -128,7 +125,7 @@ open Classical in
 respect to the semimartingale `X` (`IsDecompositionIntegrable`): `∫ B (V, dN) + ∫ B (V, dA)` for a
 choice of decomposition `X = X_⊥ + N + A` as in the definition, the second integral being a
 Stieltjes integral. It is `0` if `V` is not integrable. It does not depend on the decomposition, up
-to indistinguishability (`IsDecompositionIntegrable.decompositionIntegral_indistinguishable`). -/
+to indistinguishability (`IsSemimartingale.decompositionIntegral_indistinguishable`). -/
 noncomputable def decompositionIntegral (B : E →L[ℝ] F →L[ℝ] G) (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
     [𝓕.IsComplete P] : ι → Ω → G :=
@@ -784,61 +781,6 @@ theorem IsSemimartingale.decompositionIntegral_eq_stochIntegral_of_bddAbove
   hX.decompositionIntegral_eq_stochIntegral (hX.isDecompositionIntegrable_of_bddAbove hV h_bdd)
     (hX.isStochIntegrable_of_bddAbove hV h_bdd)
 
-/-- **Dominated convergence theorem** for the decomposition integral: if predictable processes
-`V' n` converge pointwise to `V` and are dominated by `‖W‖` for an integrable process `W`, then `V`
-and the `V' n` are integrable, and a subsequence of the integrals `∫ B (V' n, dX)` converges to
-`∫ B (V, dX)` almost surely, uniformly on every `Iic T`. -/
-theorem IsSemimartingale.exists_subseq_tendstoUniformlyOn_decompositionIntegral
-    (hX : IsSemimartingale X 𝓕 P) {W : ι → Ω → E} (hW : IsDecompositionIntegrable W X 𝓕 P)
-    {V' : ℕ → ι → Ω → E} (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n))
-    (h_le : ∀ n t ω, ‖V' n t ω‖ ≤ ‖W t ω‖)
-    (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) :
-    IsDecompositionIntegrable V X 𝓕 P ∧ (∀ n, IsDecompositionIntegrable (V' n) X 𝓕 P) ∧
-      ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ᵐ ω ∂P, ∀ T : ι,
-        TendstoUniformlyOn (fun n t ↦ ((V' (φ n)) ●ᵈ[B; 𝓕, P] X) t ω)
-          ((V ●ᵈ[B; 𝓕, P] X) · ω) atTop (Iic T) := by
-  obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hW_pred, hWN, hWA⟩ := hW
-  have hN_rc (ω : Ω) : IsRightContinuous (N · ω) := (hN_cadlag ω).isRightContinuous
-  have hN_meas (t : ι) : StronglyMeasurable (N t) := (hN_ad t).mono (𝓕.le t)
-  obtain ⟨C, hC, hWC⟩ := hN.isStochIntegrable_of_ae (B := B) hN_ad hN_cadlag hW_pred hWN
-  have hΦ : IsControlIntegrable 𝓕 C (fun t ω ↦ ‖W t ω‖) := hWC.norm
-  obtain ⟨hVC, hV'C, φ, hφ, h_N⟩ := exists_subseq_tendstoUniformlyOn_stochIntegral hN_rc hN_meas
-    hC hV' hΦ h_le h_lim
-  have hV_pred : IsStronglyPredictable 𝓕 V := hVC.isStronglyPredictable
-  have h_le_lim (t : ι) (ω : Ω) : ‖V t ω‖ ≤ ‖W t ω‖ :=
-    le_of_tendsto' ((continuous_norm.tendsto _).comp (h_lim t ω)) fun n ↦ h_le n t ω
-  have hVN := ae_lintegral_ne_top_of_norm_le hWN h_le_lim
-  have hV'N (n : ℕ) := ae_lintegral_ne_top_of_norm_le hWN (h_le n)
-  -- integrability against `dA`, by domination
-  have h_int {U : ι → Ω → E} (hU : IsStronglyPredictable 𝓕 U)
-      (hUW : ∀ t ω, ‖U t ω‖ ≤ ‖W t ω‖) : StieltjesIntegrable U A := fun ω t ↦
-    (show Integrable (W · ω) (stieltjesMeasureIic (A · ω) t).variation from hWA ω t).norm.mono'
-      (hU.isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω t)
-      (ae_of_all _ fun x ↦ hUW x ω)
-  have hVA := h_int hV_pred h_le_lim
-  have hV'A (n : ℕ) := h_int (hV' n) (h_le n)
-  have hVs : IsDecompositionIntegrable V X 𝓕 P :=
-    ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩
-  refine ⟨hVs, fun n ↦ ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV' n, hV'N n, hV'A n⟩,
-    φ, hφ, ?_⟩
-  filter_upwards [h_N, hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad
-      hA
-      hXNA hV_pred hVN hVA,
-    ae_all_iff.2 fun n ↦ hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag
-        hA_ad hA
-      hXNA (hV' (φ n)) (hV'N (φ n)) (hV'A (φ n))] with ω hω_N hω_V hω_V' T
-  have h_A : TendstoUniformlyOn (fun n t ↦ stieltjesIntegralProcess B (V' (φ n)) A t ω)
-      (stieltjesIntegralProcess B V A · ω) atTop (Iic T) :=
-    tendstoUniformlyOn_stieltjesIntegralProcess_of_dominated_convergence hA ω T
-      (fun x ↦ ‖W x ω‖)
-      (fun n ↦ (hV' (φ n)).isStronglyProgressive.aestronglyMeasurable_stieltjesMeasureIic hA ω T)
-      (show Integrable (W · ω) (stieltjesMeasureIic (A · ω) T).variation from hWA ω T).norm
-      (fun n ↦ ae_of_all _ fun x ↦ h_le (φ n) x ω)
-      (ae_of_all _ fun x ↦ (h_lim x ω).comp hφ.tendsto_atTop)
-  refine (((hω_N T).add h_A).congr ?_).congr_right ?_
-  · exact Eventually.of_forall fun n t _ ↦ (hω_V' n t).symm
-  · exact fun t _ ↦ (hω_V t).symm
-
 omit [NormedSpace ℝ E] in
 /-- **The class of integrands is stable under addition**: if `V₁` and `V₂` are
 integrable with respect to `X`, so is `V₁ + V₂`. -/
@@ -912,42 +854,6 @@ theorem IsSemimartingale.decompositionIntegral_smul (hX : IsSemimartingale X �
       (fun t ↦ (hN_ad t).mono (𝓕.le t)) hC hVC c] with ω e₁ e₂ e_smul t
   rw [e₁ t, e₂ t, e_smul t, stieltjesIntegralProcess_smul_left]
   simp only [Pi.smul_apply, smul_add]
-
-/-- **Jumps of the integral**: almost surely, for all `t`,
-`Δ (∫ B (V, dX))_t = B (V_t, ΔX_t)`. -/
-theorem IsSemimartingale.ae_jump_decompositionIntegral (hX : IsSemimartingale X 𝓕 P)
-    (hV : IsDecompositionIntegrable V X 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, Δ ((V ●ᵈ[B; 𝓕, P] X) · ω) t = B (V t ω) (Δ (X · ω) t) := by
-  obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
-  have hNs : IsSemimartingale N 𝓕 P :=
-    IsLocalMartingale.isSemimartingale (hN.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hN_ad
-      hN_cadlag
-  have hVN' := hN.isStochIntegrable_of_ae (B := B) hN_ad hN_cadlag hV_pred hVN
-  filter_upwards [hX.decompositionIntegral_indistinguishable (B := B) hN hN_ad hN_cadlag hA_ad hA
-      hXNA
-      hV_pred hVN hVA,
-    hNs.ae_jump_stochIntegral hVN', hNs.ae_isCadlag_stochIntegral hVN', hXNA]
-    with ω h_eq h_jump h_cadlag hω_X t
-  have h₁ : (decompositionIntegral B V X 𝓕 P · ω)
-      = (stochIntegral B V N 𝓕 P · ω) + (stieltjesIntegralProcess B V A · ω) := funext h_eq
-  have h₂ : (X · ω) = ((fun _ ↦ X ⊥ ω) + (N · ω)) + (A · ω) := funext hω_X
-  rw [h₁, jump_add (h_cadlag.tendsto_nhdsLT t)
-      ((isCadlag_stieltjesIntegralProcess hA hVA ω).tendsto_nhdsLT t), h_jump t,
-    jump_stieltjesIntegralProcess hA hVA ω t, h₂,
-    jump_add ((IsCadlag.const.add (hN_cadlag ω)).tendsto_nhdsLT t)
-      ((hA.isCadlag ω).tendsto_nhdsLT t),
-    jump_add ⟨_, tendsto_const_nhds⟩ ((hN_cadlag ω).tendsto_nhdsLT t), jump_const, zero_add,
-    map_add]
-
-/-- The decomposition integral is adapted. -/
-theorem stronglyAdapted_decompositionIntegral :
-    StronglyAdapted 𝓕 ((V ●ᵈ[B; 𝓕, P] X)) := by
-  unfold decompositionIntegral
-  split_ifs with h
-  · obtain ⟨hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV, hVN, hVA⟩ := h.choose_spec.choose_spec
-    exact (stronglyAdapted_stochIntegral hN_ad).add
-      (stronglyAdapted_stieltjesIntegralProcess_of_isStronglyPredictable hA_ad hA hV hVA)
-  · exact fun _ ↦ stronglyMeasurable_const
 
 /-! ### The integral is a semimartingale -/
 

@@ -243,8 +243,7 @@ theorem IsSemimartingale.exists_isSemimartingale_stochIntegral_leftLimProcess
   -- localization along `τ_n = inf {t | ‖Y_t‖ ≥ n}`
   have hτ := isLocalizingSequence_leastGE 𝓕 (fun t ↦ (hY t).norm)
     (fun ω ↦ (hY_cadlag ω).continuous_comp continuous_norm) (P := P)
-  refine ⟨_, hτ, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator]
+  refine locally_iff_stopIndicator.2 ⟨_, hτ, fun n ↦ ?_⟩
   obtain ⟨W, hW_pred, hW_le, hW⟩ :=
     hX.exists_stochIntegral_eq_stopIndicator_leftLimProcess hY hY_cadlag B hZI n
   obtain ⟨Ψ, hΨ, hΨW⟩ := hX.exists_isSemimartingale_stochIntegral (B := B) hW_pred hW_le

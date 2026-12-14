@@ -196,26 +196,6 @@ theorem IsSemimartingale.ae_stieltjesIntegral_semimartTraceQuadVariation_eq_sum
 
 /-! ### Itô's formula in finite dimension -/
 
-/-- Version of `IsSemimartingale.ae_itoFormula_of_orthonormalBasis` for the integral with respect to
-control processes, `stochIntegral`. -/
-theorem IsSemimartingale.ae_itoFormula_of_orthonormalBasis_stochIntegral
-    (hX : IsSemimartingale X 𝓕 P) (b : OrthonormalBasis κ ℝ F) {f : F → ℝ} (hf : ContDiff ℝ 2 f)
-    (t : ι) :
-    ∀ᵐ ω ∂P, f (X t ω) = f (X ⊥ ω)
-      + stochIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
-          (fun s ω ↦ fderiv ℝ f (leftLimProcess X s ω)) X 𝓕 P t ω
-      + (∑ i, ∑ j, stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ)
-          (fun s ↦ fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (b i) (b j))
-          (semimartCovariation (fun s ω ↦ ⟪b i, X s ω⟫) (fun s ω ↦ ⟪b j, X s ω⟫) 𝓕 P · ω) t) / 2
-      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
-          - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
-          - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
-  have hD2 : Continuous (fderiv ℝ (fderiv ℝ f)) :=
-    (hf.fderiv_right (by norm_num)).continuous_fderiv one_ne_zero
-  filter_upwards [hX.ae_itoFormula_hilbert_stochIntegral hf t,
-    hX.ae_stieltjesIntegral_semimartTraceQuadVariation_eq_sum b hD2] with ω h₁ h₂
-  rw [h₁, h₂ t]
-
 /-- **Itô's formula in finite dimension** (Métivier, 27.1): for a semimartingale `X` with values in
 a finite-dimensional inner product space with an orthonormal basis `b`, a function `f` of class
 `C²` and a time `t`, almost surely,
@@ -233,29 +213,11 @@ theorem IsSemimartingale.ae_itoFormula_of_orthonormalBasis (hX : IsSemimartingal
       + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
           - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
           - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
-  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis_stochIntegral b hf t,
-    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.apply ℝ ℝ).flip
-      (hf.continuous_fderiv (by norm_num))).2] with ω h₁ h₂
-  rw [h₁, h₂ t]
-
-/-- Version of `IsSemimartingale.ae_itoFormula_of_orthonormalBasis_forall` for the integral with
-respect to control processes, `stochIntegral`. -/
-theorem IsSemimartingale.ae_itoFormula_of_orthonormalBasis_forall_stochIntegral
-    (hX : IsSemimartingale X 𝓕 P) (b : OrthonormalBasis κ ℝ F) {f : F → ℝ} (hf : ContDiff ℝ 2 f) :
-    ∀ᵐ ω ∂P, ∀ t, f (X t ω) = f (X ⊥ ω)
-      + stochIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
-          (fun s ω ↦ fderiv ℝ f (leftLimProcess X s ω)) X 𝓕 P t ω
-      + (∑ i, ∑ j, stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ)
-          (fun s ↦ fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (b i) (b j))
-          (semimartCovariation (fun s ω ↦ ⟪b i, X s ω⟫) (fun s ω ↦ ⟪b j, X s ω⟫) 𝓕 P · ω) t) / 2
-      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
-          - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
-          - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
   have hD2 : Continuous (fderiv ℝ (fderiv ℝ f)) :=
     (hf.fderiv_right (by norm_num)).continuous_fderiv one_ne_zero
-  filter_upwards [hX.ae_itoFormula_hilbert_forall_stochIntegral hf,
-    hX.ae_stieltjesIntegral_semimartTraceQuadVariation_eq_sum b hD2] with ω h₁ h₂ t
-  rw [h₁ t, h₂ t]
+  filter_upwards [hX.ae_itoFormula_hilbert hf t,
+    hX.ae_stieltjesIntegral_semimartTraceQuadVariation_eq_sum b hD2] with ω h₁ h₂
+  rw [h₁, h₂ t]
 
 /-- **Itô's formula in finite dimension, for all times at once** (Métivier, 27.1): for a
 semimartingale `X` with values in a finite-dimensional inner product space with an orthonormal basis
@@ -274,9 +236,10 @@ theorem IsSemimartingale.ae_itoFormula_of_orthonormalBasis_forall (hX : IsSemima
       + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
           - fderiv ℝ f (leftLimProcess X s ω) (Δ (X · ω) s)
           - fderiv ℝ (fderiv ℝ f) (leftLimProcess X s ω) (Δ (X · ω) s) (Δ (X · ω) s) / 2) := by
-  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis_forall_stochIntegral b hf,
-    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.apply ℝ ℝ).flip
-      (hf.continuous_fderiv (by norm_num))).2] with ω h₁ h₂ t
+  have hD2 : Continuous (fderiv ℝ (fderiv ℝ f)) :=
+    (hf.fderiv_right (by norm_num)).continuous_fderiv one_ne_zero
+  filter_upwards [hX.ae_itoFormula_hilbert_forall hf,
+    hX.ae_stieltjesIntegral_semimartTraceQuadVariation_eq_sum b hD2] with ω h₁ h₂ t
   rw [h₁ t, h₂ t]
 
 end ProbabilityTheory

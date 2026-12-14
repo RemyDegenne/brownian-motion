@@ -21,8 +21,8 @@ stopping time has such a sequence.
 * `MeasureTheory.Approximable 𝓕 μ`: every stopping time has a discrete approximation sequence.
 * `MeasureTheory.IsStoppingTime.discreteApproxSequence`: a choice of discrete approximation
   sequence of a stopping time, for an approximable time index.
-* `MeasureTheory.denseCeil n τ`: the discretization of `τ` from the right along the first `n`
-  points of the countable dense set `denseSet ι`.
+* `MeasureTheory.IsStoppingTime.denseCeilApproxSequence`: the discretizations of a stopping time
+  from the right along finite sets increasing to the countable dense set `denseSet ι`.
 
 ## Main statements
 
@@ -87,97 +87,18 @@ section DenseCeil
 
 variable [OrderBot ι] [SecondCountableTopology ι]
 
-/-- The discretization of a random time `τ` from the right along the first `n` points of the
-enumeration `denseEnum ι` of the countable dense set `denseSet ι`: the smallest of these points
-which is at least `τ`, or `⊤` if there is none. -/
-noncomputable def denseCeil (n : ℕ) (τ : Ω → WithTop ι) : Ω → WithTop ι :=
-  fun ω ↦ (((Finset.range n).image (denseEnum ι)).filter fun u : ι ↦ τ ω ≤ (u : WithTop ι)).min
-
-lemma le_denseCeil (n : ℕ) (ω : Ω) : τ ω ≤ denseCeil n τ ω :=
-  Finset.le_min fun _ hu ↦ (Finset.mem_filter.1 hu).2
-
-lemma denseCeil_le {n k : ℕ} (hkn : k < n) {ω : Ω} (hτ : τ ω ≤ (denseEnum ι k : WithTop ι)) :
-    denseCeil n τ ω ≤ (denseEnum ι k : WithTop ι) :=
-  Finset.min_le (Finset.mem_filter.2 ⟨Finset.mem_image_of_mem _ (Finset.mem_range.2 hkn), hτ⟩)
-
-lemma exists_of_denseCeil_eq_coe {n : ℕ} {ω : Ω} {u : ι}
-    (h : denseCeil n τ ω = (u : WithTop ι)) :
-    ∃ k < n, denseEnum ι k = u ∧ τ ω ≤ (u : WithTop ι) := by
-  obtain ⟨hu, hτu⟩ := Finset.mem_filter.1 (Finset.mem_of_min h)
-  obtain ⟨k, hk, rfl⟩ := Finset.mem_image.1 hu
-  exact ⟨k, Finset.mem_range.1 hk, rfl, hτu⟩
-
-lemma countable_range_denseCeil (n : ℕ) (τ : Ω → WithTop ι) :
-    (Set.range (denseCeil n τ)).Countable := by
-  refine ((Set.countable_range fun k : ℕ ↦ ((denseEnum ι k : ι) : WithTop ι)).insert ⊤).mono ?_
-  rintro x ⟨ω, rfl⟩
-  rcases eq_or_ne (denseCeil n τ ω) ⊤ with h | h
-  · exact h ▸ Set.mem_insert _ _
-  · obtain ⟨u, hu⟩ := WithTop.ne_top_iff_exists.1 h
-    obtain ⟨k, -, rfl, -⟩ := exists_of_denseCeil_eq_coe hu.symm
-    exact hu ▸ Set.mem_insert_of_mem _ ⟨k, rfl⟩
-
-/-- The discretization of a stopping time along the countable dense set is a stopping time. -/
-lemma isStoppingTime_denseCeil (hτ : IsStoppingTime 𝓕 τ) (n : ℕ) :
-    IsStoppingTime 𝓕 (denseCeil n τ) := by
-  intro t
-  have h_eq : {ω | denseCeil n τ ω ≤ t}
-      = ⋃ k ∈ {k ∈ Finset.range n | denseEnum ι k ≤ t},
-        {ω | τ ω ≤ (denseEnum ι k : WithTop ι)} := by
-    ext ω
-    simp only [Set.mem_ofPred_eq, Set.mem_iUnion, Finset.mem_filter, Finset.mem_range, exists_prop]
-    constructor
-    · intro h
-      rcases eq_or_ne (denseCeil n τ ω) ⊤ with htop | htop
-      · rw [htop] at h
-        exact absurd (top_le_iff.1 h) WithTop.coe_ne_top
-      · obtain ⟨u, hu⟩ := WithTop.ne_top_iff_exists.1 htop
-        obtain ⟨k, hk, rfl, hτu⟩ := exists_of_denseCeil_eq_coe hu.symm
-        exact ⟨k, ⟨hk, WithTop.coe_le_coe.1 (hu.le.trans h)⟩, hτu⟩
-    · rintro ⟨k, ⟨hk, hkt⟩, hτk⟩
-      exact (denseCeil_le hk hτk).trans (WithTop.coe_le_coe.2 hkt)
-  rw [h_eq]
-  exact Finset.measurableSet_biUnion _ fun k hk ↦ 𝓕.mono (Finset.mem_filter.1 hk).2 _ (hτ _)
-
-/-- The discretizations of a random time along the countable dense set decrease with `n`. -/
-lemma denseCeil_anti (τ : Ω → WithTop ι) : Antitone (fun n ↦ denseCeil n τ) := fun _ _ hmn _ ↦
-  Finset.min_mono (Finset.filter_subset_filter _
-    (Finset.image_subset_image (Finset.range_subset_range.2 hmn)))
-
-/-- The discretizations of a random time along the countable dense set converge to it. -/
-lemma tendsto_denseCeil (τ : Ω → WithTop ι) (ω : Ω) :
-    Tendsto (fun n ↦ denseCeil n τ ω) atTop (𝓝 (τ ω)) := by
-  refine tendsto_order.2 ⟨fun a ha ↦ Eventually.of_forall fun n ↦ ha.trans_le (le_denseCeil n ω),
-    fun b hb ↦ ?_⟩
-  obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.1 (hb.trans_le le_top).ne
-  -- a point `d` of the dense set with `t ≤ d < b`
-  obtain ⟨d, hd, htd, hdb⟩ : ∃ d ∈ denseSet ι, t ≤ d ∧ (d : WithTop ι) < b := by
-    induction b using WithTop.recTopCoe with
-    | top =>
-      by_cases h_max : IsMax t
-      · exact ⟨t, mem_denseSet_of_nhdsGT_eq_bot (by rw [h_max.Ioi_eq, nhdsWithin_empty]), le_rfl,
-          WithTop.coe_lt_top t⟩
-      · obtain ⟨b', hb'⟩ := not_isMax_iff.1 h_max
-        obtain ⟨d, hd, htd, -⟩ := exists_mem_denseSet_Ico hb'
-        exact ⟨d, hd, htd, WithTop.coe_lt_top d⟩
-    | coe b' =>
-      obtain ⟨d, hd, htd, hdb⟩ := exists_mem_denseSet_Ico (WithTop.coe_lt_coe.1 (ht ▸ hb))
-      exact ⟨d, hd, htd, WithTop.coe_lt_coe.2 hdb⟩
-  obtain ⟨k, rfl⟩ := exists_denseEnum_eq ι hd
-  filter_upwards [eventually_gt_atTop k] with n hn
-  exact (denseCeil_le hn (ht ▸ WithTop.coe_le_coe.2 htd)).trans_lt hdb
-
-/-- The discretizations of a stopping time along the countable dense set form a discrete
+/-- The discretizations `(denseFinset ι n).ceil ∘ τ` of a stopping time `τ` from the right along
+the finite sets `denseFinset ι n` increasing to the countable dense set `denseSet ι` form a discrete
 approximation sequence. -/
 noncomputable def IsStoppingTime.denseCeilApproxSequence (hτ : IsStoppingTime 𝓕 τ)
     (μ : Measure Ω) :
     DiscreteApproxSequence 𝓕 τ μ where
-  seq n := denseCeil n τ
-  isStoppingTime := isStoppingTime_denseCeil hτ
-  countable n := countable_range_denseCeil n τ
-  antitone := denseCeil_anti τ
-  le n ω := le_denseCeil n ω
-  tendsto := ae_of_all _ (tendsto_denseCeil τ)
+  seq n := (denseFinset ι n).ceil ∘ τ
+  isStoppingTime _ := hτ.ceil _
+  countable n := ((denseFinset ι n).finite_range_ceil_comp τ).countable
+  antitone _ _ hmn _ := Finset.ceil_le_ceil_of_subset (denseFinset_mono ι hmn) _
+  le _ _ := Finset.le_ceil _ _
+  tendsto := ae_of_all _ fun ω ↦ Finset.tendsto_ceil (fun _ ↦ eventually_mem_denseFinset) (τ ω)
 
 /-- A second-countable time index with a least element (for example `ℕ`, `ℝ≥0` or a closed
 interval of `ℝ`) is approximable: every stopping time is the limit of its discretizations along

@@ -248,7 +248,7 @@ theorem ae_stochIntegral_comp_leftStep [IsFiniteMeasure P] (hX_cadlag : ∀ ω, 
     · exact tendsto_const_nhds
   have hW_cns (j : ℕ) : Tendsto (fun k ↦ controlNormSq P A (ρ j)
       (fun s ω ↦ W k s ω - Vt s ω)) atTop (𝓝 0) := by
-    set ν := controlMeasure P A hA.adapted hA.isRightContinuous hA.monotone (ρ j)
+    set ν := controlMeasure P A (ρ j)
     have hVt_meas : Measurable fun p : ι × Ω ↦ ‖Vt p.1 p.2‖ₑ ^ 2 :=
       ((hVt.isStronglyPredictable.mono 𝓕.predictable_le_prod).eNorm).pow_const 2
     have hU_meas (k : ℕ) : Measurable fun p : ι × Ω ↦ ‖U k p.1 p.2‖ₑ ^ 2 := by
@@ -295,36 +295,6 @@ theorem ae_stochIntegral_comp_leftStep [IsFiniteMeasure P] (hX_cadlag : ∀ ω, 
 section Convergence
 
 variable {Y : ι → Ω → E}
-
-omit [MeasurableSpace ι] [BorelSpace ι] [NormedSpace ℝ E] in
-/-- The step processes `Y (leftStep Dₙ ·)` along the finite sets `Dₙ` increasing to the countable
-dense set `denseSet ι` converge to the left-limit process `Y₋`, for paths with left limits. -/
-lemma tendsto_comp_leftStep_denseFinset
-    (hY_lim : ∀ ω t, ∃ l, Tendsto (Y · ω) (𝓝[<] t) (𝓝 l)) (t : ι) (ω : Ω) :
-    Tendsto (fun n ↦ Y (leftStep (denseFinset ι n) t) ω) atTop (𝓝 (leftLimProcess Y t ω)) := by
-  rcases eq_or_ne t ⊥ with rfl | ht
-  · simp [leftStep_bot, leftLimProcess_bot]
-  by_cases h_cov : ∃ s, s ⋖ t
-  · -- `t` covers `s`, which is isolated from the right: eventually `leftStep Dₙ t = s`
-    obtain ⟨s, hs⟩ := h_cov
-    have hs_mem := eventually_mem_denseFinset
-      (mem_denseSet_of_nhdsGT_eq_bot (nhdsGT_eq_bot_iff.2 (.inr ⟨t, hs⟩)))
-    rw [leftLimProcess_of_covBy hs]
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [hs_mem] with n hn
-    rw [le_antisymm (hs.le_of_lt (leftStep_lt ht)) (le_leftStep hn hs.lt)]
-  · -- otherwise `leftStep Dₙ t` increases to `t` strictly from the left
-    simp only [not_exists] at h_cov
-    obtain ⟨l, hl⟩ := hY_lim ω t
-    rw [tendsto_leftLimProcess_of_not_covBy ht h_cov hl]
-    refine hl.comp (tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall fun n ↦ leftStep_lt ht⟩)
-    refine tendsto_order.2 ⟨fun u hu ↦ ?_, fun u hu ↦ .of_forall fun n ↦ (leftStep_lt ht).trans hu⟩
-    obtain ⟨c, huc, hct⟩ : ∃ c, u < c ∧ c < t := by
-      by_contra! h
-      exact h_cov u ⟨hu, fun c huc hct ↦ (h c huc).not_gt hct⟩
-    obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo ⟨c, huc, hct⟩
-    filter_upwards [eventually_mem_denseFinset hd_mem] with n hn
-    exact hd.1.trans_le (le_leftStep hn hd.2)
 
 omit [MeasurableSpace ι] [BorelSpace ι] [NormedSpace ℝ E] in
 /-- The step processes `Y (leftStep Dₙ ·)` of an adapted process with càdlàg paths are dominated by

@@ -18,10 +18,6 @@ through the decomposition `A - A ⊥ = A⁺ - A⁻` into positive and negative v
 
 ## Main statements
 
-* `ProbabilityTheory.stieltjesMeasureIic_eq_toSignedMeasure`,
-  `ProbabilityTheory.stieltjesIntegral_eq_setIntegral_of_monotone`: for a monotone right-continuous
-  path, the Stieltjes vector measure and the Stieltjes integral are given by the (positive)
-  Stieltjes measure of the path.
 * `ProbabilityTheory.integral_doleansMeasureOfMono_of_integrable`: Fubini's theorem for the Doléans
   measure.
 * `ProbabilityTheory.HasIntegrableVariation.integral_stieltjesIntegral_compensator_of_monotone`,
@@ -48,42 +44,6 @@ variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSp
 section Pathwise
 
 variable [SecondCountableTopology ι]
-
-/-- For a process `A` with monotone right-continuous paths, the Stieltjes measure of the path of
-`A` on `Iic t` is the restriction to `Iic t` of the (positive) Stieltjes measure of the path. -/
-lemma stieltjesMeasureIic_eq_toSignedMeasure
-    (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω)) (ω : Ω) (t : ι) :
-    stieltjesMeasureIic (A · ω) t
-      = ((rightContMono hA_rc hA_mono ω).measure.restrict (Iic t)).toSignedMeasure := by
-  set μ := (rightContMono hA_rc hA_mono ω).measure
-  have hf := hA_mono ω
-  have hf_bv : LocallyBoundedVariationOn (A · ω) univ :=
-    (hf.monotoneOn univ).locallyBoundedVariationOn
-  refine VectorMeasure.ext_of_Ioc (fun a b hab ↦ ?_) ?_
-  · rw [stieltjesMeasureIic_Ioc hf_bv (hA_rc ω) hab,
-      Measure.toSignedMeasure_apply_measurable measurableSet_Ioc, measureReal_def,
-      Measure.restrict_apply measurableSet_Ioc, Ioc_inter_Iic, measure_Ioc]
-    simp only [rightContMono_apply]
-    rcases le_total a t with hat | hta
-    · rw [min_eq_left hat, ENNReal.toReal_ofReal (sub_nonneg.2 (hf (le_min hab hat)))]
-    · rw [min_eq_right hta, min_eq_right (hta.trans hab), sub_self,
-        ENNReal.ofReal_eq_zero.2 (sub_nonpos.2 (hf hta)), ENNReal.toReal_zero]
-  · rw [stieltjesMeasureIic_botSet hf_bv (hA_rc ω),
-      Measure.toSignedMeasure_apply_measurable measurableSet_botSet, measureReal_def,
-      Measure.restrict_apply measurableSet_botSet,
-      measure_mono_null inter_subset_left (measure_botSet _), ENNReal.toReal_zero]
-
-/-- For a process `A` with monotone right-continuous paths, the Stieltjes integral of a
-Banach-valued function against a path of `A` is the integral against the (positive) Stieltjes
-measure of the path. -/
-lemma stieltjesIntegral_eq_setIntegral_of_monotone {F : Type*} [NormedAddCommGroup F]
-    [NormedSpace ℝ F] (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
-    (v : ι → F) (ω : Ω) (t : ι) :
-    stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip v (A · ω) t
-      = ∫ s in Ioc ⊥ t, v s ∂(rightContMono hA_rc hA_mono ω).measure := by
-  rw [stieltjesIntegral, stieltjesMeasureIic_eq_toSignedMeasure hA_rc hA_mono,
-    VectorMeasure.setIntegral_toSignedMeasure measurableSet_Ioc,
-    Measure.restrict_restrict measurableSet_Ioc, Ioc_inter_Iic, min_self]
 
 /-- If `f - g = h - h ⊥` for right-continuous functions of locally bounded variation, the
 Stieltjes measure of `h` is the difference of the Stieltjes measures of `f` and `g`. -/
@@ -128,25 +88,29 @@ section Doleans
 variable [PolishSpace ι] (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω))
   (hA_mono : ∀ ω, Monotone (A · ω))
 
+include hA hA_rc hA_mono in
 /-- The integral of a Banach-valued function with respect to the Doléans measure is the iterated
 integral `E[∫ f(s, ω) dA_s(ω)]`. -/
 lemma integral_doleansMeasureOfMono_of_integrable [SFinite P] {F : Type*} [NormedAddCommGroup F]
-    [NormedSpace ℝ F] {f : ι × Ω → F}
-    (hf : Integrable f (doleansMeasureOfMono P A hA hA_rc hA_mono)) :
-    ∫ p, f p ∂(doleansMeasureOfMono P A hA hA_rc hA_mono)
-      = ∫ ω, ∫ s, f (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) ∂P := by
+    [NormedSpace ℝ F] {f : ι × Ω → F} (hf : Integrable f (doleansMeasureOfMono P A)) :
+    ∫ p, f p ∂(doleansMeasureOfMono P A)
+      = ∫ ω, ∫ s, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) ∂P := by
   have hf_meas := hf.aestronglyMeasurable
   rw [doleansMeasureOfMono,
     integrable_map_measure hf.aestronglyMeasurable measurable_swap.aemeasurable] at hf
   rw [doleansMeasureOfMono, integral_map measurable_swap.aemeasurable hf_meas]
-  exact Measure.integral_compProd hf
+  refine (Measure.integral_compProd hf).trans (integral_congr_ae (ae_of_all _ fun ω ↦ ?_))
+  simp only [kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono]
+  rfl
 
+include hA hA_rc hA_mono in
 /-- The inner integral `ω ↦ ∫ f(s, ω) dA_s(ω)` of a function which is integrable with respect to
 the Doléans measure is integrable. -/
-lemma integrable_integral_kernelOfRightContAdaptedMono [SFinite P]
+lemma integrable_integral_stieltjesMeasureOfMono_of_integrable [SFinite P]
     {f : ι × Ω → ℝ} (hf_meas : StronglyMeasurable f)
-    (hf : Integrable f (doleansMeasureOfMono P A hA hA_rc hA_mono)) :
-    Integrable (fun ω ↦ ∫ s, f (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω)) P := by
+    (hf : Integrable f (doleansMeasureOfMono P A)) :
+    Integrable (fun ω ↦ ∫ s, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω))) P := by
+  simp_rw [← kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono]
   rw [doleansMeasureOfMono,
     integrable_map_measure hf.aestronglyMeasurable measurable_swap.aemeasurable] at hf
   have h := ((Measure.integrable_compProd_iff hf.aestronglyMeasurable).1 hf).2
@@ -162,30 +126,30 @@ integral of `1_{(⊥, t]} H` against the Doléans measure of `A`, if that measur
 `Iic t × Ω`. -/
 private lemma integral_stieltjesIntegral_eq_integral_doleansMeasureOfMono
     (hH : StronglyMeasurable (uncurry H)) (hHC : ∀ t ω, |H t ω| ≤ C)
-    (t : ι) (hfin : doleansMeasureOfMono P A hA hA_rc hA_mono (Iic t ×ˢ univ) ≠ ∞) :
+    (t : ι) (hfin : doleansMeasureOfMono P A (Iic t ×ˢ univ) ≠ ∞) :
     Integrable (fun ω ↦ stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip (H · ω) (A · ω) t)
       P ∧
     ∫ ω, stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip (H · ω) (A · ω) t ∂P
       = ∫ p, (Ioc ⊥ t ×ˢ univ).indicator (uncurry H) p
-        ∂(doleansMeasureOfMono P A hA hA_rc hA_mono) := by
+        ∂(doleansMeasureOfMono P A) := by
   set G : ι × Ω → ℝ := (Ioc ⊥ t ×ˢ univ).indicator (uncurry H) with hG_def
   have hS : MeasurableSet (Ioc ⊥ t ×ˢ (univ : Set Ω)) := measurableSet_Ioc.prod .univ
   have hG_meas : StronglyMeasurable G := hH.indicator hS
-  have hG_int : Integrable G (doleansMeasureOfMono P A hA hA_rc hA_mono) := by
+  have hG_int : Integrable G (doleansMeasureOfMono P A) := by
     refine IntegrableOn.integrable_indicator ?_ hS
     refine Measure.integrableOn_of_bounded (M := C) ?_ hH.aestronglyMeasurable
       (ae_of_all _ fun p ↦ hHC p.1 p.2)
     exact ne_top_of_le_ne_top hfin
       (measure_mono (prod_mono Ioc_subset_Iic_self subset_rfl))
   have h_eq (ω : Ω) : stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip (H · ω) (A · ω) t
-      = ∫ s, G (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) := by
-    rw [stieltjesIntegral_eq_setIntegral_of_monotone hA_rc hA_mono,
+      = ∫ s, G (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) := by
+    rw [stieltjesIntegral_eq_setIntegral_of_monotone (hA_mono ω) (hA_rc ω),
       ← integral_indicator measurableSet_Ioc]
     congr 1
     ext s
     by_cases hs : s ∈ Ioc ⊥ t <;> simp [hG_def, hs, indicator]
   simp_rw [h_eq]
-  exact ⟨integrable_integral_kernelOfRightContAdaptedMono hA hA_rc hA_mono hG_meas hG_int,
+  exact ⟨integrable_integral_stieltjesMeasureOfMono_of_integrable hA hA_rc hA_mono hG_meas hG_int,
     (integral_doleansMeasureOfMono_of_integrable hA hA_rc hA_mono hG_int).symm⟩
 
 end Doleans
@@ -202,10 +166,10 @@ lemma HasIntegrableVariation.doleansMeasureOfMono_Iic_prod_lt_top
     (hA_iv : HasIntegrableVariation A P)
     (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
     (t : ι) :
-    doleansMeasureOfMono P A hA hA_rc hA_mono (Iic t ×ˢ univ) < ∞ := by
+    doleansMeasureOfMono P A (Iic t ×ˢ univ) < ∞ := by
   rw [doleansMeasureOfMono_prod hA hA_rc hA_mono measurableSet_Iic .univ, Measure.restrict_univ]
-  simp_rw [kernelOfRightContAdaptedMono_Iic]
   refine (lintegral_mono fun ω ↦ ?_).trans_lt hA_iv.2
+  rw [stieltjesMeasureOfMono_Iic (hA_mono ω) (hA_rc ω)]
   refine (ENNReal.ofReal_le_ofReal (le_abs_self _)).trans ?_
   rw [show |A t ω - A ⊥ ω| = dist (A t ω) (A ⊥ ω) from (Real.dist_eq _ _).symm, ← edist_dist]
   exact eVariationOn.edist_le (A · ω) (mem_univ t) (mem_univ ⊥)
@@ -230,12 +194,14 @@ private lemma integral_stieltjesIntegral_of_isCompensator_of_monotone
   have hG : StronglyMeasurable[𝓕.predictable] ((Ioc ⊥ t ×ˢ univ).indicator (uncurry H)) :=
     hH.indicator (measurableSet_predictable_Ioc_prod ⊥ t MeasurableSet.univ)
   have hfinA := hA_iv.doleansMeasureOfMono_Iic_prod_lt_top hA.adapted hA_rc hA_mono t
-  have hfinB : doleansMeasureOfMono P B hB.isStronglyPredictable.stronglyAdapted.adapted
-      hB.hasFiniteVariation.isRightContinuous hB_mono (Iic t ×ˢ univ) < ∞ := by
+  have hfinB : doleansMeasureOfMono P B (Iic t ×ˢ univ) < ∞ := by
     rwa [← hA_int.doleansMeasureOfMono_compensator hA hA_rc hA_mono hB hB_mono
       (measurableSet_predictable_Iic_prod MeasurableSet.univ)]
-  have kA := integral_stieltjesIntegral_eq_integral_doleansMeasureOfMono _ _ _ hH' hHC t hfinA.ne
-  have kB := integral_stieltjesIntegral_eq_integral_doleansMeasureOfMono _ _ _ hH' hHC t hfinB.ne
+  have kA := integral_stieltjesIntegral_eq_integral_doleansMeasureOfMono hA.adapted hA_rc hA_mono
+    hH' hHC t hfinA.ne
+  have kB := integral_stieltjesIntegral_eq_integral_doleansMeasureOfMono
+    hB.isStronglyPredictable.stronglyAdapted.adapted hB.hasFiniteVariation.isRightContinuous hB_mono
+    hH' hHC t hfinB.ne
   refine ⟨kA.1, kB.1, ?_⟩
   rw [kA.2, kB.2, integral_trim 𝓕.predictable_le_prod hG, integral_trim 𝓕.predictable_le_prod hG,
     hA_int.trim_doleansMeasureOfMono_compensator hA hA_rc hA_mono hB hB_mono]
@@ -268,24 +234,6 @@ theorem HasIntegrableVariation.integral_stieltjesIntegral_compensator_of_monoton
   exact (integral_stieltjesIntegral_of_isCompensator_of_monotone hA_iv hA hA_rc hA_mono
     (hA_sub.isCompensator_predictablePart hA_cadlag) (hA_sub.monotone_predictablePart hA_cadlag) hH
     hHC t).2.2
-
-omit [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] in
-/-- A process with monotone right-continuous paths, vanishing at `⊥` and bounded by the variation
-process of a process with integrable variation, has integrable variation. -/
-lemma HasIntegrableVariation.hasIntegrableVariation_of_le_variationProcess
-    (hA : HasIntegrableVariation A P) (hB_rc : ∀ ω, IsRightContinuous (B · ω))
-    (hB_mono : ∀ ω, Monotone (B · ω)) (hB_bot : B ⊥ = 0)
-    (hBA : ∀ t ω, B t ω ≤ variationProcess A ⊥ t ω) :
-    HasIntegrableVariation B P := by
-  refine ⟨hasFiniteVariation_of_monotone hB_rc hB_mono, (lintegral_mono fun ω ↦ ?_).trans_lt hA.2⟩
-  refine (eVariationOn_univ_le_iSup_enorm_of_monotone (hB_mono ω) (congr_fun hB_bot ω)).trans
-    (iSup_le fun t ↦ ?_)
-  have h_nonneg : 0 ≤ B t ω := by simpa [congr_fun hB_bot ω] using hB_mono ω (bot_le (a := t))
-  rw [Real.eNorm_of_nonneg h_nonneg]
-  refine (ENNReal.ofReal_le_ofReal (hBA t ω)).trans ?_
-  rw [variationProcess_eq_toReal_eVariationOn_Icc _ bot_le]
-  exact ENNReal.ofReal_toReal_le.trans (eVariationOn.mono _ (subset_univ _))
 
 /-- **Characterization of the compensator of a process with integrable variation** (Métivier
 15.5, He-Wang-Yan 5.21): for every bounded predictable `H`,

@@ -67,34 +67,6 @@ section DenseSet
 variable {ι : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι]
 
-/-- Between two times `a < b` there is a point `d` of the dense set with `a < d ≤ b`: a point of
-the open interval `(a, b)` if that interval is nonempty, and `b` itself otherwise since `b` is
-then isolated from the left. -/
-lemma exists_mem_denseSet_Ioc {a b : ι} (hab : a < b) :
-    ∃ d ∈ denseSet ι, a < d ∧ d ≤ b := by
-  by_cases h : (Set.Ioo a b).Nonempty
-  · obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo h
-    exact ⟨d, hd_mem, hd.1, hd.2.le⟩
-  · exact ⟨b, mem_denseSet_of_nhdsLT_eq_bot
-      (nhdsLT_eq_bot_iff.2 (.inr ⟨a, hab, fun c hac hcb ↦ h ⟨c, hac, hcb⟩⟩)), hab, le_rfl⟩
-
-/-- For `a : WithTop ι` and `b : WithTop ι` with `a < b`, there is a point `d` of the dense set of
-`ι` with `a ≤ d < b`. -/
-lemma exists_mem_denseSet_coe_Ico {a b : WithTop ι} (hab : a < b) :
-    ∃ d ∈ denseSet ι, a ≤ d ∧ (d : WithTop ι) < b := by
-  lift a to ι using hab.ne_top
-  cases b with
-  | top =>
-    by_cases ha : IsMax a
-    · exact ⟨a, mem_denseSet_of_nhdsGT_eq_bot (by rw [ha.Ioi_eq, nhdsWithin_empty]), le_rfl,
-        WithTop.coe_lt_top a⟩
-    · obtain ⟨b, hab⟩ := not_isMax_iff.mp ha
-      obtain ⟨d, hd, had, -⟩ := exists_mem_denseSet_Ico hab
-      exact ⟨d, hd, mod_cast had, WithTop.coe_lt_top d⟩
-  | coe b =>
-    obtain ⟨d, hd, had, hdb⟩ := exists_mem_denseSet_Ico (WithTop.coe_lt_coe.mp hab)
-    exact ⟨d, hd, mod_cast had, mod_cast hdb⟩
-
 /-- The interval `(s, ∞)` is the union of the intervals `[u, ∞)` for `u > s` in the dense set. -/
 lemma Ioi_eq_biUnion_Ici_denseSet (s : ι) :
     Ioi s = ⋃ u ∈ denseSet ι ∩ Ioi s, Ici u := by

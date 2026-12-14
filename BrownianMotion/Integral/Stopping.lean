@@ -198,10 +198,8 @@ theorem ae_stoppedProcess_stochIntegral_of_eq_zero [IsFiniteMeasure P]
   have h_cl : s ∈ closure (denseSet ι ∩ Ioo s t) := by
     rw [mem_closure_iff]
     intro o ho hso
-    have hW : o ∩ Ioo s t ∈ 𝓝[>] s :=
-      inter_mem (mem_nhdsWithin_of_mem_nhds (ho.mem_nhds hso)) (Ioo_mem_nhdsGT hst)
-    obtain ⟨d, hd_mem, hdo, hd⟩ :=
-      (denseSet_dense ι).exists_mem_open (ho.inter isOpen_Ioo) (Filter.nonempty_of_mem hW)
+    obtain ⟨d, hd_mem, ⟨hdo, hd⟩, -⟩ := (denseSet_dense ι).exists_mem_of_mem_nhdsGT
+      (inter_mem (mem_nhdsWithin_of_mem_nhds (ho.mem_nhds hso)) (Ioo_mem_nhdsGT hst))
     exact ⟨d, hdo, hd_mem, hd⟩
   have h_img := ((hrc s).mono fun d (hd : d ∈ denseSet ι ∩ Ioo s t) ↦ hd.2.1).mem_closure_image
     h_cl

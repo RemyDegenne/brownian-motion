@@ -9,6 +9,7 @@ public import BrownianMotion.Compensator.PredictableDensity
 public import BrownianMotion.Compensator.PredictableVariation
 public import BrownianMotion.Semimartingale.Canonical
 public import BrownianMotion.SemimartingaleIntegral.LocalMartingale
+public import BrownianMotion.SemimartingaleIntegral.Memin
 public import BrownianMotion.SemimartingaleIntegral.MeminVector
 
 /-!

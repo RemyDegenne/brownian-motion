@@ -8,11 +8,12 @@ module
 public import BrownianMotion.MartingaleStructure.CompensatorJump
 public import BrownianMotion.MartingaleStructure.QuadraticVariation
 
-/-! # The quadratic variation of a locally square-integrable martingale
+/-! # The continuous part of a locally square-integrable martingale
 
 Let `M` be a locally square-integrable martingale with values in a Hilbert space, with càdlàg
-paths. Following Métivier (23.3), we define its continuous martingale part `Mᶜ` and its quadratic
-variation `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²` by localization.
+paths. Following Métivier (23.3), we define its continuous martingale part `Mᶜ` by localization.
+The quadratic variation of `M` is then `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²`
+(`ProbabilityTheory.IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable`).
 
 The continuous part of a square-integrable martingale commutes with stopping
 (`ProbabilityTheory.continuousPart_stoppedProcess`). Hence, along a localizing sequence `τ n`
@@ -29,8 +30,6 @@ stopping time `τ` such that `1_{τ > ⊥} (M - M_⊥)^τ` is a square-integrabl
 * `ProbabilityTheory.IsLocalContinuousPart M Y 𝓕 P`: `Y` is a continuous martingale part of `M`.
 * `ProbabilityTheory.localContinuousPart M 𝓕 P`: the continuous martingale part `Mᶜ` of a
   locally square-integrable martingale `M`.
-* `ProbabilityTheory.localQuadVariation M P 𝓕`: the quadratic variation
-  `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²`.
 
 ## Main statements
 
@@ -48,18 +47,13 @@ stopping time `τ` such that `1_{τ > ⊥} (M - M_⊥)^τ` is a square-integrabl
   `ProbabilityTheory.continuousPart_bot_ae_eq`: a purely discontinuous square-integrable
   martingale vanishes at `⊥`, and the continuous part of a square-integrable martingale has the
   same value at `⊥`.
-* `ProbabilityTheory.IsLocallySquareIntegrable.ae_jumpSqSum_lt_top`: the sum of the squared jumps
-  of a locally square-integrable martingale is almost surely finite.
-* `ProbabilityTheory.stronglyAdapted_localQuadVariation`,
-  `ProbabilityTheory.IsLocallySquareIntegrable.ae_monotone_localQuadVariation`,
-  `ProbabilityTheory.IsLocallySquareIntegrable.ae_isCadlag_localQuadVariation`: `[M]` is an
-  adapted increasing process with càdlàg paths, vanishing at `⊥`.
-* `ProbabilityTheory.IsLocallySquareIntegrable.ae_jump_localQuadVariation`: `Δ[M] = ‖ΔM‖²`.
-* `ProbabilityTheory.IsLocallySquareIntegrable.localQuadVariation_stopIndicator`:
-  `[1_{σ > ⊥} M^σ] = 1_{σ > ⊥} [M]^σ`.
-* `ProbabilityTheory.IsSquareIntegrable.localQuadVariation_indistinguishable`: for a
-  square-integrable martingale vanishing at `⊥`, `[M]` agrees with
-  `ProbabilityTheory.quadVariation`.
+* `ProbabilityTheory.predQuadVariation_congr`: indistinguishable processes have indistinguishable
+  predictable quadratic variations.
+* `ProbabilityTheory.IsLocallySquareIntegrable.predQuadVariation_localContinuousPart_stopIndicator`:
+  `⟨(1_{σ > ⊥} M^σ)ᶜ⟩ = 1_{σ > ⊥} ⟨Mᶜ⟩^σ`.
+* `ProbabilityTheory.IsSquareIntegrable.predQuadVariation_localContinuousPart_indistinguishable`:
+  for a square-integrable martingale vanishing at `⊥`, `⟨Mᶜ⟩` agrees with the predictable quadratic
+  variation of `ProbabilityTheory.continuousPart M`.
 
 ## Implementation notes
 
@@ -68,10 +62,6 @@ subspace of continuous square-integrable martingales, which contains the process
 We define the continuous part of `M` as the glued continuous parts of the stopped processes of
 `M - M_⊥`, which vanish at `⊥`: the continuous part of a square-integrable martingale has the same
 value at `⊥` as the martingale, and is not affected by the integrability of `M_⊥`.
-
-The martingale property of `‖M‖² - [M]` (Métivier 23.4) requires the structure of purely
-discontinuous martingales (the compensated jumps at totally inaccessible times, Métivier 17.7), and
-is not proved here.
 
 ## References
 
@@ -257,7 +247,6 @@ theorem IsLocallySquareIntegrable.exists_isLocalContinuousPart
   set M₀ : ι → Ω → F := M - fun _ ↦ M ⊥ with hM₀_def
   obtain ⟨τ, hτ, hτ_mono, hτM⟩ :=
     isStable_isSquareIntegrable.exists_monotone_localSeq (hM.sub_bot hM_adapted)
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
   -- the continuous parts of the stopped processes, stopped
   set C : ℕ → ι → Ω → F := fun n ↦ continuousPart (stopIndicator (τ n) M₀) 𝓕 P with hC_def
   set X : ℕ → ι → Ω → F := fun n ↦ stopIndicator (τ n) (C n) with hX_def
@@ -310,8 +299,7 @@ theorem IsLocalContinuousPart.indistinguishable (hY : IsLocalContinuousPart M Y 
     (hY' : IsLocalContinuousPart M Y' 𝓕 P) (hM : IsLocallySquareIntegrable M 𝓕 P)
     (hM_adapted : StronglyAdapted 𝓕 M) :
     Y ≡ᵐ[P] Y' := by
-  obtain ⟨τ, hτ, hτM⟩ := hM.sub_bot hM_adapted
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 (hM.sub_bot hM_adapted)
   exact indistinguishable_of_stopIndicator hτ.tendsto_top fun n ↦
     (hY.stopIndicator_eq _ (hτ.isStoppingTime n) (hτM n)).trans
       (hY'.stopIndicator_eq _ (hτ.isStoppingTime n) (hτM n)).symm
@@ -321,10 +309,8 @@ integrable. -/
 theorem IsLocalContinuousPart.isLocallySquareIntegrable (hY : IsLocalContinuousPart M Y 𝓕 P)
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M) :
     IsLocallySquareIntegrable Y 𝓕 P := by
-  obtain ⟨τ, hτ, hτM⟩ := hM.sub_bot hM_adapted
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator]
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 (hM.sub_bot hM_adapted)
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   refine (isStable_isSquareIntegrable _ isSquareIntegrable_continuousPart _
     (hτ.isStoppingTime n)).congr
     (stronglyAdapted_stopIndicator hY.stronglyAdapted (fun ω ↦ (hY.isCadlag ω).isRightContinuous)
@@ -337,8 +323,7 @@ jumps. -/
 theorem IsLocalContinuousPart.ae_jump_eq_zero (hY : IsLocalContinuousPart M Y 𝓕 P)
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M) :
     ∀ᵐ ω ∂P, ∀ t, Δ (Y · ω) t = 0 := by
-  obtain ⟨τ, hτ, hτM⟩ := hM.sub_bot hM_adapted
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 (hM.sub_bot hM_adapted)
   have h_jump (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Δ (stopIndicator (τ n) Y · ω) t = 0 := by
     filter_upwards [hY.stopIndicator_eq _ (hτ.isStoppingTime n) (hτM n),
       ae_jump_continuousPart_eq_zero (𝓕 := 𝓕) (P := P)
@@ -355,8 +340,7 @@ at `⊥`. -/
 theorem IsLocalContinuousPart.ae_bot_eq_zero (hY : IsLocalContinuousPart M Y 𝓕 P)
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M) :
     Y ⊥ =ᵐ[P] 0 := by
-  obtain ⟨τ, hτ, hτM⟩ := hM.sub_bot hM_adapted
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 (hM.sub_bot hM_adapted)
   have h_n (n : ℕ) : ∀ᵐ ω ∂P, stopIndicator (τ n) Y ⊥ ω = 0 := by
     filter_upwards [hY.stopIndicator_eq _ (hτ.isStoppingTime n) (hτM n),
       continuousPart_bot_ae_eq (hτM n).isAESquareIntegrable] with ω hω h_bot
@@ -559,7 +543,7 @@ lemma jump_jumpSqSum_toReal (X : ι → Ω → F) (ω : Ω) (h_fin : ∀ t, jump
 
 end JumpSqSum
 
-/-! ### The quadratic variation of a locally square-integrable martingale -/
+/-! ### The predictable quadratic variation of the continuous part -/
 
 section QuadVariation
 
@@ -569,77 +553,14 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   [𝓕.IsRightContinuous] [Approximable 𝓕 P] [NormedAddCommGroup F] [InnerProductSpace ℝ F]
   [CompleteSpace F] {M : ι → Ω → F}
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsComplete P] [𝓕.IsRightContinuous]
-  [Approximable 𝓕 P] in
-/-- The sum of the squared jumps of a locally square-integrable martingale up to any time is almost
-surely finite. -/
-lemma IsLocallySquareIntegrable.ae_jumpSqSum_lt_top (hM : IsLocallySquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, jumpSqSum M t ω < ∞ := by
-  obtain ⟨τ, hτ, hτM⟩ := hM
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
-  filter_upwards [ae_all_iff.2 fun n ↦ (hτM n).ae_jumpSqSum_lt_top, hτ.tendsto_top]
-    with ω hω hω' t
-  obtain ⟨n, hn⟩ := (hω'.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
-  rw [← jumpSqSum_stopIndicator_of_lt M hn]
-  exact hω n t
-
-/-- The **quadratic variation** `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²` of a locally square-integrable
-martingale `M` (Métivier 23.3), where `Mᶜ` is the continuous martingale part of `M`. The sum of the
-squared jumps is almost surely finite (`IsLocallySquareIntegrable.ae_jumpSqSum_lt_top`); where it
-is infinite, it is replaced by `0`. -/
-noncomputable def localQuadVariation (M : ι → Ω → F) (P : Measure Ω) [IsFiniteMeasure P]
-    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] :
-    ι → Ω → ℝ :=
-  fun t ω ↦ ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal
-
-lemma localQuadVariation_apply (t : ι) (ω : Ω) :
-    localQuadVariation M P 𝓕 t ω
-      = ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal :=
-  rfl
-
-lemma localQuadVariation_nonneg (t : ι) (ω : Ω) : 0 ≤ localQuadVariation M P 𝓕 t ω :=
-  add_nonneg (predQuadVariation_nonneg t ω) ENNReal.toReal_nonneg
-
-/-- The quadratic variation vanishes at `⊥`. -/
-@[simp]
-lemma localQuadVariation_bot : localQuadVariation M P 𝓕 ⊥ = 0 := by
-  ext ω
-  simp [localQuadVariation_apply]
-
-/-- The quadratic variation of a locally square-integrable martingale has almost surely monotone
-paths. -/
-lemma IsLocallySquareIntegrable.ae_monotone_localQuadVariation
-    (hM : IsLocallySquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, Monotone (localQuadVariation M P 𝓕 · ω) := by
-  filter_upwards [hM.ae_jumpSqSum_lt_top] with ω hω s t hst
-  exact add_le_add (monotone_predQuadVariation ω hst)
-    ((ENNReal.toReal_le_toReal (hω s).ne (hω t).ne).2 (jumpSqSum_mono M ω hst))
-
-/-- The quadratic variation of an adapted process with càdlàg paths is adapted. -/
-lemma stronglyAdapted_localQuadVariation (hM : StronglyAdapted 𝓕 M)
-    (hM_cadlag : ∀ ω, IsCadlag (M · ω)) :
-    StronglyAdapted 𝓕 (localQuadVariation M P 𝓕) := fun t ↦
-  (isStronglyPredictable_predQuadVariation.stronglyAdapted t).add
-    (hM.measurable_jumpSqSum P hM_cadlag t).ennreal_toReal.stronglyMeasurable
-
-/-- The quadratic variation of a locally square-integrable martingale has almost surely càdlàg
-paths. -/
-lemma IsLocallySquareIntegrable.ae_isCadlag_localQuadVariation
-    (hM : IsLocallySquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, IsCadlag (localQuadVariation M P 𝓕 · ω) := by
-  filter_upwards [hM.ae_jumpSqSum_lt_top, hM.ae_monotone_localQuadVariation] with ω hω h_mono
-  exact ⟨fun t ↦ ((isCadlag_predQuadVariation ω).isRightContinuous t).add
-    (continuousWithinAt_jumpSqSum_toReal M ω hω t), fun t ↦ ⟨_, h_mono.tendsto_leftLim t⟩⟩
-
-
+-- TODO: unused
 /-- The predictable quadratic variation of a locally square-integrable martingale without jumps
 almost surely has no jumps. -/
 lemma IsLocallySquareIntegrable.ae_jump_predQuadVariation_eq_zero {Y : ι → Ω → F}
     (hY : IsLocallySquareIntegrable Y 𝓕 P) (hY_cadlag : ∀ ω, IsCadlag (Y · ω))
     (h_jump : ∀ᵐ ω ∂P, ∀ t, Δ (Y · ω) t = 0) :
     ∀ᵐ ω ∂P, ∀ t, Δ (⟨Y; P, 𝓕⟩ₘ · ω) t = 0 := by
-  obtain ⟨τ, hτ, hτY⟩ := id hY
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτY
+  obtain ⟨τ, hτ, hτY⟩ := locally_iff_stopIndicator.1 hY
   have h_n (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, Δ (stopIndicator (τ n) ⟨Y; P, 𝓕⟩ₘ · ω) t = 0 := by
     have h1 := (hτY n).ae_jump_predQuadVariation_eq_zero fun S _ ↦ by
       filter_upwards [h_jump] with ω hω
@@ -657,30 +578,14 @@ lemma IsLocallySquareIntegrable.ae_jump_predQuadVariation_eq_zero {Y : ι → Ω
   have h := hω n t
   rwa [jump_stopIndicator, ite_eq_left ⟨bot_le.trans_lt hn, hn.le⟩] at h
 
-/-- The quadratic variation of a locally square-integrable martingale `M` almost surely jumps by
-`‖ΔM‖²`: `Δ[M] = ‖ΔM‖²`. -/
-theorem IsLocallySquareIntegrable.ae_jump_localQuadVariation (hM : IsLocallySquareIntegrable M 𝓕 P)
-    (hM_adapted : StronglyAdapted 𝓕 M) :
-    ∀ᵐ ω ∂P, ∀ t, Δ (localQuadVariation M P 𝓕 · ω) t = ‖Δ (M · ω) t‖ ^ 2 := by
-  have hY := hM.isLocalContinuousPart_localContinuousPart hM_adapted
-  filter_upwards [hM.ae_jumpSqSum_lt_top, (hY.isLocallySquareIntegrable hM
-    hM_adapted).ae_jump_predQuadVariation_eq_zero hY.isCadlag (hY.ae_jump_eq_zero hM hM_adapted)]
-    with ω h_fin h_jump t
-  have h_mono : Monotone fun s ↦ (jumpSqSum M s ω).toReal := fun s u hsu ↦
-    (ENNReal.toReal_le_toReal (h_fin s).ne (h_fin u).ne).2 (jumpSqSum_mono M ω hsu)
-  change Δ ((⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ · ω) + fun s ↦ (jumpSqSum M s ω).toReal) t = _
-  rw [jump_add ((isCadlag_predQuadVariation ω).tendsto_nhdsLT t) ⟨_, h_mono.tendsto_leftLim t⟩,
-    h_jump t, zero_add, jump_jumpSqSum_toReal M ω h_fin t]
-
 /-- Indistinguishable processes have indistinguishable predictable quadratic variations. -/
 lemma predQuadVariation_congr {X Y : ι → Ω → F} (hX : IsLocallySquareIntegrable X 𝓕 P)
     (hX_cadlag : ∀ ω, IsCadlag (X · ω)) (hY : StronglyAdapted 𝓕 Y)
     (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (hXY : X ≡ᵐ[P] Y) :
     ⟨X; P, 𝓕⟩ₘ ≡ᵐ[P] ⟨Y; P, 𝓕⟩ₘ := by
   have hY_loc : IsLocallySquareIntegrable Y 𝓕 P := by
-    obtain ⟨τ, hτ, hτX⟩ := hX
-    refine ⟨τ, hτ, fun n ↦ ?_⟩
-    simp only [stoppedProcess_indicator_eq_stopIndicator] at hτX ⊢
+    obtain ⟨τ, hτ, hτX⟩ := locally_iff_stopIndicator.1 hX
+    refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
     exact (hτX n).congr (stronglyAdapted_stopIndicator hY
       (fun ω ↦ (hY_cadlag ω).isRightContinuous) (hτ.isStoppingTime n))
       (isCadlag_stopIndicator hY_cadlag (hτ.isStoppingTime n)) (hXY.stopIndicator _)
@@ -698,29 +603,29 @@ lemma predQuadVariation_congr {X Y : ι → Ω → F} (hX : IsLocallySquareInteg
   filter_upwards [h] with ω hω t
   exact (hω t).symm
 
-/-- For a square-integrable martingale vanishing at `⊥`, the quadratic variation
-`localQuadVariation` is indistinguishable from `ProbabilityTheory.quadVariation`. -/
-theorem IsSquareIntegrable.localQuadVariation_indistinguishable
+/-- For a square-integrable martingale `M` vanishing at `⊥`, the continuous martingale part
+`localContinuousPart M` of `M` as a locally square-integrable martingale and its continuous part
+`continuousPart M` as a square-integrable martingale have indistinguishable predictable quadratic
+variations. -/
+theorem IsSquareIntegrable.predQuadVariation_localContinuousPart_indistinguishable
     (hM : IsSquareIntegrable M 𝓕 P) (hM_bot : M ⊥ = 0) :
-    localQuadVariation M P 𝓕 ≡ᵐ[P] quadVariation M P 𝓕 := by
+    ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ ≡ᵐ[P] ⟨continuousPart M 𝓕 P; P, 𝓕⟩ₘ := by
   have hM_loc := hM.isLocallySquareIntegrable
   have hM_adapted := hM.martingale.stronglyAdapted
   have hY := hM_loc.isLocalContinuousPart_localContinuousPart hM_adapted
   have h_part := hY.indistinguishable (hM.isLocalContinuousPart_continuousPart hM_bot) hM_loc
     hM_adapted
-  have h := predQuadVariation_congr isSquareIntegrable_continuousPart.isLocallySquareIntegrable
-    isSquareIntegrable_continuousPart.cadlag hY.stronglyAdapted hY.isCadlag h_part.symm
-  filter_upwards [h] with ω hω t
-  rw [localQuadVariation_apply, quadVariation_apply, hω t]
+  exact (predQuadVariation_congr isSquareIntegrable_continuousPart.isLocallySquareIntegrable
+    isSquareIntegrable_continuousPart.cadlag hY.stronglyAdapted hY.isCadlag h_part.symm).symm
 
-/-- **Stopping the quadratic variation**: for a locally square-integrable martingale `M` with
-càdlàg paths and a stopping time `σ`, `[1_{σ > ⊥} M^σ]` and `1_{σ > ⊥} [M]^σ` are
-indistinguishable. -/
-theorem IsLocallySquareIntegrable.localQuadVariation_stopIndicator
+/-- **Stopping the continuous part**: for a locally square-integrable martingale `M` with càdlàg
+paths and a stopping time `σ`, the predictable quadratic variations `⟨(1_{σ > ⊥} M^σ)ᶜ⟩` and
+`1_{σ > ⊥} ⟨Mᶜ⟩^σ` are indistinguishable. -/
+theorem IsLocallySquareIntegrable.predQuadVariation_localContinuousPart_stopIndicator
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) {σ : Ω → WithTop ι} (hσ : IsStoppingTime 𝓕 σ) :
-    localQuadVariation (stopIndicator σ M) P 𝓕
-      ≡ᵐ[P] stopIndicator σ (localQuadVariation M P 𝓕) := by
+    ⟨localContinuousPart (stopIndicator σ M) 𝓕 P; P, 𝓕⟩ₘ
+      ≡ᵐ[P] stopIndicator σ ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ := by
   have hY := hM.isLocalContinuousPart_localContinuousPart hM_adapted
   have hY_loc := hY.isLocallySquareIntegrable hM hM_adapted
   have hMσ : IsLocallySquareIntegrable (stopIndicator σ M) 𝓕 P :=
@@ -732,13 +637,9 @@ theorem IsLocallySquareIntegrable.localQuadVariation_stopIndicator
   have h_part := hYσ.indistinguishable (hY.stopIndicator hσ) hMσ hMσ_adapted
   have hYσ_loc : IsLocallySquareIntegrable (stopIndicator σ (localContinuousPart M 𝓕 P)) 𝓕 P :=
     isStable_isSquareIntegrable.locally _ hY_loc σ hσ
-  have h_pred := predQuadVariation_congr hYσ_loc (isCadlag_stopIndicator hY.isCadlag hσ)
-    hYσ.stronglyAdapted hYσ.isCadlag h_part.symm
-  filter_upwards [h_pred, predQuadVariation_stopIndicator hY_loc hY.isCadlag hσ]
-    with ω h_pred h_stop t
-  rw [localQuadVariation_apply, ← h_pred t, h_stop t, jumpSqSum_stopIndicator]
-  simp only [stopIndicator_apply, localQuadVariation_apply]
-  split_ifs <;> simp
+  exact (predQuadVariation_congr hYσ_loc (isCadlag_stopIndicator hY.isCadlag hσ)
+    hYσ.stronglyAdapted hYσ.isCadlag h_part.symm).symm.trans
+    (predQuadVariation_stopIndicator hY_loc hY.isCadlag hσ)
 
 end QuadVariation
 
@@ -763,30 +664,5 @@ example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinu
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M) :
     ∀ᵐ ω ∂P, ∀ t, Δ (localContinuousPart M 𝓕 P · ω) t = 0 :=
   (hM.isLocalContinuousPart_localContinuousPart hM_adapted).ae_jump_eq_zero hM hM_adapted
-
-example {𝓕 : Filtration ℕ mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous] {M : ℕ → Ω → F}
-    (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M) :
-    ∀ᵐ ω ∂P, ∀ t, Δ (localQuadVariation M P 𝓕 · ω) t = ‖Δ (M · ω) t‖ ^ 2 :=
-  hM.ae_jump_localQuadVariation hM_adapted
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous] {M : ℝ≥0 → Ω → F}
-    (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M)
-    (hM_cadlag : ∀ ω, IsCadlag (M · ω)) :
-    StronglyAdapted 𝓕 (localQuadVariation M P 𝓕) ∧
-      (∀ᵐ ω ∂P, Monotone (localQuadVariation M P 𝓕 · ω)) ∧
-      ∀ᵐ ω ∂P, IsCadlag (localQuadVariation M P 𝓕 · ω) :=
-  ⟨stronglyAdapted_localQuadVariation hM_adapted hM_cadlag, hM.ae_monotone_localQuadVariation,
-    hM.ae_isCadlag_localQuadVariation⟩
-
-example {𝓕 : Filtration ℕ mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous] {M : ℕ → Ω → F}
-    (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M)
-    {σ : Ω → WithTop ℕ} (hσ : IsStoppingTime 𝓕 σ) :
-    localQuadVariation (stopIndicator σ M) P 𝓕 ≡ᵐ[P] stopIndicator σ (localQuadVariation M P 𝓕) :=
-  hM.localQuadVariation_stopIndicator hM_adapted (fun _ ↦ isCadlag_of_locallyFiniteOrder _) hσ
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsComplete P] [𝓕.IsRightContinuous] {M : ℝ≥0 → Ω → F}
-    (hM : IsSquareIntegrable M 𝓕 P) (hM_bot : M ⊥ = 0) :
-    localQuadVariation M P 𝓕 ≡ᵐ[P] quadVariation M P 𝓕 :=
-  hM.localQuadVariation_indistinguishable hM_bot
 
 end Examples

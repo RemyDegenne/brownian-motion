@@ -313,9 +313,8 @@ theorem HasLocallyIntegrableVariation.isLocalMartingale_stieltjesIntegralProcess
     (hA_fv : HasFiniteVariation A) (hA_mart : IsLocalMartingale A 𝓕 P) {K : ι → Ω → E}
     (hK : IsStronglyPredictable 𝓕 K) (hK_le : ∀ t ω, ‖K t ω‖ ≤ 1) :
     IsLocalMartingale (stieltjesIntegralProcess B K A) 𝓕 P := by
-  obtain ⟨τ, hτ, h⟩ := hA_int
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h ⊢
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hA_int
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   rw [stopIndicator_stieltjesIntegralProcess hA_fv]
   have hτn := hτ.isStoppingTime n
   have hAn : StronglyAdapted 𝓕 (stopIndicator (τ n) A) :=
@@ -424,8 +423,8 @@ theorem IsLocalMartingale.isLocalMartingale_semimartIntegral_of_isLocalizingSequ
       rw [dite_eq_right hKM]
     rw [h0]
     exact isLocalMartingale_zero
-  refine (isStable_martingale.locally_locally_iff' (𝓕 := 𝓕) (P := P)).1 ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  refine (isStable_martingale.locally_locally_iff' (𝓕 := 𝓕) (P := P)).1
+    (locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩)
   have hτn := hτ.isStoppingTime n
   -- stopped at `τ n`, the integral is the integral of the bounded process `1_{(⊥, τ n]} K`
   obtain ⟨-, h_stop⟩ := hKM.ite_le hMs hτn

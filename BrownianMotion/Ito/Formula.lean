@@ -55,12 +55,11 @@ variable {ι Ω : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSp
 
 /-- For a function `g` of class `C¹`, the integral of `Dg (X₋)` against a real semimartingale `X` is
 the integral of `g' (X₋)`, up to indistinguishability. -/
-lemma IsSemimartingale.ae_stochIntegral_fderiv_comp_leftLimProcess (hX : IsSemimartingale X 𝓕 P)
-    {g : ℝ → ℝ} (hg : ContDiff ℝ 1 g) :
-    ∀ᵐ ω ∂P, ∀ t, stochIntegral (ContinuousLinearMap.apply ℝ ℝ).flip
-        (fun s ω ↦ fderiv ℝ g (leftLimProcess X s ω)) X 𝓕 P t ω
-      = stochIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ω ↦ deriv g (leftLimProcess X s ω))
-          X 𝓕 P t ω := by
+lemma IsSemimartingale.ae_semimartIntegral_fderiv_comp_leftLimProcess
+    (hX : IsSemimartingale X 𝓕 P) {g : ℝ → ℝ} (hg : ContDiff ℝ 1 g) :
+    ∀ᵐ ω ∂P, ∀ t, ((fun s ω ↦ fderiv ℝ g (leftLimProcess X s ω))
+        ●[(ContinuousLinearMap.apply ℝ ℝ).flip; 𝓕, P] X) t ω
+      = ((fun s ω ↦ deriv g (leftLimProcess X s ω)) ●[𝓕, P] X) t ω := by
   set φ := ContinuousLinearMap.toSpanSingletonLIE ℝ ℝ
   have hg1 : Continuous (deriv g) := hg.continuous_deriv le_rfl
   set Y : ι → Ω → ℝ := fun s ω ↦ deriv g (X s ω)
@@ -83,9 +82,13 @@ lemma IsSemimartingale.ae_stochIntegral_fderiv_comp_leftLimProcess (hX : IsSemim
     ext
     simp [φ]
   filter_upwards [ae_stochIntegral_comp_linearIsometryEquiv hX.isRightContinuous
-    hX.stronglyMeasurable φ h_int] with ω h t
+      hX.stronglyMeasurable φ h_int,
+    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.apply ℝ ℝ).flip
+      (hg.continuous_fderiv one_ne_zero)).2,
+    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.lsmul ℝ ℝ) hg1).2]
+    with ω h h₁ h₂ t
   rw [h_comp, h_fd] at h
-  exact (h t).symm
+  rw [h₁ t, h₂ t, ContinuousLinearMap.lsmul_self_eq_mul, h t]
 
 /-- The second-order term of Itô's formula in finite dimension for `F = ℝ` and the orthonormal
 basis `(1)` is the integral of `f'' (X₋)` against the quadratic variation. -/
@@ -98,8 +101,6 @@ lemma IsSemimartingale.ae_sum_stieltjesIntegral_singleton_eq (hX : IsSemimarting
           (fun s ω ↦ ⟪OrthonormalBasis.singleton (Fin 1) ℝ j, X s ω⟫) 𝓕 P · ω) t
       = ∫ s in Set.Ioc ⊥ t, deriv (deriv f) (leftLimProcess X s ω)
           ∂(stieltjesMeasureOfMono (semimartQuadVariation X 𝓕 P · ω)) := by
-  have hf' : ContDiff ℝ 1 (deriv f) := (contDiff_succ_iff_deriv (n := 1)).1 hf |>.2.2
-  have hf2 : Continuous (deriv (deriv f)) := hf'.continuous_deriv le_rfl
   have hXX : (fun s ω ↦ ⟪(1 : ℝ), X s ω⟫) = X := by
     funext s ω
     simp
@@ -107,13 +108,7 @@ lemma IsSemimartingale.ae_sum_stieltjesIntegral_singleton_eq (hX : IsSemimarting
     with ω hmono hcad t
   simp only [Fin.sum_univ_one, OrthonormalBasis.singleton_apply, hXX, semimartCovariation_self,
     hf.fderiv_fderiv_apply_one_one]
-  have h_left : (fun s ↦ deriv (deriv f) (leftLimProcess X s ω))
-      = fun s ↦ deriv (deriv f) (X s ω) - Δ (fun s ↦ deriv (deriv f) (X s ω)) s := by
-    funext s
-    exact (leftLimProcess_comp_apply hf2 ((hX.isCadlag ω).tendsto_nhdsLT s)).symm
-  rw [h_left]
-  exact stieltjesIntegral_mul_eq_setIntegral_stieltjesMeasureOfMono hmono hcad.isRightContinuous
-    ((hX.isCadlag ω).continuous_comp hf2) t
+  exact stieltjesIntegral_mul_eq_setIntegral_of_monotone hmono hcad.isRightContinuous _ t
 
 /-- For a function `f : ℝ → ℝ` of class `C²`,
 `Df (y) a + D²f (y) (a, a) / 2 = f' (y) a + f'' (y) a² / 2`: the jump terms of Itô's formula in
@@ -130,28 +125,6 @@ lemma _root_.ContDiff.fderiv_apply_add_fderiv_fderiv_apply {f : ℝ → ℝ} (hf
     hL (fderiv ℝ (fderiv ℝ f) y 1), hf.fderiv_fderiv_apply_one_one]
   ring
 
-/-- Version of `IsSemimartingale.ae_itoFormula` for the integral with respect to control processes,
-`stochIntegral`. -/
-theorem IsSemimartingale.ae_itoFormula_stochIntegral (hX : IsSemimartingale X 𝓕 P) {f : ℝ → ℝ}
-    (hf : ContDiff ℝ 2 f) (t : ι) :
-    ∀ᵐ ω ∂P, f (X t ω) = f (X ⊥ ω)
-      + stochIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ω ↦ deriv f (leftLimProcess X s ω)) X
-          𝓕 P t ω
-      + (∫ s in Set.Ioc ⊥ t, deriv (deriv f) (leftLimProcess X s ω)
-          ∂(stieltjesMeasureOfMono (semimartQuadVariation X 𝓕 P · ω))) / 2
-      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
-          - deriv f (leftLimProcess X s ω) * Δ (X · ω) s
-          - deriv (deriv f) (leftLimProcess X s ω) / 2 * Δ (X · ω) s ^ 2) := by
-  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis_stochIntegral
-      (OrthonormalBasis.singleton (Fin 1) ℝ) hf t,
-    hX.ae_stochIntegral_fderiv_comp_leftLimProcess (hf.of_le (by norm_num)),
-    hX.ae_sum_stieltjesIntegral_singleton_eq hf] with ω h₁ h₂ h₃
-  rw [h₁, h₂ t]
-  congr 2
-  · exact congrArg (fun x : ℝ ↦ x / 2) (h₃ t)
-  funext s
-  linear_combination -(hf.fderiv_apply_add_fderiv_fderiv_apply (leftLimProcess X s ω) (Δ (X · ω) s))
-
 /-- **Itô's formula** (Métivier, 27.1): for a real semimartingale `X`, a function `f` of class `C²`
 and a time `t`, almost surely,
 `f (X_t) = f (X_⊥) + ∫_{(⊥, t]} f' (X₋) dX + ½ ∫_{(⊥, t]} f'' (X₋) d[X]
@@ -165,28 +138,10 @@ theorem IsSemimartingale.ae_itoFormula (hX : IsSemimartingale X 𝓕 P) {f : ℝ
       + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
           - deriv f (leftLimProcess X s ω) * Δ (X · ω) s
           - deriv (deriv f) (leftLimProcess X s ω) / 2 * Δ (X · ω) s ^ 2) := by
-  filter_upwards [hX.ae_itoFormula_stochIntegral hf t,
-    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.lsmul ℝ ℝ)
-      (hf.continuous_deriv (by norm_num))).2] with ω h₁ h₂
-  rw [h₁, h₂ t, ContinuousLinearMap.lsmul_self_eq_mul]
-
-/-- Version of `IsSemimartingale.ae_itoFormula_forall` for the integral with respect to control
-processes, `stochIntegral`. -/
-theorem IsSemimartingale.ae_itoFormula_forall_stochIntegral (hX : IsSemimartingale X 𝓕 P)
-    {f : ℝ → ℝ} (hf : ContDiff ℝ 2 f) :
-    ∀ᵐ ω ∂P, ∀ t, f (X t ω) = f (X ⊥ ω)
-      + stochIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ω ↦ deriv f (leftLimProcess X s ω)) X
-          𝓕 P t ω
-      + (∫ s in Set.Ioc ⊥ t, deriv (deriv f) (leftLimProcess X s ω)
-          ∂(stieltjesMeasureOfMono (semimartQuadVariation X 𝓕 P · ω))) / 2
-      + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
-          - deriv f (leftLimProcess X s ω) * Δ (X · ω) s
-          - deriv (deriv f) (leftLimProcess X s ω) / 2 * Δ (X · ω) s ^ 2) := by
-  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis_forall_stochIntegral
-      (OrthonormalBasis.singleton (Fin 1) ℝ) hf,
-    hX.ae_stochIntegral_fderiv_comp_leftLimProcess (hf.of_le (by norm_num)),
-    hX.ae_sum_stieltjesIntegral_singleton_eq hf] with ω h₁ h₂ h₃ t
-  rw [h₁ t, h₂ t]
+  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis (OrthonormalBasis.singleton (Fin 1) ℝ) hf t,
+    hX.ae_semimartIntegral_fderiv_comp_leftLimProcess (hf.of_le (by norm_num)),
+    hX.ae_sum_stieltjesIntegral_singleton_eq hf] with ω h₁ h₂ h₃
+  rw [h₁, h₂ t]
   congr 2
   · exact congrArg (fun x : ℝ ↦ x / 2) (h₃ t)
   funext s
@@ -205,10 +160,15 @@ theorem IsSemimartingale.ae_itoFormula_forall (hX : IsSemimartingale X 𝓕 P) {
       + ∑' s : Set.Iic t, (f (X s ω) - f (leftLimProcess X s ω)
           - deriv f (leftLimProcess X s ω) * Δ (X · ω) s
           - deriv (deriv f) (leftLimProcess X s ω) / 2 * Δ (X · ω) s ^ 2) := by
-  filter_upwards [hX.ae_itoFormula_forall_stochIntegral hf,
-    (hX.semimartIntegral_comp_leftLimProcess (ContinuousLinearMap.lsmul ℝ ℝ)
-      (hf.continuous_deriv (by norm_num))).2] with ω h₁ h₂ t
-  rw [h₁ t, h₂ t, ContinuousLinearMap.lsmul_self_eq_mul]
+  filter_upwards [hX.ae_itoFormula_of_orthonormalBasis_forall
+      (OrthonormalBasis.singleton (Fin 1) ℝ) hf,
+    hX.ae_semimartIntegral_fderiv_comp_leftLimProcess (hf.of_le (by norm_num)),
+    hX.ae_sum_stieltjesIntegral_singleton_eq hf] with ω h₁ h₂ h₃ t
+  rw [h₁ t, h₂ t]
+  congr 2
+  · exact congrArg (fun x : ℝ ↦ x / 2) (h₃ t)
+  funext s
+  linear_combination -(hf.fderiv_apply_add_fderiv_fderiv_apply (leftLimProcess X s ω) (Δ (X · ω) s))
 
 end ProbabilityTheory
 

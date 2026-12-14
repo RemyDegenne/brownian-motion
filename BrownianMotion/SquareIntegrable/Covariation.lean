@@ -41,36 +41,18 @@ variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
   {X X' Y Y' : ι → Ω → F}
 
-/-- A predictable process with càdlàg monotone paths and locally integrable supremum. -/
-private def IsPredIncr (A : ι → Ω → ℝ) (𝓕 : Filtration ι mΩ) (P : Measure Ω) : Prop :=
-  IsStronglyPredictable 𝓕 A ∧ (∀ ω, IsCadlag (A · ω)) ∧ (∀ ω, Monotone (A · ω)) ∧
-    HasLocallyIntegrableSup A 𝓕 P
-
-private lemma isPredIncr_predQuadVariation (Z : ι → Ω → F) : IsPredIncr ⟨Z; P, 𝓕⟩ₘ 𝓕 P :=
-  ⟨isStronglyPredictable_predQuadVariation, isCadlag_predQuadVariation,
-    monotone_predQuadVariation, hasLocallyIntegrableSup_predQuadVariation⟩
-
-omit [Approximable 𝓕 P] in
-private lemma IsPredIncr.add {A B : ι → Ω → ℝ} (hA : IsPredIncr A 𝓕 P) (hB : IsPredIncr B 𝓕 P) :
-    IsPredIncr (A + B) 𝓕 P :=
-  ⟨hA.1.add hB.1, fun ω ↦ (hA.2.1 ω).add (hB.2.1 ω), fun ω ↦ (hA.2.2.1 ω).add (hB.2.2.1 ω),
-    hA.2.2.2.add hB.2.2.2 hA.1.stronglyAdapted (fun ω ↦ (hA.2.1 ω).isRightContinuous)
-      hB.1.stronglyAdapted (fun ω ↦ (hB.2.1 ω).isRightContinuous)⟩
-
-omit [Approximable 𝓕 P] in
-private lemma IsPredIncr.const_smul {A : ι → Ω → ℝ} (hA : IsPredIncr A 𝓕 P) {c : ℝ}
-    (hc : 0 ≤ c) :
-    IsPredIncr (c • A) 𝓕 P :=
-  ⟨hA.1.const_smul c, fun ω ↦ (hA.2.1 ω).const_smul c,
-    fun ω _ _ h ↦ smul_le_smul_of_nonneg_left (hA.2.2.1 ω h) hc,
-    hA.2.2.2.const_smul hA.1.stronglyAdapted (fun ω ↦ (hA.2.1 ω).isRightContinuous) c⟩
-
 /-- If `A₁ - A₂ - (B₁ - B₂)` is a local martingale for predictable processes with càdlàg monotone
 paths and locally integrable supremum, vanishing at `⊥`, then `A₁ - A₂` and `B₁ - B₂` are
 indistinguishable. -/
-private lemma indistinguishable_of_isPredIncr {A₁ A₂ B₁ B₂ : ι → Ω → ℝ}
-    (hA₁ : IsPredIncr A₁ 𝓕 P) (hA₂ : IsPredIncr A₂ 𝓕 P) (hB₁ : IsPredIncr B₁ 𝓕 P)
-    (hB₂ : IsPredIncr B₂ 𝓕 P) (h_bot : A₁ ⊥ - A₂ ⊥ = B₁ ⊥ - B₂ ⊥)
+private lemma indistinguishable_of_isCompensator {A₁ A₂ B₁ B₂ : ι → Ω → ℝ}
+    (hA₁ : IsStronglyPredictable 𝓕 A₁ ∧ (∀ ω, IsCadlag (A₁ · ω)) ∧ (∀ ω, Monotone (A₁ · ω)) ∧
+      HasLocallyIntegrableSup A₁ 𝓕 P)
+    (hA₂ : IsStronglyPredictable 𝓕 A₂ ∧ (∀ ω, IsCadlag (A₂ · ω)) ∧ (∀ ω, Monotone (A₂ · ω)) ∧
+      HasLocallyIntegrableSup A₂ 𝓕 P)
+    (hB₁ : IsStronglyPredictable 𝓕 B₁ ∧ (∀ ω, IsCadlag (B₁ · ω)) ∧ (∀ ω, Monotone (B₁ · ω)) ∧
+      HasLocallyIntegrableSup B₁ 𝓕 P)
+    (hB₂ : IsStronglyPredictable 𝓕 B₂ ∧ (∀ ω, IsCadlag (B₂ · ω)) ∧ (∀ ω, Monotone (B₂ · ω)) ∧
+      HasLocallyIntegrableSup B₂ 𝓕 P) (h_bot : A₁ ⊥ - A₂ ⊥ = B₁ ⊥ - B₂ ⊥)
     (h : IsLocalMartingale (A₁ - A₂ - (B₁ - B₂)) 𝓕 P) :
     ∀ᵐ ω ∂P, ∀ t, A₁ t ω - A₂ t ω = B₁ t ω - B₂ t ω :=
   indistinguishable_sub_of_isLocalMartingale hA₁.1 (fun ω ↦ (hA₁.2.1 ω).isRightContinuous)
@@ -87,14 +69,6 @@ private lemma predQuadCovariation_eq_sub (X Y : ι → Ω → F) :
     smul_eq_mul, Pi.ofNat_apply]
   ring
 
-private lemma isPredIncr_left (X Y : ι → Ω → F) :
-    IsPredIncr ((2⁻¹ : ℝ) • ⟨X + Y; P, 𝓕⟩ₘ) 𝓕 P :=
-  (isPredIncr_predQuadVariation _).const_smul (by norm_num)
-
-private lemma isPredIncr_right (X Y : ι → Ω → F) :
-    IsPredIncr ((2⁻¹ : ℝ) • (⟨X; P, 𝓕⟩ₘ + ⟨Y; P, 𝓕⟩ₘ)) 𝓕 P :=
-  ((isPredIncr_predQuadVariation _).add (isPredIncr_predQuadVariation _)).const_smul
-    (by norm_num)
 
 /-- The predictable quadratic covariation is additive in its second argument, up to
 indistinguishability. -/
@@ -124,10 +98,15 @@ theorem predQuadCovariation_const_smul_left (hX : IsLocallySquareIntegrable X �
     ring
   rw [predQuadCovariation_eq_sub (c • X)] at h_mart
   rw [predQuadCovariation_eq_sub X, smul_sub] at h_mart
+  have hL (Z W : ι → Ω → F) := isCompensator_const_smul (P := P) (𝓕 := 𝓕) (c := 2⁻¹)
+    (isCompensator_predQuadVariation (Z + W)) (by norm_num)
+  have hR (Z W : ι → Ω → F) := isCompensator_const_smul (P := P) (𝓕 := 𝓕) (c := 2⁻¹)
+    (isCompensator_add (isCompensator_predQuadVariation Z) (isCompensator_predQuadVariation W))
+    (by norm_num)
   rcases le_total 0 c with hc | hc
-  · have h := indistinguishable_of_isPredIncr (isPredIncr_left (c • X) Y)
-      (isPredIncr_right (c • X) Y) ((isPredIncr_left X Y).const_smul hc)
-      ((isPredIncr_right X Y).const_smul hc) (by simp) h_mart
+  · have h := indistinguishable_of_isCompensator (hL (c • X) Y) (hR (c • X) Y)
+      (isCompensator_const_smul (hL X Y) hc) (isCompensator_const_smul (hR X Y) hc) (by simp)
+      h_mart
     filter_upwards [h] with ω hω t
     rw [predQuadCovariation_eq_sub (c • X), predQuadCovariation_eq_sub X]
     simp only [Pi.sub_apply] at hω ⊢
@@ -139,9 +118,9 @@ theorem predQuadCovariation_const_smul_left (hX : IsLocallySquareIntegrable X �
       rw [neg_smul, neg_smul]
       abel
     rw [h_eq] at h_mart
-    have h := indistinguishable_of_isPredIncr (isPredIncr_left (c • X) Y)
-      (isPredIncr_right (c • X) Y) ((isPredIncr_right X Y).const_smul (neg_nonneg.2 hc))
-      ((isPredIncr_left X Y).const_smul (neg_nonneg.2 hc)) (by simp) h_mart
+    have h := indistinguishable_of_isCompensator (hL (c • X) Y) (hR (c • X) Y)
+      (isCompensator_const_smul (hR X Y) (neg_nonneg.2 hc))
+      (isCompensator_const_smul (hL X Y) (neg_nonneg.2 hc)) (by simp) h_mart
     filter_upwards [h] with ω hω t
     rw [predQuadCovariation_eq_sub (c • X), predQuadCovariation_eq_sub X]
     simp only [Pi.sub_apply] at hω ⊢

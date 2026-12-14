@@ -335,9 +335,7 @@ private lemma IsSquareIntegrable.exists_setLIntegral_enorm_stochIntegral_sub_sq
     rw [lintegral_predQuadVariationMeasure h_meas, ← lintegral_indicator hA_meas]
     congr with ω
     by_cases hω : ω ∈ A
-    · rw [indicator_of_mem hω, predQuadVariationKernel,
-        StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-        StieltjesFunction.measure_rightContMono, ← lintegral_indicator measurableSet_Ioc]
+    · rw [indicator_of_mem hω, ← lintegral_indicator measurableSet_Ioc]
       congr with r
       by_cases hr : r ∈ Ioc a b <;> simp [hr, hω]
     · rw [indicator_of_notMem hω]
@@ -413,7 +411,8 @@ lemma isStronglyPredictable_stieltjesIntegralProcess_sq_norm (N : ι → Ω → 
     ofReal_stieltjesIntegral_sq_norm hQ_rc hQ_mono (hV_path ω) (fun s ↦ hC' s ω) ω t
   have hI_nonneg (t : ι) (ω : Ω) : 0 ≤ I t ω := by
     simp only [I]
-    rw [stieltjesIntegralProcess_apply, stieltjesIntegral_eq_setIntegral_of_monotone hQ_rc hQ_mono]
+    rw [stieltjesIntegralProcess_apply,
+      stieltjesIntegral_eq_setIntegral_of_monotone (hQ_mono ω) (hQ_rc ω)]
     exact integral_nonneg fun _ ↦ by positivity
   refine ⟨hQ_fv.isStronglyPredictable_stieltjesIntegralProcess
     (isStronglyPredictable_predQuadVariation (X := N) (P := P) (𝓕 := 𝓕)) hv hvQ,
@@ -671,30 +670,23 @@ theorem IsLocallySquareIntegrable.ae_monotone_sub_predQuadVariation_add {N₁ N�
   have hV₂I : IsStochIntegrable B V₂ N₂ 𝓕 P :=
     hN₂s.isStochIntegrable_of_bddAbove hV₂ fun ω t ↦ ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ h_le₂ s ω⟩
   -- a common localizing sequence
-  obtain ⟨τ₁, hτ₁, h₁⟩ := id hN₁
-  obtain ⟨τ₂, hτ₂, h₂⟩ := id hN₂
-  obtain ⟨τ₃, hτ₃, h₃⟩ := id hY
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h₁ h₂ h₃
+  obtain ⟨τ₁, hτ₁, h₁⟩ := locally_iff_stopIndicator.1 hN₁
+  obtain ⟨τ₂, hτ₂, h₂⟩ := locally_iff_stopIndicator.1 hN₂
+  obtain ⟨τ₃, hτ₃, h₃⟩ := locally_iff_stopIndicator.1 hY
   have hτ := hτ₁.min (hτ₂.min hτ₃)
   -- on each stochastic interval `[[⊥, τ n]]`, by the result for square-integrable martingales
   have h_n (n : ℕ) :
       ∀ᵐ ω ∂P, Monotone (MeasureTheory.stopIndicator ((τ₁ ⊓ (τ₂ ⊓ τ₃)) n) D · ω) := by
     set ρ := (τ₁ ⊓ (τ₂ ⊓ τ₃)) n
     have hρ : IsStoppingTime 𝓕 ρ := hτ.isStoppingTime n
-    have hρ₁ : ρ ⊓ τ₁ n = ρ := funext fun ω ↦ inf_eq_left.2 (min_le_left _ _)
-    have hρ₂ : ρ ⊓ τ₂ n = ρ := funext fun ω ↦ inf_eq_left.2
-      ((min_le_right _ _).trans (min_le_left _ _))
-    have hρ₃ : ρ ⊓ τ₃ n = ρ := funext fun ω ↦ inf_eq_left.2
-      ((min_le_right _ _).trans (min_le_right _ _))
-    have hM₁ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ N₁) 𝓕 P := by
-      have := isStable_isSquareIntegrable _ (h₁ n) ρ hρ
-      rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₁] at this
-    have hM₂ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ N₂) 𝓕 P := by
-      have := isStable_isSquareIntegrable _ (h₂ n) ρ hρ
-      rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₂] at this
-    have hMY : IsSquareIntegrable (MeasureTheory.stopIndicator ρ Y) 𝓕 P := by
-      have := isStable_isSquareIntegrable _ (h₃ n) ρ hρ
-      rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₃] at this
+    have hM₁ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ N₁) 𝓕 P :=
+      isStable_isSquareIntegrable.stopIndicator_of_le (h₁ n) hρ fun _ ↦ min_le_left _ _
+    have hM₂ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ N₂) 𝓕 P :=
+      isStable_isSquareIntegrable.stopIndicator_of_le (h₂ n) hρ
+        fun _ ↦ (min_le_right _ _).trans (min_le_left _ _)
+    have hMY : IsSquareIntegrable (MeasureTheory.stopIndicator ρ Y) 𝓕 P :=
+      isStable_isSquareIntegrable.stopIndicator_of_le (h₃ n) hρ
+        fun _ ↦ (min_le_right _ _).trans (min_le_right _ _)
     have hY_eq' : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stopIndicator ρ Y t ω
         = stochIntegral B V₁ (MeasureTheory.stopIndicator ρ N₁) 𝓕 P t ω
           + stochIntegral B V₂ (MeasureTheory.stopIndicator ρ N₂) 𝓕 P t ω := by
@@ -758,9 +750,8 @@ theorem IsLocallySquareIntegrable.ae_stieltjesIntegralProcess_eq_predQuadVariati
     ⟨fun ω ↦ (isCadlag_predQuadVariation ω).isRightContinuous,
       fun ω ↦ ((monotone_predQuadVariation ω).monotoneOn univ).locallyBoundedVariationOn⟩
   -- a common localizing sequence
-  obtain ⟨τ₁, hτ₁, h₁⟩ := id hM
-  obtain ⟨τ₂, hτ₂, h₂⟩ := id hY
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h₁ h₂
+  obtain ⟨τ₁, hτ₁, h₁⟩ := locally_iff_stopIndicator.1 hM
+  obtain ⟨τ₂, hτ₂, h₂⟩ := locally_iff_stopIndicator.1 hY
   have hτ := hτ₁.min hτ₂
   -- on each stochastic interval `[[⊥, τ n]]`, by the result for square-integrable martingales
   have h_n (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stopIndicator ((τ₁ ⊓ τ₂) n)
@@ -769,14 +760,10 @@ theorem IsLocallySquareIntegrable.ae_stieltjesIntegralProcess_eq_predQuadVariati
       = MeasureTheory.stopIndicator ((τ₁ ⊓ τ₂) n) (predQuadVariation Y P 𝓕) t ω := by
     set ρ := (τ₁ ⊓ τ₂) n
     have hρ : IsStoppingTime 𝓕 ρ := hτ.isStoppingTime n
-    have hρ₁ : ρ ⊓ τ₁ n = ρ := funext fun ω ↦ inf_eq_left.2 (min_le_left _ _)
-    have hρ₂ : ρ ⊓ τ₂ n = ρ := funext fun ω ↦ inf_eq_left.2 (min_le_right _ _)
-    have hMρ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ M) 𝓕 P := by
-      have := isStable_isSquareIntegrable _ (h₁ n) ρ hρ
-      rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₁] at this
-    have hYρ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ Y) 𝓕 P := by
-      have := isStable_isSquareIntegrable _ (h₂ n) ρ hρ
-      rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₂] at this
+    have hMρ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ M) 𝓕 P :=
+      isStable_isSquareIntegrable.stopIndicator_of_le (h₁ n) hρ fun _ ↦ min_le_left _ _
+    have hYρ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ Y) 𝓕 P :=
+      isStable_isSquareIntegrable.stopIndicator_of_le (h₂ n) hρ fun _ ↦ min_le_right _ _
     have hY_eq' : ∀ᵐ ω ∂P, ∀ t, MeasureTheory.stopIndicator ρ Y t ω
         = stochIntegral B V (MeasureTheory.stopIndicator ρ M) 𝓕 P t ω := by
       filter_upwards [hY_eq, hMs.stochIntegral_stopIndicator hVI hρ] with ω hω h1 t

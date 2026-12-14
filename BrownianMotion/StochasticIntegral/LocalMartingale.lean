@@ -49,9 +49,8 @@ lemma Submartingale.IsLocalSubmartingale [LE E]
 lemma IsLocalMartingale.sub_bot [CompleteSpace E] [IsFiniteMeasure P] {M : ι → Ω → E}
     (hM : IsLocalMartingale M 𝓕 P) :
     IsLocalMartingale (M - fun _ ↦ M ⊥) 𝓕 P := by
-  obtain ⟨τ, hτ, h⟩ := hM
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hM
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   rw [stopIndicator_sub, stopIndicator_const_bot]
   have h1 : Martingale (stopIndicator (τ n) M) 𝓕 P := (h n).1
   exact ⟨h1.sub (martingale_const_fun 𝓕 P (h1.stronglyAdapted ⊥) (h1.integrable ⊥)),
@@ -74,9 +73,8 @@ lemma IsLocalMartingale.exists_modification [CompleteSpace E] [SecondCountableTo
     · simpa [Set.indicator_of_mem (show ω ∈ {ω | IsCadlag (M · ω)} from hω)] using hω
     · simp only [Set.indicator_of_notMem (show ω ∉ {ω | IsCadlag (M · ω)} from hω)]
       exact IsCadlag.const
-  · obtain ⟨τ, hτ, h⟩ := hM
-    refine ⟨τ, hτ, fun n ↦ ?_⟩
-    simp only [stoppedProcess_indicator_eq_stopIndicator]
+  · obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hM
+    refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
     rw [stopIndicator_indicator]
     exact ⟨(h n).1.indicator hG, isCadlag_indicator (h n).2 _⟩
   · filter_upwards [hc] with ω hω t
@@ -100,10 +98,12 @@ variable [PseudoMetrizableSpace ι]
 
 variable [IsFiniteMeasure P] [Approximable 𝓕 P]
 
+/-- A right-continuous martingale stopped at a stopping time `τ` and multiplied by `1_{τ > ⊥}` is a
+martingale. -/
 lemma _root_.MeasureTheory.Martingale.stoppedProcess_indicator [CompleteSpace E]
     (hX : Martingale X 𝓕 P) (hC : ∀ ω, IsRightContinuous (X · ω))
     {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Martingale (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) 𝓕 P :=
+    Martingale (stopIndicator τ X) 𝓕 P :=
   (hX.indicator (hτ.measurableSet_gt _)).stoppedProcess
     (fun ω ↦ rightContinuous_indicator hC _ ω) hτ
 
@@ -113,10 +113,12 @@ lemma isStable_martingale [CompleteSpace E] :
   fun X ⟨hX, hC⟩ τ hτ ↦ ⟨hX.stoppedProcess_indicator (fun ω ↦ (hC ω).isRightContinuous) hτ,
     isStable_isCadlag X hC τ hτ⟩
 
+/-- A right-continuous real submartingale stopped at a stopping time `τ` and multiplied by
+`1_{τ > ⊥}` is a submartingale. -/
 lemma _root_.MeasureTheory.Submartingale.stoppedProcess_indicator {X : ι → Ω → ℝ}
     (hX : Submartingale X 𝓕 P) (hC : ∀ ω, IsRightContinuous (X · ω))
     {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Submartingale (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) 𝓕 P :=
+    Submartingale (stopIndicator τ X) 𝓕 P :=
   (hX.indicator (hτ.measurableSet_gt _)).stoppedProcess_of_approximable
     (fun ω ↦ rightContinuous_indicator hC _ ω) hτ
 
@@ -183,10 +185,9 @@ variable {ι Ω E F : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι
 lemma IsLocalMartingale.continuousLinearMap_comp [CompleteSpace E] [CompleteSpace F]
     (hM : IsLocalMartingale M 𝓕 P) (L : E →L[ℝ] F) :
     IsLocalMartingale (fun t ω ↦ L (M t ω)) 𝓕 P := by
-  refine ⟨hM.localSeq, hM.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_comp (map_zero L)]
-  have hX := hM.stoppedProcess_localSeq n
-  rw [stoppedProcess_indicator_eq_stopIndicator] at hX
+  refine locally_iff_stopIndicator.2 ⟨hM.localSeq, hM.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  rw [stopIndicator_comp (map_zero L)]
+  have hX := hM.stopIndicator_localSeq n
   exact ⟨hX.1.continuousLinearMap_comp L, fun ω ↦ (hX.2 ω).continuous_comp L.continuous⟩
 
 end ContinuousLinearMap

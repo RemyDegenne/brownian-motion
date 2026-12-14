@@ -55,129 +55,55 @@ theorem doob_meyer (hX : IsLocalSubmartingale X 𝓕 P) (hX_cadlag : ∀ ω, IsC
   obtain ⟨τ, hτ, hτ_mono, hτX⟩ :=
     (isStable_submartingale.and isStable_classD).exists_monotone_localSeq h_loc
   have hτ_st (n : ℕ) : IsStoppingTime 𝓕 (τ n) := hτ.isStoppingTime n
-  have hτ_bot (n : ℕ) : MeasurableSet[𝓕 ⊥] {ω | ⊥ < τ n ω} := (hτ_st n).measurableSet_gt ⊥
   -- the Doob-Meyer decomposition `M' n + A' n` of `X` stopped at `τ n`
   have h_dm (n : ℕ) := ClassDL.doob_meyer (hτX n).2.classDL (hτX n).1.1 (hτX n).1.2
   choose M' A' hMA hM hMc hA hAc hAm hA0 using h_dm
   have hA'_int (n : ℕ) (t : ι) : Integrable (A' n t) P := by
-    have h_eq : A' n t = stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n) t
-        - M' n t := by
+    have h_eq : A' n t = stopIndicator (τ n) X t - M' n t := by
       rw [hMA n]
       simp
     rw [h_eq]
     exact ((hτX n).1.1.integrable t).sub ((hM n).integrable t)
   -- `A' (n + 1)` stopped at `τ n` is indistinguishable from `A' n`, by uniqueness
-  have h_cons (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, A' n t ω
-      = stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (A' (n + 1) i)) (τ n) t ω := by
-    have hS' : stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n)
-        = stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (M' (n + 1) i)) (τ n)
-          + stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (A' (n + 1) i)) (τ n) := by
-      rw [← stoppedProcess_indicator_add, ← hMA (n + 1),
-        stoppedProcess_indicator_stoppedProcess_indicator_of_le fun ω ↦ hτ_mono ω n.le_succ]
+  have h_succ (n : ℕ) : ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (A' (n + 1)) t ω = A' n t ω := by
+    have hS' : stopIndicator (τ n) X
+        = stopIndicator (τ n) (M' (n + 1)) + stopIndicator (τ n) (A' (n + 1)) := by
+      rw [← stopIndicator_add, ← hMA (n + 1), stopIndicator_stopIndicator,
+        inf_of_le_left fun ω ↦ hτ_mono ω n.le_succ]
     refine (doob_meyer_unique_of_integrable (hτX n).1.1.integrable (hMA n) hS' (hM n)
       (isStable_martingale _ ⟨hM (n + 1), hMc (n + 1)⟩ (τ n) (hτ_st n)).1 (hA n)
       (fun ω ↦ (hAc n ω).isRightContinuous) (hAm n)
       (isStable_isStronglyPredictable _ (hA (n + 1)) (τ n) (hτ_st n))
       (fun ω ↦ (isStable_isCadlag _ (hAc (n + 1)) (τ n) (hτ_st n) ω).isRightContinuous)
-      (fun ω ↦ (hAm (n + 1) ω).stoppedProcess_indicator _ _) ?_).1
+      (fun ω ↦ (hAm (n + 1) ω).stoppedProcess_indicator _ _) ?_).1.mono fun ω hω t ↦ (hω t).symm
     refine ae_of_all _ fun ω ↦ ?_
-    rw [stoppedProcess_eq_of_le (by simp)]
+    rw [stopIndicator_bot_apply]
     simp [hA0]
-  -- the almost sure event on which we glue the processes `A' n`
-  let G : Set Ω := {ω | (∀ n t, A' n t ω
-      = stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (A' (n + 1) i)) (τ n) t ω)
-    ∧ Tendsto (τ · ω) atTop (𝓝 ⊤)}
-  have hG_ae : ∀ᵐ ω ∂P, ω ∈ G := by
-    filter_upwards [ae_all_iff.2 h_cons, hτ.tendsto_top] with ω h1 h2 using ⟨h1, h2⟩
-  have hG_meas : MeasurableSet[𝓕 ⊥] G :=
-    (Filtration.IsComplete.measurableSet_of_null (ae_iff.1 hG_ae) ⊥).of_compl
-  have h_succ {ω : Ω} (hω : ω ∈ G) (n : ℕ) {t : ι} (ht : (t : WithTop ι) ≤ τ n ω)
-      (h_bot : ⊥ < τ n ω) : A' n t ω = A' (n + 1) t ω := by
-    rw [hω.1 n t, stoppedProcess_eq_of_le ht, Set.indicator_of_mem]
-    exact h_bot
-  have h_le {ω : Ω} (hω : ω ∈ G) {m n : ℕ} (hmn : m ≤ n) {t : ι} (ht : (t : WithTop ι) ≤ τ m ω)
-      (h_bot : ⊥ < τ m ω) : A' m t ω = A' n t ω := by
-    induction n, hmn using Nat.le_induction with
-    | base => rfl
-    | succ k hmk ih =>
-      rw [ih, h_succ hω k (ht.trans (hτ_mono ω hmk)) (h_bot.trans_le (hτ_mono ω hmk))]
-  have h_ex {ω : Ω} (hω : ω ∈ G) (t : ι) : ∃ n, (t : WithTop ι) < τ n ω :=
-    (hω.2.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
-  -- the predictable part: `A t ω = A' n t ω` for `ω ∈ G` and any `n` such that `t ≤ τ n ω`
-  classical
-  let A : ι → Ω → ℝ := fun t ω ↦ if h : ω ∈ G then A' (h_ex h t).choose t ω else 0
-  have hA_eq {ω : Ω} (hω : ω ∈ G) {n : ℕ} {t : ι} (ht : (t : WithTop ι) ≤ τ n ω)
-      (h_bot : ⊥ < τ n ω) : A t ω = A' n t ω := by
-    simp only [A, dite_eq_left hω]
-    have hm : (t : WithTop ι) < τ (h_ex hω t).choose ω := (h_ex hω t).choose_spec
-    rcases le_total (h_ex hω t).choose n with hmn | hnm
-    · exact h_le hω hmn hm.le (bot_le.trans_lt hm)
-    · exact (h_le hω hnm ht h_bot).symm
-  have hA_zero {ω : Ω} (hω : ω ∉ G) (t : ι) : A t ω = 0 := by simp [A, hω]
-  have hA_pred : IsStronglyPredictable 𝓕 A := by
-    refine stronglyMeasurable_of_tendsto atTop
+  -- the predictable part: glue the processes `A' n`
+  obtain ⟨A, G, hG_meas, hA_ev, hA_zero, hA_lim, hA_cadlag, hA_stop⟩ :=
+    exists_eventually_eq_of_compatible (𝓕 := 𝓕) hτ.tendsto_top hAc
+      fun _ _ ↦ ae_stopIndicator_eq_of_succ hτ.mono h_succ
+  have hA_pred : IsStronglyPredictable 𝓕 A :=
+    stronglyMeasurable_of_tendsto atTop
       (f := fun n ↦ Function.uncurry fun t ↦ G.indicator (A' n t))
-      (fun n ↦ (hA n).indicator_of_bot hG_meas) (tendsto_pi_nhds.2 fun p ↦ ?_)
-    by_cases hp : p.2 ∈ G
-    · obtain ⟨n, hn⟩ := h_ex hp p.1
-      refine tendsto_atTop_of_eventually_const (i₀ := n) fun k hk ↦ ?_
-      have hk' : (p.1 : WithTop ι) < τ k p.2 := hn.trans_le (hτ_mono p.2 hk)
-      simp [Function.uncurry, hp, hA_eq hp hk'.le (bot_le.trans_lt hk')]
-    · simp only [Function.uncurry, Set.indicator_of_notMem hp, hA_zero hp]
-      exact tendsto_const_nhds
-  have hA_cadlag (ω : Ω) : IsCadlag (A · ω) := by
-    by_cases hω : ω ∈ G
-    · have h_ev (x : ι) : ∃ n, ∀ᶠ t in 𝓝 x, A t ω = A' n t ω := by
-        obtain ⟨n, hn⟩ := h_ex hω x
-        have h_open : IsOpen {t : ι | (t : WithTop ι) < τ n ω} :=
-          isOpen_lt WithTop.continuous_coe continuous_const
-        refine ⟨n, ?_⟩
-        filter_upwards [h_open.mem_nhds hn] with t ht using hA_eq hω ht.le (bot_le.trans_lt ht)
-      refine ⟨fun x ↦ ?_, fun x ↦ ?_⟩
-      · obtain ⟨n, hn⟩ := h_ev x
-        exact ((hAc n ω).isRightContinuous x).congr_of_eventuallyEq
-          (hn.filter_mono nhdsWithin_le_nhds) hn.self_of_nhds
-      · obtain ⟨n, hn⟩ := h_ev x
-        obtain ⟨l, hl⟩ := (hAc n ω).tendsto_nhdsLT x
-        exact ⟨l, hl.congr' ((hn.filter_mono nhdsWithin_le_nhds).mono fun t ht ↦ ht.symm)⟩
-    · have h_eq : (A · ω) = fun _ ↦ 0 := funext fun t ↦ hA_zero hω t
-      rw [h_eq]
-      exact ⟨fun _ ↦ continuousWithinAt_const, fun _ ↦ ⟨0, tendsto_const_nhds⟩⟩
+      (fun n ↦ (hA n).indicator_of_bot hG_meas) (tendsto_pi_nhds.2 fun p ↦ hA_lim p.1 p.2)
   have hA_mono (ω : Ω) : Monotone (A · ω) := by
     intro s t hst
     by_cases hω : ω ∈ G
-    · obtain ⟨n, hn⟩ := h_ex hω t
-      have hs : (s : WithTop ι) ≤ τ n ω := (WithTop.coe_le_coe.2 hst).trans hn.le
-      simp only [hA_eq hω hn.le (bot_le.trans_lt hn), hA_eq hω hs (bot_le.trans_lt hn)]
+    · obtain ⟨n, hn⟩ := (hA_ev ω hω t).exists
+      simp only [hn s hst, hn t le_rfl]
       exact hAm n ω hst
-    · simp [hA_zero hω]
+    · simp [hA_zero ω hω]
   have hA_bot : A ⊥ = 0 := by
     ext ω
     by_cases hω : ω ∈ G
-    · obtain ⟨n, hn⟩ := h_ex hω ⊥
-      rw [hA_eq hω hn.le (bot_le.trans_lt hn), hA0 n]
-    · exact hA_zero hω ⊥
+    · obtain ⟨n, hn⟩ := (hA_ev ω hω ⊥).exists
+      simp [hn ⊥ le_rfl, hA0 n]
+    · exact hA_zero ω hω ⊥
   have hA_nonneg : 0 ≤ A := fun t ω ↦ by
     have h := hA_mono ω (bot_le (a := t))
     simpa [hA_bot] using h
-  -- `A` stopped at `τ n` is indistinguishable from `A' n`
-  have hA_stop (n : ℕ) : ∀ᵐ ω ∂P, ∀ t,
-      stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (A i)) (τ n) t ω = A' n t ω := by
-    filter_upwards [hG_ae] with ω hω t
-    rw [hω.1 n t]
-    simp only [stoppedProcess_indicator_comm]
-    by_cases h_bot : ω ∈ {ω | ⊥ < τ n ω}
-    · rw [Set.indicator_of_mem h_bot, Set.indicator_of_mem h_bot]
-      simp only [stoppedProcess]
-      have h_ne : min (t : WithTop ι) (τ n ω) ≠ ⊤ :=
-        ne_top_of_le_ne_top WithTop.coe_ne_top (min_le_left _ _)
-      have hs : (((min (t : WithTop ι) (τ n ω)).untopA : ι) : WithTop ι) ≤ τ n ω := by
-        rw [WithTop.untopA_eq_untop h_ne, WithTop.coe_untop]
-        exact min_le_right _ _
-      rw [hA_eq hω hs h_bot, h_succ hω n hs h_bot]
-    · rw [Set.indicator_of_notMem h_bot, Set.indicator_of_notMem h_bot]
-  have hA_stop_pred (n : ℕ) : IsStronglyPredictable 𝓕
-      (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (A i)) (τ n)) :=
+  have hA_stop_pred (n : ℕ) : IsStronglyPredictable 𝓕 (stopIndicator (τ n) A) :=
     isStable_isStronglyPredictable _ hA_pred (τ n) (hτ_st n)
   have hA_sup : HasLocallyIntegrableSup A 𝓕 P := by
     refine ⟨τ, hτ, fun n ↦ hasIntegrableSup_of_monotone
@@ -189,13 +115,13 @@ theorem doob_meyer (hX : IsLocalSubmartingale X 𝓕 P) (hX_cadlag : ∀ ω, IsC
       filter_upwards [hA_stop n] with ω hω using (hω t).symm
   -- the local martingale part: `X - A` stopped at `τ n` is a modification of `M' n`
   have hM_loc : IsLocalMartingale (X - A) 𝓕 P := by
-    refine ⟨τ, hτ, fun n ↦ ⟨?_, isStable_isCadlag _
+    refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ⟨?_, isStable_isCadlag _
       (fun ω ↦ (hX_cadlag ω).sub (hA_cadlag ω)) (τ n) (hτ_st n)⟩⟩
     refine (hM n).congr ?_ fun t ↦ ?_
-    · rw [stoppedProcess_indicator_sub]
+    · rw [stopIndicator_sub]
       exact fun t ↦ ((hτX n).1.1.stronglyAdapted t).sub ((hA_stop_pred n).stronglyAdapted t)
     · filter_upwards [hA_stop n] with ω hω
-      rw [stoppedProcess_indicator_sub, Pi.sub_apply, Pi.sub_apply, hω t, hMA n]
+      rw [stopIndicator_sub, Pi.sub_apply, Pi.sub_apply, hω t, hMA n]
       simp
   exact ⟨X - A, A, (sub_add_cancel X A).symm, hM_loc, fun ω ↦ (hX_cadlag ω).sub (hA_cadlag ω),
     hA_pred, hA_cadlag, hA_sup, hA_mono, hA_bot⟩

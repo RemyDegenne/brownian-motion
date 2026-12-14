@@ -5,7 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
-public import BrownianMotion.Ito.FormulaHilbert
+public import BrownianMotion.Ito.Covariation
 public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 /-!
@@ -229,7 +229,8 @@ lemma cauchySeq_of_norm_sub_sub_le
     (hℓ0 : ∀ N, ℓ N ⊥ = 0) (hk0 : ∀ N, 0 ≤ k N ⊥)
     (hk_lim : ∀ T ∈ denseSet ι, Tendsto (fun N ↦ k N T) atTop (𝓝 0)) (t : ι) :
     CauchySeq (fun N ↦ ℓ N t) := by
-  obtain ⟨T, hT, htT⟩ := exists_mem_denseSet_le t
+  obtain ⟨T, hT, htT, -⟩ := exists_mem_denseSet_coe_Ico (WithTop.coe_lt_top t)
+  rw [WithTop.coe_le_coe] at htT
   rw [Metric.cauchySeq_iff']
   intro δ hδ
   obtain ⟨ε, hε, hN⟩ := exists_eventually_mul_add_mul_lt (sub_nonneg.2 (hh_mono (bot_le (a := T))))
@@ -267,7 +268,8 @@ lemma tendsto_eVariationOn_sub_of_norm_sub_sub_le {L : ι → E}
     (hk0 : ∀ N, 0 ≤ k N ⊥) (hk_lim : ∀ T ∈ denseSet ι, Tendsto (fun N ↦ k N T) atTop (𝓝 0))
     (t : ι) :
     Tendsto (fun N ↦ eVariationOn (fun u ↦ L u - ℓ N u) (Set.Iic t)) atTop (𝓝 0) := by
-  obtain ⟨T, hT, htT⟩ := exists_mem_denseSet_le t
+  obtain ⟨T, hT, htT, -⟩ := exists_mem_denseSet_coe_Ico (WithTop.coe_lt_top t)
+  rw [WithTop.coe_le_coe] at htT
   rw [ENNReal.tendsto_nhds_zero]
   intro δ hδ
   rcases eq_or_ne δ ⊤ with rfl | hδ_top

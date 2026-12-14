@@ -17,8 +17,12 @@ is locally a semimartingale is a semimartingale.
 
 * `ProbabilityTheory.IsSemimartingale.add`, `IsSemimartingale.neg`, `IsSemimartingale.sub`,
   `IsSemimartingale.const_smul`: semimartingales form a vector space.
+* `ProbabilityTheory.IsSemimartingale.finset_sum`: a finite sum of semimartingales is a
+  semimartingale.
 * `ProbabilityTheory.IsSemimartingale.continuousLinearMap_comp`: the image of a semimartingale by a
   continuous linear map is a semimartingale.
+* `ProbabilityTheory.isSemimartingale_of_forall_basis_repr`: a process is a semimartingale if its
+  coordinates in a finite basis are.
 * `ProbabilityTheory.IsSemimartingale.stopIndicator`, `IsSemimartingale.stoppedProcess`: stopped
   semimartingales are semimartingales.
 * `ProbabilityTheory.isStable_isSemimartingale`: semimartingales form a stable class.
@@ -33,7 +37,7 @@ For the localization theorem, the semimartingale decompositions of the stopped p
 `1_{τ n > ⊥} X^{τ n}` are not compatible with each other. We paste them: the process
 `pasteStop τ Z n` is equal to `Z k` on the stochastic interval `]]τ (k - 1), τ k]]`, up to a
 correction making it continuous at `τ (k - 1)`, for `k ≤ n`. The pasted finite variation parts are
-compatible and can be glued with `ProbabilityTheory.exists_stopIndicator_eq_of_compatible`.
+compatible and can be glued with `ProbabilityTheory.exists_eventually_eq_of_compatible`.
 
 ## References
 
@@ -149,7 +153,36 @@ lemma sub (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) :
     IsSemimartingale (X - Y) 𝓕 P := by
   simpa [sub_eq_add_neg] using hX.add hY.neg
 
+/-- A finite sum of semimartingales is a semimartingale. -/
+lemma finset_sum {κ : Type*} (s : Finset κ) {Z : κ → ι → Ω → F}
+    (h : ∀ i ∈ s, IsSemimartingale (Z i) 𝓕 P) :
+    IsSemimartingale (fun t ω ↦ ∑ i ∈ s, Z i t ω) 𝓕 P := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    simpa using (hasFiniteVariation_const (0 : F)).isSemimartingale_of_isCadlag (P := P)
+      (stronglyAdapted_zero F 𝓕) fun _ ↦ IsCadlag.const
+  | insert a s ha ih =>
+    simp_rw [Finset.sum_insert ha]
+    exact (h a (Finset.mem_insert_self a s)).add
+      (ih fun i hi ↦ h i (Finset.mem_insert_of_mem hi))
+
 end IsSemimartingale
+
+variable [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι] [CompleteSpace F]
+  [IsFiniteMeasure P] [Approximable 𝓕 P]
+
+/-- A process is a semimartingale if its coordinates in a finite basis are semimartingales. -/
+lemma isSemimartingale_of_forall_basis_repr {κ : Type*} [Finite κ] (b : Module.Basis κ ℝ F)
+    (h : ∀ i, IsSemimartingale (fun t ω ↦ b.repr (X t ω) i) 𝓕 P) :
+    IsSemimartingale X 𝓕 P := by
+  have := Fintype.ofFinite κ
+  have h_eq : X = fun t ω ↦ ∑ i, b.repr (X t ω) i • b i := by
+    ext t ω
+    exact (b.sum_repr (X t ω)).symm
+  rw [h_eq]
+  exact IsSemimartingale.finset_sum _ fun i _ ↦
+    (h i).continuousLinearMap_comp ((ContinuousLinearMap.id ℝ ℝ).smulRight (b i))
 
 end Algebra
 
@@ -338,52 +371,24 @@ lemma exists_hasFiniteVariation_stopIndicator_eq {τ : ℕ → Ω → WithTop ι
     (h_cons : ∀ n m, n ≤ m → ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (A m) t ω = A n t ω) :
     ∃ Z : ι → Ω → F, StronglyAdapted 𝓕 Z ∧ HasFiniteVariation Z ∧ Z ⊥ = 0 ∧
       ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) Z t ω = A n t ω := by
-  obtain ⟨Y, hY, -, hY_eq⟩ := exists_stopIndicator_eq_of_compatible hτ hA
-    (fun n ω ↦ (hA_fv n).isCadlag ω) h_cons
-  -- the set of `ω` for which the path of `Y` has finite variation and starts at `0`
-  set G : Set Ω := {ω | IsRightContinuous (Y · ω) ∧ LocallyBoundedVariationOn (Y · ω) univ ∧
-    Y ⊥ ω = 0} with hG_def
-  have hG_ae : ∀ᵐ ω ∂P, ω ∈ G := by
-    filter_upwards [ae_all_iff.2 hY_eq, hτ] with ω hω hτω
-    -- on `{t | t < τ n ω}`, the path of `Y` is the path of `A n`
-    have h_ev (t : ι) : ∃ n, ∀ s ≤ t, Y s ω = A n s ω := by
-      obtain ⟨n, hn⟩ := (hτω.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
-      refine ⟨n, fun s hs ↦ ?_⟩
-      rw [← stopIndicator_apply_of_lt (X := Y) ((WithTop.coe_le_coe.2 hs).trans_lt hn), hω n s]
-    refine ⟨fun t ↦ ?_, fun a b _ _ ↦ ?_, ?_⟩
-    · obtain ⟨n, hn⟩ := (hτω.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
-      have h_open : IsOpen {s : ι | (s : WithTop ι) < τ n ω} :=
-        isOpen_lt WithTop.continuous_coe continuous_const
-      have h_eq : (Y · ω) =ᶠ[𝓝 t] (A n · ω) := Filter.mem_of_superset (h_open.mem_nhds hn)
-        fun s (hs : (s : WithTop ι) < τ n ω) ↦ by
-          change Y s ω = A n s ω
-          rw [← stopIndicator_apply_of_lt (X := Y) hs, hω n s]
-      exact ((hA_fv n).isRightContinuous ω t).congr_of_eventuallyEq
-        (h_eq.filter_mono nhdsWithin_le_nhds) h_eq.self_of_nhds
-    · obtain ⟨n, hn⟩ := h_ev b
+  obtain ⟨Y, G, hG, hY_ev, hY_zero, hY_lim, hY_cadlag, hY_eq⟩ :=
+    exists_eventually_eq_of_compatible (𝓕 := 𝓕) hτ (fun n ω ↦ (hA_fv n).isCadlag ω) h_cons
+  refine ⟨Y, fun t ↦ stronglyMeasurable_of_tendsto atTop
+    (fun n ↦ (hA n t).indicator (𝓕.mono bot_le _ hG)) (tendsto_pi_nhds.2 (hY_lim t)),
+    ⟨fun ω ↦ (hY_cadlag ω).isRightContinuous, fun ω ↦ ?_⟩, ?_, hY_eq⟩
+  · by_cases hω : ω ∈ G
+    · intro a b _ _
+      obtain ⟨n, hn⟩ := (hY_ev ω hω b).exists
       rw [BoundedVariationOn,
         eVariationOn.eq_of_eqOn (s := univ ∩ Icc a b) fun s hs ↦ hn s hs.2.2]
       exact (hA_fv n).locallyBoundedVariationOn ω a b (mem_univ _) (mem_univ _)
-    · obtain ⟨n, hn⟩ := h_ev ⊥
-      rw [hn ⊥ le_rfl, hA_bot, Pi.zero_apply]
-  have hG (t : ι) : MeasurableSet[𝓕 t] G := Filtration.IsComplete.measurableSet_of_ae hG_ae t
-  -- the process `Y` set to `0` outside `G`
-  refine ⟨fun t ↦ G.indicator (Y t), fun t ↦ (hY t).indicator (hG t), ⟨fun ω ↦ ?_, fun ω ↦ ?_⟩,
-    ?_, fun n ↦ ?_⟩
-  · by_cases hω : ω ∈ G
-    · simpa [hω] using hω.1
-    · simp only [hω, not_false_eq_true, indicator_of_notMem]
-      exact IsRightContinuous.const
-  · by_cases hω : ω ∈ G
-    · simpa [hω] using hω.2.1
-    · simpa [hω] using (boundedVariationOn_const (0 : F) univ).locallyBoundedVariationOn
+    · rw [show (Y · ω) = fun _ ↦ 0 from funext (hY_zero ω hω)]
+      exact (boundedVariationOn_const (0 : F) univ).locallyBoundedVariationOn
   · ext ω
     by_cases hω : ω ∈ G
-    · simp [hω, hω.2.2]
-    · simp [hω]
-  · filter_upwards [hY_eq n, hG_ae] with ω hω hωG t
-    rw [← hω t]
-    exact stopIndicator_apply_congr rfl fun s _ ↦ by simp [hωG]
+    · obtain ⟨n, hn⟩ := (hY_ev ω hω ⊥).exists
+      simp [hn ⊥ le_rfl, hA_bot]
+    · exact hY_zero ω hω ⊥
 
 end Gluing
 

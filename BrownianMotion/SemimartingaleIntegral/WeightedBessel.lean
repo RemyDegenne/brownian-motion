@@ -139,24 +139,20 @@ theorem IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top
   have hC_eq (t : ι) (ω : Ω) : ENNReal.ofReal (C t ω)
       = ∫⁻ s in Ioc ⊥ t, ENNReal.ofReal (v s ω) ∂(stieltjesMeasureOfMono (Q · ω)) := by
     rw [hC_def, stieltjesIntegralProcess_apply,
-      stieltjesIntegral_eq_setIntegral_of_monotone hQ_rc hQ_mono,
-      StieltjesFunction.measure_rightContMono,
+      stieltjesIntegral_eq_setIntegral_of_monotone (hQ_mono ω) (hQ_rc ω),
       ofReal_integral_eq_lintegral_ofReal (hv_int ω t) (ae_of_all _ fun s ↦ hv_nonneg s ω)]
   have hC_pred : IsStronglyPredictable 𝓕 C := hQ_fv.isStronglyPredictable_stieltjesIntegralProcess
     (isStronglyPredictable_predQuadVariation (X := N) (P := P) (𝓕 := 𝓕)) hv hvQ
   have hC_fv : HasFiniteVariation C := hasFiniteVariation_stieltjesIntegralProcess hQ_fv hvQ
   -- `C` has locally integrable variation, being predictable
-  obtain ⟨ρ, hρ, hρC⟩ := ProbabilityTheory.IsStronglyPredictable.hasLocallyIntegrableVariation
-    (P := P) hC_pred hC_fv
-  obtain ⟨σ, hσ, hσN⟩ := id hN
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hρC hσN
+  obtain ⟨ρ, hρ, hρC⟩ := locally_iff_stopIndicator.1
+    (ProbabilityTheory.IsStronglyPredictable.hasLocallyIntegrableVariation (P := P) hC_pred hC_fv)
+  obtain ⟨σ, hσ, hσN⟩ := locally_iff_stopIndicator.1 hN
   refine ⟨σ ⊓ ρ, hσ.min hρ, fun n ↦ ?_⟩
   set τ := (σ ⊓ ρ) n
   have hτ_st : IsStoppingTime 𝓕 τ := (hσ.min hρ).isStoppingTime n
-  have hτσ : τ ⊓ σ n = τ := funext fun ω ↦ inf_eq_left.2 (min_le_left _ _)
-  have hM : IsSquareIntegrable (stopIndicator τ N) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (hσN n) τ hτ_st
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hτσ] at this
+  have hM : IsSquareIntegrable (stopIndicator τ N) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (hσN n) hτ_st fun _ ↦ min_le_left _ _
   -- `V` is square integrable against the Doléans measure of `⟨N^τ⟩`
   have hV_meas : Measurable fun p : ι × Ω ↦ ‖V p.1 p.2‖ₑ ^ 2 :=
     (hV.mono 𝓕.predictable_le_prod).eNorm.pow_const 2
@@ -164,10 +160,8 @@ theorem IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top
   have hR : MeasurableSet R := measurableSet_le (WithTop.measurable_coe.comp measurable_fst)
     ((hρ.isStoppingTime n).measurable'.comp measurable_snd)
   have h_path (ω : Ω) (hω : ω ∉ S₀) :
-      ∫⁻ s, R.indicator (fun p ↦ ‖V p.1 p.2‖ₑ ^ 2) (s, ω) ∂(predQuadVariationKernel N P 𝓕 ω)
+      ∫⁻ s, R.indicator (fun p ↦ ‖V p.1 p.2‖ₑ ^ 2) (s, ω) ∂(stieltjesMeasureOfMono (Q · ω))
         ≤ eVariationOn (stopIndicator (ρ n) C · ω) univ := by
-    rw [predQuadVariationKernel, StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono]
     change ∫⁻ s, {s : ι | (s : WithTop ι) ≤ ρ n ω}.indicator (fun s ↦ ‖V s ω‖ₑ ^ 2) s ∂_ ≤ _
     rw [lintegral_indicator (measurableSet_le WithTop.measurable_coe measurable_const)]
     refine setLIntegral_le_eVariationOn fun t ht ↦ ?_
@@ -190,7 +184,7 @@ theorem IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top
           lintegral_mono_set fun p (hp : (p.1 : WithTop ι) ≤ τ p.2) ↦
             show (p.1 : WithTop ι) ≤ ρ n p.2 from hp.trans (min_le_right _ _)
       _ = ∫⁻ ω, ∫⁻ s, R.indicator (fun p ↦ ‖V p.1 p.2‖ₑ ^ 2) (s, ω)
-          ∂(predQuadVariationKernel N P 𝓕 ω) ∂P := by
+          ∂(stieltjesMeasureOfMono (Q · ω)) ∂P := by
           rw [← lintegral_indicator hR, lintegral_predQuadVariationMeasure (hV_meas.indicator hR)]
       _ ≤ ∫⁻ ω, eVariationOn (stopIndicator (ρ n) C · ω) univ ∂P := by
           refine lintegral_mono_ae ?_
@@ -405,11 +399,11 @@ theorem IsLocallySquareIntegrable.ae_lintegral_predQuadVariation_add_jumpSqSumRe
     ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
       (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ := by
   filter_upwards [hVN, hN.ae_tsum_enorm_sq_mul_enorm_jump_sq_ne_top hN_cadlag hV hVN,
-    hN.ae_jumpSqSum_lt_top] with ω h₁ h₂ h₃ t
+    hN.ae_jumpSqSum_ne_top] with ω h₁ h₂ h₃ t
   rw [stieltjesMeasureOfMono_add (monotone_predQuadVariation (X := N) (P := P) (𝓕 := 𝓕) ω)
     (isCadlag_predQuadVariation ω).isRightContinuous (monotone_jumpSqSumReal (M := N) ω)
     (isRightContinuous_jumpSqSumReal ω), Measure.restrict_add, lintegral_add_measure,
-    setLIntegral_stieltjesMeasureOfMono_jumpSqSumReal (fun s ↦ (h₃ s).ne)]
+    setLIntegral_stieltjesMeasureOfMono_jumpSqSumReal h₃]
   exact ENNReal.add_ne_top.2 ⟨h₁ t, h₂ t⟩
 
 omit [NormedSpace ℝ E] in

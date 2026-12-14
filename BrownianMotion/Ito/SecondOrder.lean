@@ -12,32 +12,22 @@ public import BrownianMotion.Ito.QuadVariation
 # Riemann sums of first and second order
 
 For a semimartingale `X` with values in a Hilbert space and an adapted process `Y` with càdlàg
-paths, along the partitions `partitionIic n t` of `[⊥, t]`:
-* the sums `∑_{d} B (Y_{d⁻}, X_d - X_{d⁻})` converge in probability to the stochastic integral
-  `∫_{(⊥, t]} B (Y₋, dX)` (`IsSemimartingale.tendstoInMeasure_sum_partitionIic`);
-* for real `Y`, the sums `∑_{d} Y_{d⁻} ‖X_d - X_{d⁻}‖²` converge in probability to the integral
-  `∫_{(⊥, t]} Y₋ d[X]` against the quadratic variation
-  (`IsSemimartingale.tendstoInMeasure_sum_mul_sq`, Métivier 25.4).
-
-The second statement is proved by writing `‖X_d - X_{d⁻}‖²` as the increment of `[X]` plus twice the
-increment of `∫ ⟪X₋, dX⟫` minus twice `⟪X_{d⁻}, X_d - X_{d⁻}⟫`. The sums of the increments of `[X]`
-converge pathwise to the Lebesgue–Stieltjes integral (`tendsto_sum_mul_sub_leftStep_partitionIic`),
-and the two other sums converge to the same stochastic integral `∫ ⟪Y₋ X₋, dX⟫`, by associativity of
-the stochastic integral and by the first statement.
+paths, along the partitions `partitionIic n t` of `[⊥, t]`, the sums
+`∑_{d} B (Y_{d⁻}, X_d - X_{d⁻})` converge in probability to the stochastic integral
+`∫_{(⊥, t]} B (Y₋, dX)` (`IsSemimartingale.tendstoInMeasure_sum_partitionIic`). Pathwise, the
+Riemann–Stieltjes sums `∑_{d} B (y_{d⁻}, g_d - g_{d⁻})` against a right-continuous function `g` of
+locally bounded variation converge to the Lebesgue–Stieltjes integral `∫_{(⊥, t]} B (y₋, dg)`.
+These are the first-order ingredients of the convergence of the second-order sums
+`∑_{d} W_{d⁻} ⟪X_d - X_{d⁻}, Z_d - Z_{d⁻}⟫` to `∫ W₋ d[X, Z]` for semimartingales `X` and `Z`
+(`IsSemimartingale.tendstoInMeasure_sum_mul_inner`, in `BrownianMotion.Ito.Covariation`).
 
 ## Main statements
 
-* `sum_mul_sub_leftStep_eq_setIntegral`: a Riemann–Stieltjes sum is the integral of a step
-  function.
-* `tendsto_sum_mul_sub_leftStep_partitionIic`: convergence of the Riemann–Stieltjes sums.
 * `tendsto_sum_sub_leftStep_partitionIic_stieltjesIntegral`: convergence of the Riemann–Stieltjes
   sums against a function of locally bounded variation, to `stieltjesIntegral`.
 * `IsSemimartingale.tendstoInMeasure_sum_partitionIic`: convergence of the first-order sums.
-* `IsSemimartingale.tendstoInMeasure_sum_mul_sub_inner`: the cross terms vanish in the limit.
-* `IsSemimartingale.tendstoInMeasure_sum_mul_sq`: convergence of the second-order sums.
-* `stieltjesIntegral_apply_eq_sum`, `stieltjesIntegral_mul_eq_setIntegral_stieltjesMeasureOfMono`:
-  pathwise identities between Stieltjes integrals, from the uniqueness of the limits of the
-  Riemann sums.
+* `IsSemimartingale.tendstoInMeasure_sum_sub_stochIntegral`,
+  `IsSemimartingale.tendstoInMeasure_sum_mul_sub_inner`: the cross terms vanish in the limit.
 
 ## References
 
@@ -50,100 +40,6 @@ open MeasureTheory Filter Finset
 open scoped ENNReal Topology RealInnerProductSpace Function
 
 namespace ProbabilityTheory
-
-section RiemannStieltjes
-
-variable {ι : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι] {g y : ι → ℝ}
-
-/-- **A Riemann–Stieltjes sum is the integral of a step function**: for an increasing
-right-continuous `g` and a finite set `G` containing `⊥` and its largest element `t`,
-`∑_{d ∈ G} y_{d⁻} (g_d - g_{d⁻}) = ∫_{(⊥, t]} y_{leftStep G s} dg(s)`. -/
-lemma sum_mul_sub_leftStep_eq_setIntegral (hg : Monotone g) (hg_rc : IsRightContinuous g)
-    (y : ι → ℝ) {G : Finset ι} {t : ι} (ht : t ∈ G) (hle : ∀ d ∈ G, d ≤ t) :
-    ∑ d ∈ G, y (leftStep G d) * (g d - g (leftStep G d))
-      = ∫ s in Set.Ioc ⊥ t, y (leftStep G s) ∂(stieltjesMeasureOfMono g) := by
-  have h_int (d : ι) (hd : d ∈ G) :
-      IntegrableOn (fun s ↦ y (leftStep G s)) (Set.Ioc (leftStep G d) d)
-        (stieltjesMeasureOfMono g) := by
-    refine (integrableOn_const (C := y (leftStep G d)) ?_).congr_fun
-      (fun s hs ↦ by rw [leftStep_eq_of_mem_Ioc hs]) measurableSet_Ioc
-    rw [stieltjesMeasureOfMono_Ioc hg hg_rc]
-    exact ENNReal.ofReal_ne_top
-  rw [← iUnion_Ioc_leftStep ht hle, integral_biUnion_finset G (fun _ _ ↦ measurableSet_Ioc)
-    (pairwise_disjoint_Ioc_leftStep G) h_int]
-  refine Finset.sum_congr rfl fun d hd ↦ ?_
-  rw [setIntegral_congr_fun measurableSet_Ioc (g := fun _ ↦ y (leftStep G d))
-    fun s hs ↦ by rw [leftStep_eq_of_mem_Ioc hs], setIntegral_const, smul_eq_mul, mul_comm,
-    measureReal_def, stieltjesMeasureOfMono_Ioc hg hg_rc, ENNReal.toReal_ofReal
-      (sub_nonneg.2 (hg (leftStep_le_self G d)))]
-
-/-- **Convergence of the Riemann–Stieltjes sums**: for an increasing right-continuous `g` and a
-càdlàg `y`, `∑_{d} y_{d⁻} (g_d - g_{d⁻})` along the partitions `partitionIic n t` converges to
-`∫_{(⊥, t]} y₋ dg`, where `y₋ = y - Δ y` is the left-limit function of `y`. -/
-theorem tendsto_sum_mul_sub_leftStep_partitionIic (hg : Monotone g) (hg_rc : IsRightContinuous g)
-    (hy : IsCadlag y) (t : ι) :
-    Tendsto (fun n ↦ ∑ d ∈ partitionIic n t, y (leftStep (partitionIic n t) d)
-        * (g d - g (leftStep (partitionIic n t) d))) atTop
-      (𝓝 (∫ s in Set.Ioc ⊥ t, (y s - Δ y s) ∂(stieltjesMeasureOfMono g))) := by
-  simp_rw [sum_mul_sub_leftStep_eq_setIntegral hg hg_rc y (mem_partitionIic_self _ t)
-    fun _ hd ↦ le_of_mem_partitionIic hd]
-  -- `y` is bounded on `[⊥, t]`
-  obtain ⟨C, hC⟩ := (isBounded_image_of_isCadlag_of_isCompact hy
-    (Set.Icc_bot (a := t) ▸ isCompact_Icc)).exists_norm_le
-  have h_fin : stieltjesMeasureOfMono g (Set.Ioc ⊥ t) ≠ ∞ := by
-    rw [stieltjesMeasureOfMono_Ioc hg hg_rc]
-    exact ENNReal.ofReal_ne_top
-  have : IsFiniteMeasure ((stieltjesMeasureOfMono g).restrict (Set.Ioc ⊥ t)) :=
-    isFiniteMeasure_restrict.2 h_fin
-  refine tendsto_integral_of_dominated_convergence (fun _ ↦ C) (fun n ↦ ?_) (integrable_const _)
-    (fun n ↦ ae_of_all _ fun s ↦ hC _ ⟨_, le_of_mem_partitionIic
-      (leftStep_mem (bot_mem_partitionIic n t) s), rfl⟩) ((ae_restrict_iff' measurableSet_Ioc).2
-      (ae_of_all _ fun s hs ↦ hy.tendsto_leftStep_partitionIic hs.2))
-  · have h := (integrableOn_finset_iUnion (s := partitionIic n t)
-      (f := fun s ↦ y (leftStep (partitionIic n t) s)) (μ := stieltjesMeasureOfMono g)
-      (t := fun d ↦ Set.Ioc (leftStep (partitionIic n t) d) d)).2 fun d _ ↦ by
-        refine (integrableOn_const (C := y (leftStep (partitionIic n t) d)) ?_).congr_fun
-          (fun s hs ↦ by simp only [leftStep_eq_of_mem_Ioc hs]) measurableSet_Ioc
-        rw [stieltjesMeasureOfMono_Ioc hg hg_rc]
-        exact ENNReal.ofReal_ne_top
-    rw [iUnion_Ioc_leftStep (mem_partitionIic_self n t) fun _ hd ↦ le_of_mem_partitionIic hd] at h
-    exact h.aestronglyMeasurable
-
-/-- The left values `y s - Δ y s` of a càdlàg function `y` are integrable on `(⊥, T]` against the
-Stieltjes measure of an increasing right-continuous function. -/
-lemma integrableOn_sub_jump_stieltjesMeasureOfMono (hg : Monotone g) (hg_rc : IsRightContinuous g)
-    (hy : IsCadlag y) (T : ι) :
-    IntegrableOn (fun s ↦ y s - Δ y s) (Set.Ioc ⊥ T) (stieltjesMeasureOfMono g) := by
-  obtain ⟨C, hC⟩ := (isBounded_image_of_isCadlag_of_isCompact hy
-    (Set.Icc_bot (a := T) ▸ isCompact_Icc)).exists_norm_le
-  have h_fin : stieltjesMeasureOfMono g (Set.Ioc ⊥ T) ≠ ∞ := by
-    rw [stieltjesMeasureOfMono_Ioc hg hg_rc]
-    exact ENNReal.ofReal_ne_top
-  have : IsFiniteMeasure ((stieltjesMeasureOfMono g).restrict (Set.Ioc ⊥ T)) :=
-    isFiniteMeasure_restrict.2 h_fin
-  have h_meas (n : ℕ) : AEStronglyMeasurable (fun s ↦ y (leftStep (partitionIic n T) s))
-      ((stieltjesMeasureOfMono g).restrict (Set.Ioc ⊥ T)) := by
-    have h := (integrableOn_finset_iUnion (s := partitionIic n T)
-      (f := fun s ↦ y (leftStep (partitionIic n T) s)) (μ := stieltjesMeasureOfMono g)
-      (t := fun d ↦ Set.Ioc (leftStep (partitionIic n T) d) d)).2 fun d _ ↦ by
-        refine (integrableOn_const (C := y (leftStep (partitionIic n T) d)) ?_).congr_fun
-          (fun s hs ↦ by simp only [leftStep_eq_of_mem_Ioc hs]) measurableSet_Ioc
-        rw [stieltjesMeasureOfMono_Ioc hg hg_rc]
-        exact ENNReal.ofReal_ne_top
-    rw [iUnion_Ioc_leftStep (mem_partitionIic_self n T) fun _ hd ↦ le_of_mem_partitionIic hd] at h
-    exact h.aestronglyMeasurable
-  have h_lim : ∀ᵐ s ∂(stieltjesMeasureOfMono g).restrict (Set.Ioc ⊥ T),
-      Tendsto (fun n ↦ y (leftStep (partitionIic n T) s)) atTop (𝓝 (y s - Δ y s)) :=
-    (ae_restrict_iff' measurableSet_Ioc).2
-      (ae_of_all _ fun s hs ↦ hy.tendsto_leftStep_partitionIic hs.2)
-  refine Integrable.mono' (integrable_const C)
-    (aestronglyMeasurable_of_tendsto_ae atTop h_meas h_lim) ?_
-  filter_upwards [h_lim] with s hs
-  exact le_of_tendsto' hs.norm fun n ↦ hC _ ⟨_, le_of_mem_partitionIic
-    (leftStep_mem (bot_mem_partitionIic n T) s), rfl⟩
-
-end RiemannStieltjes
 
 section RiemannStieltjesSigned
 
@@ -302,6 +198,7 @@ lemma tendsto_stieltjesIntegral_of_tendsto_eVariationOn (B : E →L[ℝ] F →L[
   have := ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp hvar).const_mul (C * ‖B‖)
   simpa using this
 
+-- TODO: unused
 omit [CompleteSpace F] [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G] in
 /-- **Stieltjes integrals against finite combinations of linear forms**: for an integrator
 `a = ∑ k, c k • ε k` with values in `E →L[ℝ] ℝ`, a combination of fixed linear forms `ε k` with real
@@ -328,19 +225,6 @@ lemma stieltjesIntegral_apply_eq_sum {κ : Type*} [Fintype κ] {a : ι → E →
     ContinuousLinearMap.mul_apply', Function.comp_apply]
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   ring
-
-omit [NormedSpace ℝ E] [NormedSpace ℝ F] [CompleteSpace F] [NormedAddCommGroup G]
-  [NormedSpace ℝ G] [CompleteSpace G] in
-/-- For an increasing right-continuous real function `g` and a càdlàg integrand `y`, the Stieltjes
-integral `∫_{(⊥, t]} y₋ dg` is the integral of `y₋` with respect to the Stieltjes measure of `g`. -/
-lemma stieltjesIntegral_mul_eq_setIntegral_stieltjesMeasureOfMono {g y : ι → ℝ} (hg : Monotone g)
-    (hg_rc : IsRightContinuous g) (hy : IsCadlag y) (t : ι) :
-    stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ↦ y s - Δ y s) g t
-      = ∫ s in Set.Ioc ⊥ t, (y s - Δ y s) ∂(stieltjesMeasureOfMono g) := by
-  refine tendsto_nhds_unique (tendsto_sum_sub_leftStep_partitionIic_stieltjesIntegral
-    (ContinuousLinearMap.mul ℝ ℝ) ((hg.monotoneOn _).locallyBoundedVariationOn) hg_rc hy t) ?_
-  simpa only [ContinuousLinearMap.mul_apply'] using
-    tendsto_sum_mul_sub_leftStep_partitionIic hg hg_rc hy t
 
 end RiemannStieltjesSigned
 
@@ -501,24 +385,6 @@ lemma exists_isCadlag_ae_eq [TopologicalSpace F] [Zero F] {I : ι → Ω → F}
   · filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω t
     simp [hω]
 
-/-- The left-limit process of a product is the product of the left-limit processes. -/
-lemma leftLimProcess_smul_apply [NormedAddCommGroup F] [NormedSpace ℝ F] {Y : ι → Ω → ℝ}
-    {X : ι → Ω → F} {t : ι} {ω : Ω} (hY : ∃ l, Tendsto (Y · ω) (𝓝[<] t) (𝓝 l))
-    (hX : ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) :
-    leftLimProcess (fun s ω ↦ Y s ω • X s ω) t ω = leftLimProcess Y t ω • leftLimProcess X t ω := by
-  set f : ι → ℝ × F := fun s ↦ (Y s ω, X s ω)
-  have hf : ∃ l, Tendsto f (𝓝[<] t) (𝓝 l) := by
-    obtain ⟨a, ha⟩ := hY
-    obtain ⟨b, hb⟩ := hX
-    exact ⟨(a, b), ha.prodMk_nhds hb⟩
-  have h1 : (Δ f t).1 = Δ (Y · ω) t := ((ContinuousLinearMap.fst ℝ ℝ F).jump_comp hf).symm
-  have h2 : (Δ f t).2 = Δ (X · ω) t := ((ContinuousLinearMap.snd ℝ ℝ F).jump_comp hf).symm
-  have h3 : Δ (fun s ↦ Y s ω • X s ω) t
-      = Y t ω • X t ω - (f t - Δ f t).1 • (f t - Δ f t).2 :=
-    jump_comp_of_continuous (g := fun p : ℝ × F ↦ p.1 • p.2) (by fun_prop) hf
-  rw [leftLimProcess_apply, leftLimProcess_apply, leftLimProcess_apply, h3, Prod.fst_sub,
-    Prod.snd_sub, h1, h2, sub_sub_cancel]
-
 /-- The left-limit process of the composition of a process with left limits with a continuous
 function is the composition of its left-limit process with that function. -/
 lemma leftLimProcess_comp_apply {E G : Type*} [NormedAddCommGroup E] [NormedAddCommGroup G]
@@ -589,6 +455,18 @@ lemma exists_measurable_bound_of_isCadlag [SecondCountableTopology ι] {E : Type
         have := h_le d (Set.mem_insert_of_mem _ ⟨hd, hdt⟩)
         linarith
     linarith
+
+/-- Sums of a continuous function of the values of a semimartingale at consecutive points of the
+partitions `partitionIic n t` are almost everywhere strongly measurable. -/
+lemma IsSemimartingale.aestronglyMeasurable_sum_partitionIic [SecondCountableTopology ι]
+    {E M : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup M]
+    {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} (hX : IsSemimartingale X 𝓕 P) (φ : E × E → M)
+    (hφ : Continuous φ) (n : ℕ) (t : ι) :
+    AEStronglyMeasurable (fun ω ↦ ∑ d ∈ partitionIic n t,
+      φ (X (leftStep (partitionIic n t) d) ω, X d ω)) P :=
+  (Finset.stronglyMeasurable_fun_sum _ fun _ _ ↦
+    hφ.comp_stronglyMeasurable ((hX.stronglyMeasurable _).prodMk
+      (hX.stronglyMeasurable _))).aestronglyMeasurable
 
 end Helpers
 
@@ -798,62 +676,6 @@ theorem IsSemimartingale.tendstoInMeasure_sum_mul_sub_inner (hX : IsSemimartinga
       atTop 0 := by
   exact hY.tendstoInMeasure_sum_sub_stochIntegral hX.stronglyAdapted hX.isCadlag (innerSL ℝ) hW
       hW_cadlag (ContinuousLinearMap.mul ℝ ℝ) t
-
-/-- **Riemann sums against the quadratic variation** (Métivier, 25.4): for a semimartingale `X` with
-values in a Hilbert space and an adapted real process `Y` with càdlàg paths, the sums
-`∑_{d} Y_{d⁻} ‖X_d - X_{d⁻}‖²` along the partitions `partitionIic n t` converge in probability to
-`∫_{(⊥, t]} Y₋ d[X]`. -/
-theorem IsSemimartingale.tendstoInMeasure_sum_mul_sq (hX : IsSemimartingale X 𝓕 P)
-    {Y : ι → Ω → ℝ} (hY : StronglyAdapted 𝓕 Y) (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (t : ι) :
-    TendstoInMeasure P (fun n ω ↦ ∑ d ∈ partitionIic n t, Y (leftStep (partitionIic n t) d) ω
-        * ‖X d ω - X (leftStep (partitionIic n t) d) ω‖ ^ 2) atTop
-      (fun ω ↦ ∫ s in Set.Ioc ⊥ t, (Y s ω - Δ (Y · ω) s)
-        ∂(stieltjesMeasureOfMono (semimartQuadVariation X 𝓕 P · ω))) := by
-  classical
-  set I := stochIntegral (innerSL ℝ) (leftLimProcess X) X 𝓕 P
-  set Cn : ℕ → Ω → ℝ := fun n ω ↦ ∑ d ∈ partitionIic n t, Y (leftStep (partitionIic n t) d) ω
-    * (semimartQuadVariation X 𝓕 P d ω
-      - semimartQuadVariation X 𝓕 P (leftStep (partitionIic n t) d) ω)
-  set Dn : ℕ → Ω → ℝ := fun n ω ↦ ∑ d ∈ partitionIic n t, Y (leftStep (partitionIic n t) d) ω
-    * (I d ω - I (leftStep (partitionIic n t) d) ω
-      - ⟪X (leftStep (partitionIic n t) d) ω, X d ω - X (leftStep (partitionIic n t) d) ω⟫)
-  -- the decomposition of the Riemann sums
-  have h_id (n : ℕ) (ω : Ω) : Cn n ω + 2 * Dn n ω
-      = ∑ d ∈ partitionIic n t, Y (leftStep (partitionIic n t) d) ω
-        * ‖X d ω - X (leftStep (partitionIic n t) d) ω‖ ^ 2 := by
-    simp only [Cn, Dn, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun d _ ↦ ?_
-    simp only [semimartQuadVariation, I]
-    set a := X (leftStep (partitionIic n t) d) ω
-    set b := X d ω
-    rw [norm_sub_sq_real, inner_sub_right, real_inner_self_eq_norm_sq]
-    linear_combination (2 * Y (leftStep (partitionIic n t) d) ω) * real_inner_comm a b
-  -- measurability
-  have hY_sm (s : ι) : StronglyMeasurable (Y s) := (hY s).mono (𝓕.le s)
-  have hX_sm (s : ι) : StronglyMeasurable (X s) := hX.stronglyMeasurable s
-  have hI_sm (s : ι) : StronglyMeasurable (I s) := stronglyMeasurable_stochIntegral hX_sm s
-  have hQ_sm (s : ι) : StronglyMeasurable (semimartQuadVariation X 𝓕 P s) :=
-    (hX.stronglyAdapted_semimartQuadVariation s).mono (𝓕.le s)
-  have hCn_meas (n : ℕ) : AEStronglyMeasurable (Cn n) P :=
-    (Finset.stronglyMeasurable_fun_sum _ fun d _ ↦ (hY_sm _).mul
-      ((hQ_sm _).sub (hQ_sm _))).aestronglyMeasurable
-  have hDn_meas (n : ℕ) : AEStronglyMeasurable (Dn n) P :=
-    (Finset.stronglyMeasurable_fun_sum _ fun d _ ↦ (hY_sm _).mul
-      (((hI_sm _).sub (hI_sm _)).sub ((hX_sm _).inner ((hX_sm _).sub (hX_sm _)))))
-      |>.aestronglyMeasurable
-  -- the convergences
-  have hC_lim : TendstoInMeasure P Cn atTop (fun ω ↦ ∫ s in Set.Ioc ⊥ t, (Y s ω - Δ (Y · ω) s)
-      ∂(stieltjesMeasureOfMono (semimartQuadVariation X 𝓕 P · ω))) := by
-    refine tendstoInMeasure_of_tendsto_ae hCn_meas ?_
-    filter_upwards [hX.ae_monotone_semimartQuadVariation,
-      hX.ae_isCadlag_semimartQuadVariation] with ω hmono hcad
-    exact tendsto_sum_mul_sub_leftStep_partitionIic hmono hcad.isRightContinuous (hY_cadlag ω) t
-  have hD_lim : TendstoInMeasure P Dn atTop 0 :=
-    hX.tendstoInMeasure_sum_mul_sub_inner hX hY hY_cadlag t
-  have h2D := hD_lim.comp₂ hD_lim hDn_meas hDn_meas (h := fun a _ ↦ 2 * a) (by fun_prop)
-  refine ((hC_lim.add' h2D hCn_meas fun n ↦ (hDn_meas n).const_mul 2).congr_left
-    fun n ↦ ae_of_all _ fun ω ↦ h_id n ω).congr_right (ae_of_all _ fun ω ↦ ?_)
-  simp
 
 end SecondOrder
 

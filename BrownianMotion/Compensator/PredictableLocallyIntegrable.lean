@@ -267,8 +267,8 @@ theorem IsStronglyPredictable.hasLocallyIntegrableVariation (hA : IsStronglyPred
       exact (WithTop.coe_lt_coe.2 (hab.trans_le hi)).trans_le (hn.trans (hσ_le_ρ n ω))
   -- the variation of `A` stopped at `ρ n` is bounded by `n + 1`
   refine isStable_hasIntegrableVariation.locally_of_isPreLocalizingSequence' hpre fun n ↦ ?_
-  have hY_fv := isStable_hasFiniteVariation A hA_fv (ρ n) (hρ_st n)
-  rw [stoppedProcess_indicator_eq_stopIndicator] at hY_fv ⊢
+  have hY_fv : HasFiniteVariation (stopIndicator (ρ n) A) :=
+    isStable_hasFiniteVariation A hA_fv (ρ n) (hρ_st n)
   refine ⟨hY_fv, ?_⟩
   have h_le (ω : Ω) : eVariationOn (stopIndicator (ρ n) A · ω) univ ≤ ENNReal.ofReal (n + 1) := by
     calc eVariationOn (stopIndicator (ρ n) A · ω) univ

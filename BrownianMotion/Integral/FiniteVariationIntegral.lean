@@ -17,8 +17,8 @@ indistinguishability (Métivier, 24.4 (3°)).
 
 ## Main statements
 
-* `ProbabilityTheory.measurable_lintegral_setOf_bot_lt_coe_lt`: `ω ↦ ∫_{(⊥, τ ω)} f(s, ω) dA_s(ω)`
-  is measurable.
+* `ProbabilityTheory.measurable_setLIntegral_stieltjesMeasureOfMono`: `ω ↦ ∫_{J_ω} f(s, ω) dA_s(ω)`
+  is measurable, for the sections `J_ω` of a measurable set `J`.
 * `ProbabilityTheory.HasFiniteVariation.stochIntegral_ae_eq_stieltjesIntegralProcess`: the
   stochastic integral against a process with finite variation is the pathwise Stieltjes integral.
 
@@ -50,47 +50,23 @@ variable {ι Ω : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [O
   [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι]
   {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ} {A : ι → Ω → ℝ} {τ : Ω → WithTop ι}
 
-/-- For a stopping time `τ` and a measurable function `f` on `ι × Ω`, the integral
-`∫_{(⊥, τ ω)} f(s, ω) dA_s(ω)` depends measurably on `ω`. -/
-lemma measurable_lintegral_setOf_bot_lt_coe_lt (hA : Adapted 𝓕 A)
+/-- For a measurable set `J ⊆ ι × Ω` and a measurable function `f` on `ι × Ω`, the integral of `f`
+against the Stieltjes measure of the path of `A` on the section `{s | (s, ω) ∈ J}` of `J` depends
+measurably on `ω`. For example, `J` can be the stochastic interval `{(s, ω) | ⊥ < s < τ ω}` of a
+stopping time `τ`, or `(⊥, T] × Ω`. -/
+lemma measurable_setLIntegral_stieltjesMeasureOfMono (hA : Adapted 𝓕 A)
     (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
-    (hτ : IsStoppingTime 𝓕 τ) {f : ι × Ω → ℝ≥0∞} (hf : Measurable f) :
-    Measurable fun ω ↦ ∫⁻ s in {s | ⊥ < s ∧ (s : WithTop ι) < τ ω}, f (s, ω)
-      ∂(stieltjesMeasureOfMono (A · ω)) := by
-  have hJ := hτ.measurableSet_setOf_bot_lt_coe_lt
-  have h_eq (ω : Ω) : ∫⁻ s in {s | ⊥ < s ∧ (s : WithTop ι) < τ ω}, f (s, ω)
-      ∂(stieltjesMeasureOfMono (A · ω)) =
-      ∫⁻ s, {p : ι × Ω | ⊥ < p.1 ∧ (p.1 : WithTop ι) < τ p.2}.indicator f (s, ω)
-        ∂(StieltjesFunction.kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) := by
-    have hJω : MeasurableSet {s : ι | ⊥ < s ∧ (s : WithTop ι) < τ ω} :=
-      measurable_prodMk_right hJ
-    rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono, ← lintegral_indicator hJω]
+    {J : Set (ι × Ω)} (hJ : MeasurableSet J) {f : ι × Ω → ℝ≥0∞} (hf : Measurable f) :
+    Measurable fun ω ↦ ∫⁻ s in {s | (s, ω) ∈ J}, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) := by
+  have h_eq (ω : Ω) : ∫⁻ s in {s | (s, ω) ∈ J}, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) =
+      ∫⁻ s, J.indicator f (s, ω) ∂(StieltjesFunction.kernelOfRightContAdaptedMono A ω) := by
+    have hJω : MeasurableSet {s | (s, ω) ∈ J} := measurable_prodMk_right hJ
+    rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono,
+      ← lintegral_indicator hJω]
     rfl
   simp_rw [h_eq]
   exact Measurable.lintegral_kernel_prod_right'
-    (f := fun p : Ω × ι ↦ {p : ι × Ω | ⊥ < p.1 ∧ (p.1 : WithTop ι) < τ p.2}.indicator f
-      (p.2, p.1)) ((hf.indicator hJ).comp measurable_swap)
-
-/-- For a measurable function `f` on `ι × Ω`, the integral `∫_{(⊥, T]} f(s, ω) dA_s(ω)` depends
-measurably on `ω`. -/
-lemma measurable_setLIntegral_Ioc_bot (hA : Adapted 𝓕 A)
-    (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
-    {f : ι × Ω → ℝ≥0∞} (hf : Measurable f) (T : ι) :
-    Measurable fun ω ↦ ∫⁻ s in Ioc ⊥ T, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) := by
-  have hJ : MeasurableSet (Ioc ⊥ T ×ˢ (univ : Set Ω)) := measurableSet_Ioc.prod MeasurableSet.univ
-  have h_eq (ω : Ω) : ∫⁻ s in Ioc ⊥ T, f (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) =
-      ∫⁻ s, (Ioc ⊥ T ×ˢ (univ : Set Ω)).indicator f (s, ω)
-        ∂(StieltjesFunction.kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) := by
-    rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono, ← lintegral_indicator measurableSet_Ioc]
-    congr 1
-    ext s
-    by_cases hs : s ∈ Ioc ⊥ T <;> simp [hs, indicator]
-  simp_rw [h_eq]
-  exact Measurable.lintegral_kernel_prod_right'
-    (f := fun p : Ω × ι ↦ (Ioc ⊥ T ×ˢ (univ : Set Ω)).indicator f (p.2, p.1))
-    ((hf.indicator hJ).comp measurable_swap)
+    (f := fun p : Ω × ι ↦ J.indicator f (p.2, p.1)) ((hf.indicator hJ).comp measurable_swap)
 
 end Measurability
 
@@ -177,8 +153,8 @@ theorem HasFiniteVariation.stochIntegral_ae_eq_stieltjesIntegralProcess [IsFinit
         ∫⁻ s in {s | ⊥ < s ∧ (s : WithTop ι) < controlTime A V k ω}, ‖W n s ω - V s ω‖ₑ ^ 2
           ∂(stieltjesMeasureOfMono (A · ω)) :=
       (measurable_leftValue (fun _ ↦ hA.adapted.measurable) hA.isRightContinuous hτ).mul
-        (measurable_lintegral_setOf_bot_lt_coe_lt hA.adapted hA.isRightContinuous hA.monotone hτ
-          (f := fun p ↦ ‖W n p.1 p.2 - V p.1 p.2‖ₑ ^ 2)
+        (measurable_setLIntegral_stieltjesMeasureOfMono hA.adapted hA.isRightContinuous hA.monotone
+          hτ.measurableSet_setOf_bot_lt_coe_lt (f := fun p ↦ ‖W n p.1 p.2 - V p.1 p.2‖ₑ ^ 2)
           (((((W n).isStronglyPredictable.mono 𝓕.predictable_le_prod).sub
             (hV.mono 𝓕.predictable_le_prod)).eNorm).pow_const 2))
     obtain ⟨C, hC, hWC⟩ := hW.exists_controlNormSq_le k

@@ -403,7 +403,7 @@ lemma liminf_controlNormSq_le [SFinite P] (hA : Adapted 𝓕 A)
     (hV : StronglyMeasurable (uncurry V))
     (h : Tendsto (fun n ↦ controlNormSq P A τ (fun t ω ↦ W n t ω - V t ω)) atTop (𝓝 0)) :
     liminf (fun n ↦ controlNormSq P A τ (W n)) atTop ≤ controlNormSq P A τ V := by
-  set ν := controlMeasure P A hA hA_rc hA_mono τ
+  set ν := controlMeasure P A τ
   have h_eq {U : ι → Ω → E} (hU : StronglyMeasurable (uncurry U)) :
       controlNormSq P A τ U = eLpNorm (uncurry U) 2 ν ^ 2 := by
     rw [eLpNorm_two_sq hU.aestronglyMeasurable,
@@ -556,7 +556,7 @@ theorem exists_subseq_tendstoUniformlyOn_stochIntegral [IsFiniteMeasure P]
     ‖stochIntegral B (V' n) X 𝓕 P t ω - stochIntegral B V X 𝓕 P t ω‖ₑ ^ 2 ∂P
   -- the stochastic integrals converge in the control seminorms
   have hE (k : ℕ) : Tendsto (E' k) atTop (𝓝 0) := by
-    set ν := controlMeasure P A hA.adapted hA.isRightContinuous hA.monotone (σ k)
+    set ν := controlMeasure P A (σ k)
     have h_meas (n : ℕ) : Measurable fun p : ι × Ω ↦ ‖V' n p.1 p.2 - V p.1 p.2‖ₑ ^ 2 :=
       ((((hV' n).mono 𝓕.predictable_le_prod).sub
         (hV_pred.mono 𝓕.predictable_le_prod)).eNorm).pow_const 2

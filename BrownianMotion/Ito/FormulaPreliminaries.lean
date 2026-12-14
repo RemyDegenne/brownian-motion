@@ -14,11 +14,10 @@ public import Mathlib.Analysis.Calculus.FDeriv.Symmetric
 # Preliminaries for Itô's formula
 
 The second-order Taylor remainder `f b - f a - Df a (b - a) - D²f a (b - a, b - a) / 2` of a
-function of class `C²` is `o(‖b - a‖²)`, uniformly on compact sets
-(`ContDiff.exists_abs_taylor_remainder_le` in dimension one,
-`ContDiff.exists_norm_taylor_remainder_le` in a normed space), and is a continuous function of
-`(a, b)`. For a semimartingale `Y` and a continuous function `g`, the process `g (Y₋)` belongs to
-`L(Y)`, and its integral is the integral with respect to control processes
+function of class `C²` on a normed space is `o(‖b - a‖²)`, uniformly on compact sets
+(`ContDiff.exists_norm_taylor_remainder_le`), and is a continuous function of `(a, b)`. For a
+semimartingale `Y` and a continuous function `g`, the process `g (Y₋)` belongs to `L(Y)`, and its
+integral is the integral with respect to control processes
 (`IsSemimartingale.semimartIntegral_comp_leftLimProcess`).
 
 These are the common ingredients of the proofs of Itô's formula
@@ -27,8 +26,8 @@ cases).
 
 ## Main statements
 
-* `ContDiff.exists_abs_taylor_remainder_le`, `ContDiff.exists_norm_taylor_remainder_le`: the Taylor
-  remainder is `o(‖b - a‖²)`, uniformly on compact sets.
+* `ContDiff.exists_norm_taylor_remainder_le`: the Taylor remainder is `o(‖b - a‖²)`, uniformly on
+  compact sets.
 * `IsSemimartingale.semimartIntegral_comp_leftLimProcess`: `g (Y₋) ∈ L(Y)` for continuous `g`.
 -/
 
@@ -36,90 +35,6 @@ cases).
 
 open MeasureTheory Filter Finset Function
 open scoped ENNReal Topology
-
-section Taylor
-
-variable {f : ℝ → ℝ}
-
--- TODO: unused
-/-- **Second-order Taylor estimate, uniformly on compact sets**: for a function `f` of class `C²`
-and a compact set `K`, the remainder `f b - f a - f' a (b - a) - f'' a (b - a)² / 2` is at most
-`ε (b - a)²` for `a ∈ K` and `b` close enough to `a`, uniformly in `a`. -/
-lemma ContDiff.exists_abs_taylor_remainder_le (hf : ContDiff ℝ 2 f) {K : Set ℝ}
-    (hK : IsCompact K) {ε : ℝ} (hε : 0 < ε) :
-    ∃ δ > 0, ∀ a ∈ K, ∀ b, |b - a| ≤ δ →
-      |f b - f a - deriv f a * (b - a) - deriv (deriv f) a / 2 * (b - a) ^ 2|
-        ≤ ε * (b - a) ^ 2 := by
-  have hf1 : Differentiable ℝ f := hf.differentiable (by norm_num)
-  have hf' : ContDiff ℝ 1 (deriv f) := (contDiff_succ_iff_deriv (n := 1)).1 hf |>.2.2
-  have hf1' : Differentiable ℝ (deriv f) := hf'.differentiable (by norm_num)
-  have hf2 : Continuous (deriv (deriv f)) := hf'.continuous_deriv le_rfl
-  -- uniform continuity of `f''` around `K`
-  obtain ⟨δ, hδ, hδU⟩ := Metric.mem_uniformity_dist.1
-    (hK.uniformContinuousAt_of_continuousAt (deriv (deriv f)) (fun a _ ↦ hf2.continuousAt)
-      (Metric.dist_mem_uniformity hε))
-  refine ⟨δ / 2, half_pos hδ, fun a ha b hab ↦ ?_⟩
-  have h2 (c : ℝ) (hc : c ∈ Set.uIcc a b) : ‖deriv (deriv f) c - deriv (deriv f) a‖ ≤ ε := by
-    have hac : Dist.dist a c < δ := by
-      rw [Real.dist_eq, abs_sub_comm]
-      exact (Set.abs_sub_left_of_mem_uIcc hc).trans_lt (hab.trans_lt (half_lt_self hδ))
-    rw [Real.norm_eq_abs, abs_sub_comm, ← Real.dist_eq]
-    exact (hδU hac ha).le
-  -- the first derivative of the remainder
-  set g₁ : ℝ → ℝ := fun y ↦ deriv f y - deriv f a - deriv (deriv f) a * (y - a)
-  have hg₁ (y : ℝ) : HasDerivAt g₁ (deriv (deriv f) y - deriv (deriv f) a) y := by
-    have := ((hf1' y).hasDerivAt.sub_const (deriv f a)).sub
-      (((hasDerivAt_id' y).sub_const a).const_mul (deriv (deriv f) a))
-    convert this using 1
-    ring
-  have hg₁_le (y : ℝ) (hy : y ∈ Set.uIcc a b) : ‖g₁ y‖ ≤ ε * |b - a| := by
-    have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
-      (fun x _ ↦ (hg₁ x).hasDerivWithinAt) (fun x hx ↦ h2 x hx) (convex_uIcc a b)
-      Set.left_mem_uIcc hy
-    have hg₁a : g₁ a = 0 := by simp [g₁]
-    rw [hg₁a, sub_zero, Real.norm_eq_abs] at h
-    exact h.trans (mul_le_mul_of_nonneg_left (Set.abs_sub_left_of_mem_uIcc hy) hε.le)
-  -- the remainder
-  set g : ℝ → ℝ := fun y ↦ f y - f a - deriv f a * (y - a) - deriv (deriv f) a / 2 * (y - a) ^ 2
-  have hg (y : ℝ) : HasDerivAt g (g₁ y) y := by
-    have := (((hf1 y).hasDerivAt.sub_const (f a)).sub
-      (((hasDerivAt_id' y).sub_const a).const_mul (deriv f a))).sub
-      ((((hasDerivAt_id' y).sub_const a).pow 2).const_mul (deriv (deriv f) a / 2))
-    convert this using 1
-    simp only [g₁]
-    ring
-  have h := Convex.norm_image_sub_le_of_norm_hasDerivWithin_le
-    (fun x _ ↦ (hg x).hasDerivWithinAt) hg₁_le (convex_uIcc a b) Set.left_mem_uIcc
-    Set.right_mem_uIcc
-  have hga : g a = 0 := by simp [g]
-  rw [hga, sub_zero, Real.norm_eq_abs, Real.norm_eq_abs, mul_assoc, ← sq, sq_abs] at h
-  exact h
-
--- TODO: unused
-/-- The second-order Taylor remainder of a function of class `C²` is continuous. -/
-lemma ContDiff.continuous_taylorRemainder (hf : ContDiff ℝ 2 f) :
-    Continuous fun p : ℝ × ℝ ↦
-      f p.2 - f p.1 - deriv f p.1 * (p.2 - p.1) - deriv (deriv f) p.1 / 2 * (p.2 - p.1) ^ 2 := by
-  have hf0 : Continuous f := hf.continuous
-  have hf1 : Continuous (deriv f) := hf.continuous_deriv (by norm_num)
-  have hf2 : Continuous (deriv (deriv f)) :=
-    ((contDiff_succ_iff_deriv (n := 1)).1 hf).2.2.continuous_deriv le_rfl
-  fun_prop
-
--- TODO: unused
-/-- The second-order Taylor remainder `r a b` of a function of class `C²` is `o(‖b - a‖²)`,
-uniformly on compact sets. -/
-lemma ContDiff.norm_taylorRemainder_le (hf : ContDiff ℝ 2 f) (K : Set ℝ) (hK : IsCompact K)
-    (ε : ℝ) (hε : 0 < ε) :
-    ∃ δ > 0, ∀ a ∈ K, ∀ b ∈ K, ‖b - a‖ ≤ δ →
-      ‖f b - f a - deriv f a * (b - a) - deriv (deriv f) a / 2 * (b - a) ^ 2‖
-        ≤ ε * ‖b - a‖ ^ 2 := by
-  obtain ⟨δ, hδ, h⟩ := hf.exists_abs_taylor_remainder_le hK hε
-  refine ⟨δ, hδ, fun a ha b _ hab ↦ ?_⟩
-  simp only [Real.norm_eq_abs, sq_abs] at hab ⊢
-  exact h a ha b hab
-
-end Taylor
 
 section TaylorNormed
 

@@ -41,14 +41,6 @@ lemma Dense.exists_gt_of_not_isMax {α : Type*} [LinearOrder α] [TopologicalSpa
     ∃ b ∈ s, a < b :=
   hs.exists_mem_open isOpen_Ioi (not_isMax_iff.1 ha)
 
-/-- A dense set contains points in `Ioo a b` for `a < b`, if `a` is not isolated on the right.
-Version of `Dense.exists_between` for an order which may not be densely ordered. -/
-lemma Dense.exists_between_of_nhdsGT_neBot {α : Type*} [LinearOrder α] [TopologicalSpace α]
-    [OrderClosedTopology α]
-    {s : Set α} (hs : Dense s) {a b : α} [(𝓝[>] a).NeBot] (hab : a < b) :
-    ∃ c ∈ s, a < c ∧ c < b :=
-  hs.exists_mem_open isOpen_Ioo (Filter.nonempty_of_mem (Ioo_mem_nhdsGT hab))
-
 /-- A maximal element is isolated on the right. -/
 lemma IsMax.nhdsGT_eq_bot {α : Type*} [Preorder α] [TopologicalSpace α] {a : α} (ha : IsMax a) :
     𝓝[>] a = ⊥ :=
@@ -419,7 +411,7 @@ lemma measurableSet_regularitySetRight [𝓕.IsRightContinuous] (hR : Antitone R
   rw [regularitySetRight_eq_biUnion_lt hR hs]
   swap
   · intro u hu
-    obtain ⟨z, hz1, hz2, hz3⟩ := hTd.exists_between_of_nhdsGT_neBot hu
+    obtain ⟨z, hz1, ⟨hz2, hz3⟩, -⟩ := hTd.exists_mem_of_mem_nhdsGT (Ioo_mem_nhdsGT hu)
     exact ⟨z, hz1, hz2, hz3.le⟩
   refine MeasurableSet.biUnion (hT.mono Set.inter_subset_left) fun t ht ↦ ?_
   exact 𝓕.mono ht.2.2 _ (hRm t)
@@ -1438,23 +1430,6 @@ lemma exists_seq_tendsto_rightContModifReal (hX : IsQuasimartingale 𝓕 X μ) {
       ∀ᵐ ω ∂μ, Tendsto (fun n ↦ X (w n) ω) atTop (𝓝 (rightContModifReal X t ω)) :=
   exists_seq_tendsto_rightContModifOf hX.ae_mem_regularitySetRight_regularityTimes
     isRegularityFamily_regularitySet htu
-
-/-- The right-continuous modification of a martingale with respect to a right-continuous
-filtration is a modification. -/
-theorem _root_.MeasureTheory.Martingale.rightContModifReal_ae_eq [𝓕.IsRightContinuous]
-    (hX : Martingale X 𝓕 μ) (t : ι) :
-    rightContModifReal X t =ᵐ[μ] X t :=
-  hX.rightContModifOf_ae_eq hX.isQuasimartingale.ae_mem_regularitySetRight_regularityTimes
-    isRegularityFamily_regularitySet
-    (measurableSet_regularitySet hX.isQuasimartingale countable_regularityTimes) t
-
-/-- The càdlàg modification of a martingale with respect to a right-continuous filtration is a
-modification. -/
-theorem _root_.MeasureTheory.Martingale.cadlagModifReal_ae_eq [𝓕.IsRightContinuous]
-    (hX : Martingale X 𝓕 μ) (t : ι) :
-    cadlagModifReal X t =ᵐ[μ] X t :=
-  cadlagModifReal_ae_eq_of_rightContModifReal_ae_eq hX.isQuasimartingale
-    (hX.rightContModifReal_ae_eq t)
 
 /-- The right-continuous modification of a submartingale with respect to a right-continuous
 filtration is a modification at the times where the expectation is right-continuous. -/

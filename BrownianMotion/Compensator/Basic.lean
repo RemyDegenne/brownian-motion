@@ -251,9 +251,7 @@ lemma HasIntegrableVariation.hasIntegrableSup_of_le_variationProcess
   refine ⟨((hB t).mono (𝓕.le t)).aestronglyMeasurable, ?_⟩
   refine (lintegral_mono fun ω ↦ ?_).trans_lt hA.lintegral_eVariationOn_lt_top
   rw [Real.eNorm_of_nonneg (hB_nonneg t ω)]
-  refine (ENNReal.ofReal_le_ofReal (hBA t ω)).trans ?_
-  rw [variationProcess_eq_toReal_eVariationOn_Icc _ bot_le]
-  exact ENNReal.ofReal_toReal_le.trans (eVariationOn.mono _ (subset_univ _))
+  exact (ENNReal.ofReal_le_ofReal (hBA t ω)).trans (ofReal_variationProcess_le_eVariationOn t ω)
 
 /-- The positive variation process of a process with locally integrable variation has locally
 integrable supremum. -/
@@ -261,9 +259,8 @@ lemma HasLocallyIntegrableVariation.hasLocallyIntegrableSup_posVariationProcess
     (hA_int : HasLocallyIntegrableVariation A 𝓕 P) (hA : StronglyAdapted 𝓕 A)
     (hA_fv : HasFiniteVariation A) :
     HasLocallyIntegrableSup (posVariationProcess A) 𝓕 P := by
-  obtain ⟨τ, hτ, h⟩ := hA_int
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h ⊢
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hA_int
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   rw [← posVariationProcess_stopIndicator]
   have hZ : StronglyAdapted 𝓕 (stopIndicator (τ n) A) :=
     stronglyAdapted_stopIndicator hA hA_fv.isRightContinuous (hτ.isStoppingTime n)
@@ -280,9 +277,8 @@ lemma HasLocallyIntegrableVariation.hasLocallyIntegrableSup_negVariationProcess
     (hA_int : HasLocallyIntegrableVariation A 𝓕 P) (hA : StronglyAdapted 𝓕 A)
     (hA_fv : HasFiniteVariation A) :
     HasLocallyIntegrableSup (negVariationProcess A) 𝓕 P := by
-  obtain ⟨τ, hτ, h⟩ := hA_int
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h ⊢
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hA_int
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   rw [← negVariationProcess_stopIndicator]
   have hZ : StronglyAdapted 𝓕 (stopIndicator (τ n) A) :=
     stronglyAdapted_stopIndicator hA hA_fv.isRightContinuous (hτ.isStoppingTime n)
@@ -308,20 +304,6 @@ lemma isLocalSubmartingale_of_monotone [IsFiniteMeasure P] (hB : StronglyAdapted
     fun Z ⟨⟨⟨hZ, hZ_rc⟩, hZ_mono⟩, hZ_int⟩ ↦ ⟨submartingale_of_monotone hZ hZ_mono
       (hZ_int.integrable fun t ↦ ((hZ t).mono (𝓕.le t)).aestronglyMeasurable),
       fun ω ↦ (hasFiniteVariation_of_monotone hZ_rc hZ_mono).isCadlag ω⟩
-
-omit [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] in
-/-- A monotone real path vanishing at `⊥` has total variation at most its supremum. -/
-lemma eVariationOn_univ_le_iSup_enorm_of_monotone {f : ι → ℝ} (hf : Monotone f) (hf0 : f ⊥ = 0) :
-    eVariationOn f univ ≤ ⨆ t, ‖f t‖ₑ := by
-  rw [eVariationOn.eq_biSup_inter_Icc]
-  refine iSup₂_le fun p _ ↦ ?_
-  rw [(hf.monotoneOn univ).eVariationOn_eq (mem_univ _) (mem_univ _)]
-  have h1 := hf (bot_le (a := p.1))
-  have h2 := hf (bot_le (a := p.2))
-  rw [hf0] at h1 h2
-  refine le_iSup_of_le p.2 ?_
-  rw [Real.eNorm_of_nonneg h2]
-  exact ENNReal.ofReal_le_ofReal (by linarith)
 
 /-- An adapted right-continuous process with monotone paths, vanishing at `⊥`, with locally
 integrable supremum has locally integrable variation. -/

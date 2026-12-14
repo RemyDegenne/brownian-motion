@@ -28,6 +28,8 @@ pathwise by `t ↦ ∫_{(⊥, t]} B (V s ω) (d(A · ω) s)`.
 * `MeasureTheory.StronglyMeasurable.integral_vectorMeasure_prod_left`: the integral of a jointly
   strongly measurable function against a measurable family of vector measures depends measurably
   on the parameter.
+* `ProbabilityTheory.HasFiniteVariation.stronglyMeasurable_stieltjesMeasureIic_apply`: the mass
+  that the Stieltjes measure of a path gives to a measurable set depends measurably on `ω`.
 * `ProbabilityTheory.stronglyAdapted_stieltjesIntegralProcess`: the integral process is adapted.
 * `ProbabilityTheory.hasFiniteVariation_stieltjesIntegralProcess`: the integral process has finite
   variation, and `eVariationOn_stieltjesIntegralProcess_Icc_le` bounds its variation.
@@ -38,6 +40,10 @@ pathwise by `t ↦ ∫_{(⊥, t]} B (V s ω) (d(A · ω) s)`.
   same as restricting the integrand to the stochastic interval `{(t, ω) | t ≤ τ ω}`.
 * `MeasureTheory.IsStronglyProgressive.stieltjesIntegrable`: a progressively measurable process
   with paths bounded on each `Iic t` is integrable against any process with finite variation.
+* `ProbabilityTheory.eVariationOn_stieltjesIntegralProcess_le`,
+  `HasLocallyIntegrableVariation.hasLocallyIntegrableVariation_stieltjesIntegralProcess`:
+  the integral of a process bounded by `1` has variation at most `‖B‖` times that of the
+  integrator, hence (locally) integrable variation when the integrator has.
 * `ProbabilityTheory.stieltjesIntegralProcess_assoc`: associativity of the integral.
 * Linearity in `V`, `A` and `B`, and dominated convergence
   (`tendstoUniformlyOn_stieltjesIntegralProcess_of_dominated_convergence`).
@@ -352,6 +358,42 @@ lemma _root_.MeasureTheory.IsStronglyProgressive.stieltjesIntegrable (hA : HasFi
   simp only [mem_Ioi, not_lt] at hx
   exact hC x hx
 
+omit [NormedSpace ℝ F] in
+/-- For a process `A` with finite variation whose values up to `T` are strongly measurable for a
+σ-algebra `m` on `Ω`, the mass that the Stieltjes measure of the path on `Iic T` gives to a
+measurable set depends `m`-measurably on `ω`. -/
+lemma HasFiniteVariation.stronglyMeasurable_stieltjesMeasureIic_apply {m : MeasurableSpace Ω}
+    (hA_fv : HasFiniteVariation A) (T : ι) (hA : ∀ u ≤ T, StronglyMeasurable[m] (A u))
+    {s : Set ι} (hs : MeasurableSet s) :
+    StronglyMeasurable[m] fun ω ↦ stieltjesMeasureIic (A · ω) T s := by
+  have hf (ω : Ω) := hA_fv.locallyBoundedVariationOn ω
+  have hf_rc (ω : Ω) := hA_fv.isRightContinuous ω
+  have h_univ : (fun ω ↦ stieltjesMeasureIic (A · ω) T univ) = fun ω ↦ A T ω - A ⊥ ω := by
+    ext ω
+    rw [← restrict_Ioc_bot_stieltjesMeasureIic (hf ω) (hf_rc ω),
+      restrict_apply _ measurableSet_Ioc MeasurableSet.univ, univ_inter,
+      stieltjesMeasureIic_Ioc (hf ω) (hf_rc ω) bot_le, min_self, min_eq_left bot_le]
+  induction s, hs using MeasurableSpace.induction_on_inter
+    (BorelSpace.measurable_eq.trans (borel_eq_generateFrom_Ioc ι)) (isPiSystem_Ioc id id) with
+  | empty => simp [stronglyMeasurable_const]
+  | basic s hs =>
+    obtain ⟨l, u, hlu, rfl⟩ := hs
+    have : (fun ω ↦ stieltjesMeasureIic (A · ω) T (Ioc l u)) =
+        fun ω ↦ A (min u T) ω - A (min l T) ω :=
+      funext fun ω ↦ stieltjesMeasureIic_Ioc (hf ω) (hf_rc ω) hlu.le
+    rw [this]
+    exact (hA _ (min_le_right _ _)).sub (hA _ (min_le_right _ _))
+  | compl s hs ih =>
+    simp_rw [of_compl hs]
+    rw [show (fun ω ↦ stieltjesMeasureIic (A · ω) T univ - stieltjesMeasureIic (A · ω) T s) =
+      (fun ω ↦ stieltjesMeasureIic (A · ω) T univ) - fun ω ↦ stieltjesMeasureIic (A · ω) T s
+      from rfl, h_univ]
+    exact ((hA T le_rfl).sub (hA ⊥ bot_le)).sub ih
+  | iUnion s hsd hsm ih =>
+    refine stronglyMeasurable_of_tendsto atTop (fun n ↦ ?_) (tendsto_pi_nhds.2 fun ω ↦
+      (hasSum_of_disjoint_iUnion hsm hsd).tendsto_sum_nat)
+    exact Finset.stronglyMeasurable_fun_sum _ fun i _ ↦ ih i
+
 /-- The Stieltjes integral of a progressively measurable process against an adapted process with
 finite variation is adapted. No separability is assumed on the space `E` of the integrand. -/
 theorem stronglyAdapted_stieltjesIntegralProcess (hA_adapt : StronglyAdapted 𝓕 A)
@@ -361,35 +403,10 @@ theorem stronglyAdapted_stieltjesIntegralProcess (hA_adapt : StronglyAdapted �
   have hf (ω : Ω) := hA.locallyBoundedVariationOn ω
   have hf_rc (ω : Ω) := hA.isRightContinuous ω
   -- the measures `d(A · ω)` on `Iic t` depend measurably on `ω`
-  have hμ : ∀ s, MeasurableSet s →
-      StronglyMeasurable[𝓕 t] fun ω ↦ stieltjesMeasureIic (A · ω) t s := by
-    have h_univ : (fun ω ↦ stieltjesMeasureIic (A · ω) t univ) = fun ω ↦ A t ω - A ⊥ ω := by
-      ext ω
-      rw [← restrict_Ioc_bot_stieltjesMeasureIic (hf ω) (hf_rc ω),
-        restrict_apply _ measurableSet_Ioc MeasurableSet.univ, univ_inter,
-        stieltjesMeasureIic_Ioc (hf ω) (hf_rc ω) bot_le, min_self, min_eq_left bot_le]
-    intro s hs
-    induction s, hs using MeasurableSpace.induction_on_inter
-      (BorelSpace.measurable_eq.trans (borel_eq_generateFrom_Ioc ι)) (isPiSystem_Ioc id id) with
-    | empty => simp [stronglyMeasurable_const]
-    | basic s hs =>
-      obtain ⟨l, u, hlu, rfl⟩ := hs
-      have : (fun ω ↦ stieltjesMeasureIic (A · ω) t (Ioc l u)) =
-          fun ω ↦ A (min u t) ω - A (min l t) ω :=
-        funext fun ω ↦ stieltjesMeasureIic_Ioc (hf ω) (hf_rc ω) hlu.le
-      rw [this]
-      exact ((hA_adapt _).mono (𝓕.mono (min_le_right _ _))).sub
-        ((hA_adapt _).mono (𝓕.mono (min_le_right _ _)))
-    | compl s hs ih =>
-      simp_rw [of_compl hs]
-      rw [show (fun ω ↦ stieltjesMeasureIic (A · ω) t univ - stieltjesMeasureIic (A · ω) t s) =
-        (fun ω ↦ stieltjesMeasureIic (A · ω) t univ) - fun ω ↦ stieltjesMeasureIic (A · ω) t s
-        from rfl, h_univ]
-      exact ((hA_adapt t).sub ((hA_adapt ⊥).mono (𝓕.mono bot_le))).sub ih
-    | iUnion s hsd hsm ih =>
-      refine stronglyMeasurable_of_tendsto atTop (fun n ↦ ?_) (tendsto_pi_nhds.2 fun ω ↦
-        (hasSum_of_disjoint_iUnion hsm hsd).tendsto_sum_nat)
-      exact Finset.stronglyMeasurable_fun_sum _ fun i _ ↦ ih i
+  have hμ (s : Set ι) (hs : MeasurableSet s) :
+      StronglyMeasurable[𝓕 t] fun ω ↦ stieltjesMeasureIic (A · ω) t s :=
+    hA.stronglyMeasurable_stieltjesMeasureIic_apply t
+      (fun u hu ↦ (hA_adapt u).mono (𝓕.mono hu)) hs
   -- the integrand, extended to `ι × Ω`
   let W' : ι × Ω → E := fun p ↦ V (min p.1 t) p.2
   have hW' : StronglyMeasurable[(inferInstance : MeasurableSpace ι).prod (𝓕 t)] W' := by
@@ -515,6 +532,91 @@ lemma stieltjesIntegralProcess_indicator_le (τ : Ω → WithTop ι) :
     · rw [stopIndicator_apply_of_eq_coe h ha, stieltjesIntegralProcess_apply]
 
 end Stopping
+
+section VariationBound
+
+/-! ### Integrals of processes bounded by `1` -/
+
+variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
+  [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
+  [NormedAddCommGroup G] [NormedSpace ℝ G]
+  {B : E →L[ℝ] F →L[ℝ] G} {V : ι → Ω → E} {A : ι → Ω → F}
+
+omit [OrderBot ι] [NormedSpace ℝ E] [NormedSpace ℝ F] in
+/-- A process `V` with strongly measurable paths bounded by `1` is integrable against any
+process. -/
+lemma stieltjesIntegrable_of_norm_le_one (hV : ∀ ω, StronglyMeasurable (V · ω))
+    (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) :
+    StieltjesIntegrable V A :=
+  fun ω _ ↦ (integrable_const (1 : ℝ)).mono' (hV ω).aestronglyMeasurable
+    (ae_of_all _ fun s ↦ hV_le s ω)
+
+/-- The total variation of a path of the integral of a process bounded by `1` is at most `‖B‖ₑ`
+times the total variation of the path of the integrator. -/
+lemma eVariationOn_stieltjesIntegralProcess_le (hA : HasFiniteVariation A)
+    (hV : ∀ ω, StronglyMeasurable (V · ω)) (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) (ω : Ω) :
+    eVariationOn (stieltjesIntegralProcess B V A · ω) univ ≤ ‖B‖ₑ * eVariationOn (A · ω) univ := by
+  rw [eVariationOn.eq_biSup_inter_Icc]
+  refine iSup₂_le fun p hp ↦ ?_
+  rw [univ_inter]
+  refine (eVariationOn_stieltjesIntegralProcess_Icc_le hA
+    (stieltjesIntegrable_of_norm_le_one hV hV_le) ω p.1 p.2).trans ?_
+  gcongr
+  calc ∫⁻ x in Ioc p.1 p.2, ‖V x ω‖ₑ ∂(stieltjesMeasureIic (A · ω) p.2).variation
+      ≤ ∫⁻ _ in Ioc p.1 p.2, 1 ∂(stieltjesMeasureIic (A · ω) p.2).variation :=
+        lintegral_mono fun x ↦ by simpa [← ofReal_norm] using hV_le x ω
+    _ = (stieltjesMeasureIic (A · ω) p.2).variation (Ioc p.1 p.2) := setLIntegral_one _
+    _ = eVariationOn (A · ω) (Icc (min p.1 p.2) (min p.2 p.2)) :=
+        variation_stieltjesMeasureIic_Ioc (hA.locallyBoundedVariationOn ω)
+          (hA.isRightContinuous ω) hp.2.2
+    _ ≤ eVariationOn (A · ω) univ := eVariationOn.mono _ (subset_univ _)
+
+/-- The Stieltjes integral of a process bounded by `1` is bounded by `‖B‖ₑ` times the total
+variation of the integrator. -/
+lemma HasFiniteVariation.enorm_stieltjesIntegral_le (hA : HasFiniteVariation A)
+    (hV : ∀ ω, StronglyMeasurable (V · ω)) (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) (ω : Ω) (t : ι) :
+    ‖stieltjesIntegral B (V · ω) (A · ω) t‖ₑ ≤ ‖B‖ₑ * eVariationOn (A · ω) univ := by
+  have h := eVariationOn.edist_le (fun s ↦ stieltjesIntegralProcess B V A s ω) (mem_univ t)
+    (mem_univ ⊥)
+  simp only [stieltjesIntegralProcess_bot, Pi.zero_apply, edist_zero_right] at h
+  exact h.trans (eVariationOn_stieltjesIntegralProcess_le hA hV hV_le ω)
+
+/-- The integral of a process bounded by `1` against a process with locally integrable variation
+has locally integrable variation. -/
+lemma HasLocallyIntegrableVariation.hasLocallyIntegrableVariation_stieltjesIntegralProcess
+    (hA_int : HasLocallyIntegrableVariation A 𝓕 P) (hA : HasFiniteVariation A)
+    (hV : ∀ ω, StronglyMeasurable (V · ω)) (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) :
+    HasLocallyIntegrableVariation (stieltjesIntegralProcess B V A) 𝓕 P := by
+  obtain ⟨σ, hσ, h⟩ := locally_iff_stopIndicator.1 hA_int
+  refine locally_iff_stopIndicator.2 ⟨σ, hσ, fun n ↦ ?_⟩
+  rw [stopIndicator_stieltjesIntegralProcess hA]
+  refine ⟨hasFiniteVariation_stieltjesIntegralProcess (h n).1
+    (stieltjesIntegrable_of_norm_le_one hV hV_le), ?_⟩
+  calc ∫⁻ ω, eVariationOn (stieltjesIntegralProcess B V (stopIndicator (σ n) A) · ω) univ ∂P
+      ≤ ∫⁻ ω, ‖B‖ₑ * eVariationOn (stopIndicator (σ n) A · ω) univ ∂P :=
+        lintegral_mono fun ω ↦ eVariationOn_stieltjesIntegralProcess_le (h n).1 hV hV_le ω
+    _ = ‖B‖ₑ * ∫⁻ ω, eVariationOn (stopIndicator (σ n) A · ω) univ ∂P :=
+        lintegral_const_mul' _ _ (by simp)
+    _ < ∞ := ENNReal.mul_lt_top (by simp) (h n).2
+
+/-- The integral of a process bounded by `1` against a process with integrable variation has
+integrable variation. -/
+lemma HasIntegrableVariation.hasIntegrableVariation_stieltjesIntegralProcess
+    (hA_iv : HasIntegrableVariation A P) (hV : ∀ ω, StronglyMeasurable (V · ω))
+    (hV_le : ∀ t ω, ‖V t ω‖ ≤ 1) :
+    HasIntegrableVariation (stieltjesIntegralProcess B V A) P := by
+  refine ⟨hasFiniteVariation_stieltjesIntegralProcess hA_iv.1
+    (stieltjesIntegrable_of_norm_le_one hV hV_le), ?_⟩
+  calc ∫⁻ ω, eVariationOn (stieltjesIntegralProcess B V A · ω) univ ∂P
+      ≤ ∫⁻ ω, ‖B‖ₑ * eVariationOn (A · ω) univ ∂P :=
+        lintegral_mono fun ω ↦ eVariationOn_stieltjesIntegralProcess_le hA_iv.1 hV hV_le ω
+    _ = ‖B‖ₑ * ∫⁻ ω, eVariationOn (A · ω) univ ∂P := lintegral_const_mul' _ _ (by simp)
+    _ < ∞ := ENNReal.mul_lt_top (by simp) hA_iv.2
+
+end VariationBound
 
 section Jump
 

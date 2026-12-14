@@ -1,9 +1,11 @@
 module
 
+public import Mathlib.Basic.Countable.Defs
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Set.Finite.Lattice
 public import Mathlib.Order.CompletePartialOrder
 public import Mathlib.Order.ConditionallyCompletePartialOrder.Indexed
+public import Mathlib.Order.Interval.Finset.Basic
 
 import Mathlib.Order.ConditionallyCompleteLattice.Finset
 
@@ -59,3 +61,10 @@ lemma Set.Finite.lt_iInf_iff {α ι : Type*} [CompleteLinearOrder α]
     a < ⨅ i ∈ s, f i ↔ ∀ x ∈ s, a < f x := by
   rw [Set.Finite.lt_ciInf_iff hs]
   simpa
+
+/-- A linear order in which all the intervals `Iio t` are finite is countable. -/
+lemma countable_of_linearOrder_of_locallyFiniteOrderBot (ι : Type*) [LinearOrder ι]
+    [LocallyFiniteOrderBot ι] :
+    Countable ι :=
+  Function.Injective.countable (f := fun t : ι ↦ (Finset.Iio t).card)
+    (StrictMono.injective fun _ _ h ↦ Finset.card_lt_card (Finset.Iio_ssubset_Iio h))

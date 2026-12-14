@@ -27,7 +27,7 @@ Let `A` be a control process of `X` (for the continuous bilinear maps `B : E →
 
 * `ProbabilityTheory.SimpleProcess.ae_integral_stochIntegral`: associativity for a simple process
   `W`.
-* `ProbabilityTheory.IsControlProcess.of_stochIntegral`: the control process of the stochastic
+* `ProbabilityTheory.isControlProcess_stochIntegral`: the control process of the stochastic
   integral.
 * `ProbabilityTheory.ae_stochIntegral_stochIntegral`: associativity of the stochastic integral.
 
@@ -213,42 +213,6 @@ lemma IsControlIntegrable.controlNormSq_bilin_le (hV : IsControlIntegrable 𝓕 
     _ ≤ _ := by gcongr
 
 end Bilinear
-
-section Fatou
-
-variable {ι Ω G : Type*} [Preorder ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω}
-  [NormedAddCommGroup G]
-
-/-- If processes `Y n` converge pointwise to `Y'` before a random time `τ` and the expectations of
-`sup_{t < τ} ‖Y n t - Z t‖²` tend to `0`, then `Y' = Z` before `τ`, almost surely. -/
-lemma ae_eq_of_tendsto_lintegral_iSup {Y : ℕ → ι → Ω → G} {Y' Z : ι → Ω → G}
-    {τ : Ω → WithTop ι}
-    (h_meas : ∀ n, AEMeasurable (fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
-      ‖Y n t ω - Z t ω‖ₑ ^ 2) P)
-    (hY : ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) < τ ω →
-      Tendsto (fun n ↦ Y n t ω) atTop (𝓝 (Y' t ω)))
-    (h : Tendsto (fun n ↦ ∫⁻ ω, ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
-      ‖Y n t ω - Z t ω‖ₑ ^ 2 ∂P) atTop (𝓝 0)) :
-    ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) < τ ω → Y' t ω = Z t ω := by
-  set f : ℕ → Ω → ℝ≥0∞ := fun n ω ↦
-    ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y n t ω - Z t ω‖ₑ ^ 2
-  have hg : ∫⁻ ω, liminf (fun n ↦ f n ω) atTop ∂P = 0 := by
-    refine le_antisymm ?_ zero_le
-    refine (lintegral_liminf_le' h_meas).trans ?_
-    rw [h.liminf_eq]
-  filter_upwards [(lintegral_eq_zero_iff' (AEMeasurable.liminf h_meas)).1 hg, hY]
-    with ω hω hY t ht
-  have h_lim : Tendsto (fun n ↦ ‖Y n t ω - Z t ω‖ₑ ^ 2) atTop (𝓝 (‖Y' t ω - Z t ω‖ₑ ^ 2)) :=
-    ((ENNReal.continuous_pow 2).tendsto _).comp
-      ((continuous_eNorm.tendsto _).comp ((hY t ht).sub tendsto_const_nhds))
-  have h_le : ‖Y' t ω - Z t ω‖ₑ ^ 2 ≤ liminf (fun n ↦ f n ω) atTop := by
-    rw [← h_lim.liminf_eq]
-    exact liminf_le_liminf (Eventually.of_forall fun n ↦ le_iSup₂ (f := fun (t : ι)
-      (_ : (t : WithTop ι) < τ ω) ↦ ‖Y n t ω - Z t ω‖ₑ ^ 2) t ht)
-  rwa [hω, Pi.zero_apply, nonpos_iff_eq_zero, pow_eq_zero_iff two_ne_zero, eNorm_eq_zero,
-    sub_eq_zero] at h_le
-
-end Fatou
 
 section Assoc
 

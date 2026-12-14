@@ -25,7 +25,9 @@ Siorpaes.
 ## Main definitions
 
 * `gridNext G s`: the successor of `s` in the finite set `G`.
-* `SimpleProcess.ofGrid G c`: the simple process `∑_{s ∈ G} c s 1_{(s, gridNext G s]}`.
+* `SimpleProcess.ofFamily I a b c`: the simple process `∑_{i ∈ I} c i 1_{(a i, b i]}`.
+* `SimpleProcess.ofGrid G c`: the simple process `∑_{s ∈ G} c s 1_{(s, gridNext G s]}`, that is
+  `ofFamily G id (gridNext G) c`.
 
 ## Main statements
 
@@ -87,9 +89,19 @@ lemma le_of_lt_gridNext (hu : u ∈ G) (h : u < gridNext G s) : u ≤ s :=
 lemma gridNext_le_iff (hu : u ∈ G) (hs : s < gridNext G s) : gridNext G s ≤ u ↔ s < u :=
   ⟨fun h ↦ hs.trans_le h, gridNext_le hu⟩
 
-/-- Two distinct points of `G` have disjoint intervals `(s, gridNext G s)`. -/
-lemma gridNext_le_of_lt {s' : ι} (hs' : s' ∈ G) (h : s < s') : gridNext G s ≤ s' :=
-  gridNext_le hs' h
+variable (G) in
+/-- The intervals `(s, gridNext G s]` for `s ∈ G` are pairwise disjoint. -/
+lemma pairwiseDisjoint_Ioc_gridNext :
+    (G : Set ι).PairwiseDisjoint fun s ↦ Set.Ioc s (gridNext G s) := by
+  intro s hs s' hs' hne
+  rcases lt_or_gt_of_ne hne with h | h
+  · exact Set.Ioc_disjoint_Ioc_of_le (gridNext_le hs' h)
+  · exact (Set.Ioc_disjoint_Ioc_of_le (gridNext_le hs h)).symm
+
+/-- A point belongs to at most one of the intervals `(s, gridNext G s]` for `s ∈ G`. -/
+lemma eq_of_mem_Ioc_gridNext {s' : ι} (hs : s ∈ G) (hs' : s' ∈ G)
+    (hu : u ∈ Set.Ioc s (gridNext G s)) (hu' : u ∈ Set.Ioc s' (gridNext G s')) : s = s' :=
+  (pairwiseDisjoint_Ioc_gridNext G).elim hs hs' (Set.not_disjoint_iff.2 ⟨u, hu, hu'⟩)
 
 /-- **Telescoping along a finite grid.** -/
 lemma sum_gridNext_sub {M : Type*} [AddCommGroup M] (f : ι → M) {a b : ι} (ha : a ∈ G)
@@ -132,6 +144,72 @@ variable {ι Ω E F G' : Type*} [LinearOrder ι] [OrderBot ι] {mΩ : Measurable
   {𝓕 : Filtration ι mΩ} [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G'] [NormedSpace ℝ G']
   {B : E →L[ℝ] F →L[ℝ] G'} {G : Finset ι} {s : ι}
+
+section OfFamily
+
+variable {κ : Type*}
+
+/-- The simple process `∑_{i ∈ I} c i 1_{(a i, b i]}`, for `𝓕 (a i)`-measurable bounded `c i`. -/
+noncomputable def ofFamily (I : Finset κ) (a b : κ → ι) (hab : ∀ i ∈ I, a i ≤ b i)
+    (c : κ → Ω → E) (hc : ∀ i ∈ I, StronglyMeasurable[𝓕 (a i)] (c i))
+    (hc_bdd : ∃ C, ∀ i ∈ I, ∀ ω, ‖c i ω‖ ≤ C) : SimpleProcess E 𝓕 where
+  valueBot := 0
+  value := ∑ i ∈ I, Finsupp.single (a i, b i) (c i)
+  le_of_mem_support_value p hp := by
+    classical
+    obtain ⟨i, hi, hp⟩ := Finset.mem_biUnion.1 (Finsupp.support_finsetSum hp)
+    rw [Finset.mem_singleton.1 (Finsupp.support_single_subset hp)]
+    exact hab i hi
+  stronglyMeasurable_valueBot := stronglyMeasurable_const
+  stronglyMeasurable_value' p _ := by
+    rw [Finsupp.finsetSum_apply]
+    refine Finset.stronglyMeasurable_sum _ fun i hi ↦ ?_
+    rw [Finsupp.single_apply]
+    split_ifs with h
+    · exact h ▸ hc i hi
+    · exact stronglyMeasurable_const
+  bounded_valueBot := ⟨0, fun _ ↦ by simp⟩
+  bounded_value := by
+    obtain ⟨C, hC⟩ := hc_bdd
+    refine ⟨∑ _i ∈ I, max C 0, fun p _ ω ↦ ?_⟩
+    rw [Finsupp.finsetSum_apply, Finset.sum_apply]
+    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun i hi ↦ ?_)
+    rw [Finsupp.single_apply]
+    split_ifs
+    · exact (hC i hi ω).trans (le_max_left _ _)
+    · simp
+
+variable (I : Finset κ) (a b : κ → ι) (hab : ∀ i ∈ I, a i ≤ b i) (c : κ → Ω → E)
+  (hc : ∀ i ∈ I, StronglyMeasurable[𝓕 (a i)] (c i)) (hc_bdd : ∃ C, ∀ i ∈ I, ∀ ω, ‖c i ω‖ ≤ C)
+
+lemma integral_ofFamily_apply (X : ι → Ω → F) (t : ι) (ω : Ω) :
+    (ofFamily I a b hab c hc hc_bdd ●[B] X) t ω
+      = ∑ i ∈ I, B (c i ω) (X (min (b i) t) ω - X (min (a i) t) ω) := by
+  rw [integral, ofFamily]
+  dsimp only
+  rw [← Finsupp.sum_finsetSum_index (fun _ ↦ by simp) (fun _ _ _ ↦ by simp)]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  rw [Finsupp.sum_single_index (by simp)]
+  simp only [stoppedProcess, ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe]
+
+lemma ofFamily_apply (u : ι) (ω : Ω) :
+    ofFamily I a b hab c hc hc_bdd u ω
+      = ∑ i ∈ I, (Set.Ioc (a i) (b i)).indicator (fun _ ↦ c i ω) u := by
+  rw [apply_eq]
+  simp only [ofFamily, Set.indicator, Set.mem_singleton_iff, Pi.zero_apply, ite_self, zero_add]
+  rw [← Finsupp.sum_finsetSum_index (fun _ ↦ by simp) (fun _ _ _ ↦ ?_)]
+  · refine Finset.sum_congr rfl fun i _ ↦ ?_
+    rw [Finsupp.sum_single_index (by simp)]
+  · split_ifs <;> simp
+
+lemma mem_of_mem_support_ofFamily {p : ι × ι}
+    (hp : p ∈ (ofFamily I a b hab c hc hc_bdd).value.support) :
+    ∃ i ∈ I, p = (a i, b i) := by
+  classical
+  obtain ⟨i, hi, hp⟩ := Finset.mem_biUnion.1 (Finsupp.support_finsetSum hp)
+  exact ⟨i, hi, Finset.mem_singleton.1 (Finsupp.support_single_subset hp)⟩
+
+end OfFamily
 
 /-- A simple process whose intervals have their endpoints in `G` takes, on `(s, gridNext G s]`, the
 sum of its values on the intervals containing `(s, gridNext G s]`. -/
@@ -228,96 +306,36 @@ lemma integral_apply_eq_sum_gridNext (V : SimpleProcess E 𝓕)
 /-- On a finite grid `G`, the simple process equal to `c s` on `(s, gridNext G s]` for `s ∈ G`. -/
 noncomputable def ofGrid (G : Finset ι) (c : ι → Ω → E)
     (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s)) (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) :
-    SimpleProcess E 𝓕 where
-  valueBot := 0
-  value := Finsupp.onFinset ({s ∈ G | s < gridNext G s}.image fun s ↦ (s, gridNext G s))
-    (fun p ↦ if p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1 then c p.1 else 0)
-    (fun p hp ↦ by
-      rw [Finset.mem_image]
-      refine ⟨p.1, ?_, ?_⟩
-      · by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-        · exact Finset.mem_filter.2 ⟨h.1, h.2.2 ▸ h.2.1⟩
-        · exact absurd (ite_eq_right h) hp
-      · by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-        · exact Prod.ext rfl h.2.2.symm
-        · exact absurd (ite_eq_right h) hp)
-  le_of_mem_support_value p hp := by
-    rw [Finsupp.mem_support_iff, Finsupp.onFinset_apply] at hp
-    by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-    · exact h.2.1.le
-    · exact absurd (ite_eq_right h) hp
-  stronglyMeasurable_valueBot := stronglyMeasurable_const
-  stronglyMeasurable_value' p hp := by
-    simp only [Finsupp.onFinset_apply]
-    split_ifs with h
-    · exact hc p.1 h.1
-    · exact stronglyMeasurable_const
-  bounded_valueBot := ⟨0, fun _ ↦ by simp⟩
-  bounded_value := by
-    obtain ⟨C, hC⟩ := hc_bdd
-    refine ⟨max C 0, fun p _ ω ↦ ?_⟩
-    simp only [Finsupp.onFinset_apply]
-    split_ifs with h
-    · exact (hC p.1 h.1 ω).trans (le_max_left _ _)
-    · simp
+    SimpleProcess E 𝓕 :=
+  ofFamily G id (gridNext G) (fun _ _ ↦ le_gridNext) c hc hc_bdd
 
 /-- The elementary integral of `ofGrid G c`: `∑_{s ∈ G} c s (X_{s⁺ ∧ t} - X_{s ∧ t})`. -/
 lemma integral_ofGrid_apply (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s))
     (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) (X : ι → Ω → F) (t : ι) (ω : Ω) :
     (ofGrid G c hc hc_bdd ●[B] X) t ω
-      = ∑ s ∈ G, B (c s ω) (X (min (gridNext G s) t) ω - X (min s t) ω) := by
-  rw [integral, ofGrid]
-  dsimp only
-  rw [Finsupp.onFinset_sum _ (fun p ↦ by simp),
-    Finset.sum_image (fun s _ s' _ h ↦ (Prod.ext_iff.1 h).1),
-    Finset.sum_filter]
-  refine Finset.sum_congr rfl fun s hs ↦ ?_
-  simp only [stoppedProcess, ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe]
-  by_cases h : s < gridNext G s
-  · simp [h, hs]
-  · rw [ite_eq_right h, ← le_antisymm le_gridNext (not_lt.1 h), sub_self, map_zero]
+      = ∑ s ∈ G, B (c s ω) (X (min (gridNext G s) t) ω - X (min s t) ω) :=
+  integral_ofFamily_apply _ _ _ _ _ _ _ X t ω
 
 /-- The endpoints of the intervals of `ofGrid G c` are in `G`. -/
 lemma mem_of_mem_support_ofGrid (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s))
     (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) {p : ι × ι}
     (hp : p ∈ (ofGrid G c hc hc_bdd).value.support) :
     p.1 ∈ G ∧ p.2 ∈ G := by
-  simp only [ofGrid, Finsupp.mem_support_iff, Finsupp.onFinset_apply] at hp
-  by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-  · exact ⟨h.1, h.2.2 ▸ gridNext_mem (h.2.2 ▸ h.2.1)⟩
-  · exact absurd (ite_eq_right h) hp
-
-/-- The value of `ofGrid G c` on `(s, gridNext G s]`. -/
-lemma ofGrid_apply_gridNext (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s))
-    (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) (hsG : s ∈ G) (hs : s < gridNext G s) (ω : Ω) :
-    ofGrid G c hc hc_bdd (gridNext G s) ω = c s ω := by
-  rw [apply_gridNext _ (fun p hp ↦ mem_of_mem_support_ofGrid c hc hc_bdd hp) hs]
-  rw [Finset.sum_eq_single (s, gridNext G s)]
-  · simp [ofGrid, hsG, hs]
-  · intro p hp hps
-    obtain ⟨hp1, hp2⟩ := (Finset.mem_filter.1 hp).2
-    have hp' := mem_of_mem_support_ofGrid c hc hc_bdd (Finset.mem_filter.1 hp).1
-    simp only [ofGrid, Finsupp.onFinset_apply] at hp ⊢
-    by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-    · exfalso
-      -- `p = (p.1, p.1⁺)` with `p.1 ≤ s < p.1⁺`, so `p.1 = s`
-      have h1 : p.1 = s := le_antisymm hp1 (le_of_lt_gridNext hsG (h.2.2 ▸ hp2))
-      exact hps (Prod.ext h1 (by rw [h.2.2, h1]))
-    · rw [ite_eq_right h]
-      rfl
-  · intro h
-    by_cases hmem : (s, gridNext G s) ∈ (ofGrid G c hc hc_bdd).value.support
-    · exact absurd (Finset.mem_filter.2 ⟨hmem, le_rfl, hs⟩) h
-    · rw [Finsupp.notMem_support_iff.1 hmem]
-      rfl
+  obtain ⟨s, hs, rfl⟩ := mem_of_mem_support_ofFamily _ _ _ _ _ _ _ hp
+  rcases (le_gridNext (G := G) (s := s)).lt_or_eq with h | h
+  · exact ⟨hs, gridNext_mem h⟩
+  · exact ⟨hs, h ▸ hs⟩
 
 /-- On the interval `(s, gridNext G s]`, for `s ∈ G`, the simple process `ofGrid G c` is `c s`. -/
 lemma ofGrid_apply_of_mem_Ioc (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s))
     (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) (hsG : s ∈ G) {u : ι} (hsu : s < u)
     (hus : u ≤ gridNext G s) (ω : Ω) :
     ofGrid G c hc hc_bdd u ω = c s ω := by
-  rw [apply_of_mem_Ioc_gridNext _ (fun p hp ↦ mem_of_mem_support_ofGrid c hc hc_bdd hp) hsu hus,
-    ofGrid_apply_gridNext c hc hc_bdd hsG (hsu.trans_le hus)]
+  rw [ofGrid, ofFamily_apply]
+  simp only [id_eq]
+  rw [Finset.sum_eq_single_of_mem s hsG fun s' hs' hs's ↦
+    Set.indicator_of_notMem (fun hu ↦ hs's (eq_of_mem_Ioc_gridNext hs' hsG hu ⟨hsu, hus⟩)) _]
+  exact Set.indicator_of_mem (⟨hsu, hus⟩ : u ∈ Set.Ioc s (gridNext G s)) _
 
 /-- Outside of the intervals `(s, gridNext G s]` for `s ∈ G`, the simple process `ofGrid G c`
 vanishes. -/
@@ -325,16 +343,9 @@ lemma ofGrid_apply_eq_zero (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeas
     (hc_bdd : ∃ C, ∀ s ∈ G, ∀ ω, ‖c s ω‖ ≤ C) {u : ι}
     (hu : ∀ s ∈ G, s < u → gridNext G s < u) (ω : Ω) :
     ofGrid G c hc hc_bdd u ω = 0 := by
-  rw [apply_eq]
-  simp only [ofGrid, Set.indicator, Set.mem_singleton_iff, Pi.zero_apply, ite_self, zero_add]
-  refine Finset.sum_eq_zero fun p hp ↦ ?_
-  simp only [Finsupp.mem_support_iff, Finsupp.onFinset_apply] at hp
-  dsimp only
-  by_cases h : p.1 ∈ G ∧ p.1 < p.2 ∧ p.2 = gridNext G p.1
-  · rw [ite_eq_right]
-    rintro ⟨h1, h2⟩
-    exact absurd (h.2.2 ▸ h2) (not_le.2 (hu p.1 h.1 h1))
-  · exact absurd (ite_eq_right h) hp
+  rw [ofGrid, ofFamily_apply]
+  exact Finset.sum_eq_zero fun s hs ↦ Set.indicator_of_notMem
+    (fun (h : u ∈ Set.Ioc s (gridNext G s)) ↦ (hu s hs h.1).not_ge h.2) _
 
 /-- The simple process `ofGrid G c` is bounded by any bound of the `c s` for `s ∈ G`. -/
 lemma norm_ofGrid_apply_le (c : ι → Ω → E) (hc : ∀ s ∈ G, StronglyMeasurable[𝓕 s] (c s))

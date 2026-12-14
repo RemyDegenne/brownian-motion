@@ -1,6 +1,7 @@
 module
 
-public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.InnerProductSpace.LinearMap
+public import Mathlib.Analysis.Normed.Module.RCLike.Real
 public import Mathlib.MeasureTheory.Function.LpSeminorm.LpNorm
 
 @[expose] public section
@@ -54,3 +55,23 @@ lemma lpNorm_rpow_nnreal_eq_integral {α ε : Type*} {m0 : MeasurableSpace α} {
     show (p : ℝ≥0∞).toReal = p from rfl, Real.rpow_inv_rpow]
   · positivity
   simpa
+
+section UnitDirection
+
+variable {F : Type*} [SeminormedAddCommGroup F] [InnerProductSpace ℝ F]
+
+/-- The functional `⟪‖x‖⁻¹ • x, ·⟫`, the inner product with the direction of `x`, has norm at most
+`1`. -/
+lemma norm_innerSL_inv_norm_smul_le_one (x : F) : ‖innerSL ℝ (‖x‖⁻¹ • x)‖ ≤ 1 := by
+  rw [innerSL_apply_norm]
+  exact mem_closedBall_zero_iff.1 (inv_norm_smul_mem_unitClosedBall x)
+
+/-- The functional `⟪‖x‖⁻¹ • x, ·⟫`, the inner product with the direction of `x`, takes the value
+`‖x‖` at `x`. -/
+lemma innerSL_inv_norm_smul_apply_self (x : F) : innerSL ℝ (‖x‖⁻¹ • x) x = ‖x‖ := by
+  rw [innerSL_apply_apply, real_inner_smul_self_left]
+  rcases eq_or_ne ‖x‖ 0 with h | h
+  · simp [h]
+  · rw [inv_mul_cancel_left₀ h]
+
+end UnitDirection

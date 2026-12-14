@@ -14,31 +14,34 @@ public import BrownianMotion.SemimartingaleIntegral.MartingaleControl
 
 Inequalities of Lenglart type bounding the probability that an increasing process `C` is large by
 the probability that a process `U` dominating it in expectation is large: if `U = L + C` with `L` a
-local martingale and `U ≤ K` up to a stopping time `ρ`, then `P(C_T ≥ b) ≤ P(ρ ≤ T) + K P(Ω) / b`.
-Stopping at the first exit of `U` from a ball turns the bound on `U` into a bound in probability on
-`sup_{t ≤ T} |U_t|`, when the jumps of `U` are bounded.
+local martingale and `U ≤ g` up to a stopping time `ρ`, for an integrable `g ≥ 0`, then
+`P(C_T ≥ b) ≤ P(ρ ≤ T) + E[g] / b`. Stopping at the first exit `ρ` of `U` from the ball of radius
+`a` turns this into a bound in probability on `sup_{t ≤ T} |U_t|`, when the jumps of `U` are bounded
+by `c`: `|U| < a` before `ρ` and `|U| ≤ a + c` at `ρ`, so that `g = a + c 1_{ρ ≤ T}` and the jump
+bound only contributes on the event where `U` leaves the ball.
 
 ## Main statements
 
-* `ProbabilityTheory.measure_eq_top_eq_zero_of_forall_measure_le`: a limit of an increasing
-  sequence of random variables bounded in probability uniformly is almost surely finite.
 * `ProbabilityTheory.measure_le_add_div_of_lintegral_stopIndicator_le`: the bound
   `P(C_T ≥ b) ≤ P(ρ ≤ T) + B / b` when `E[C_{T ∧ ρ ∧ σ k}] ≤ B` along stopping times `σ k → ⊤`.
-* `ProbabilityTheory.measure_le_add_div_of_isLocalMartingale`: the bound for `U = L + C` with `L` a
-  local martingale and `U ≤ K` up to `ρ`.
-* `ProbabilityTheory.exists_isStoppingTime_abs_le_add`: the first time at which `|U| ≥ a`, for `U`
-  with jumps bounded by `c`, is a stopping time up to which `|U| ≤ a + c`.
-* `ProbabilityTheory.measure_le_add_div_of_jump_le`:
-  `P(C_T ≥ b) ≤ P(sup_{t ≤ T} |U_t| ≥ a) + (a + c) P(Ω) / b` for `U = L + C` with jumps bounded by
-  `c`.
+* `ProbabilityTheory.measure_le_add_div_of_isLocalMartingale_of_le`: the bound
+  `P(C_T ≥ b) ≤ P(ρ ≤ T) + E[g] / b` for `U = L + C` with `L` a local martingale and `U ≤ g` up to
+  `ρ`.
+* `ProbabilityTheory.exists_isStoppingTime_abs_lt_and_abs_le_add`: the first time at which
+  `|U| ≥ a`, for `U` with jumps bounded by `c`, is a stopping time before which `|U| < a` and up to
+  which `|U| ≤ a + c`.
+* `ProbabilityTheory.measure_le_add_add_mul_div_of_jump_le`: for `U = L + C` with jumps bounded by
+  `c` and `p = P(sup_{t ≤ T} |U_t| ≥ a)`, `P(C_T ≥ b) ≤ p + (a P(Ω) + c p) / b`.
+* `ProbabilityTheory.measure_le_add_mul_add_mul_div_of_isLocallySquareIntegrable`: for a locally
+  square-integrable martingale `W` with jumps bounded by `c` and `p = P(sup_{t ≤ T} |W_t| ≥ a)`,
+  `P(⟨W⟩_T + ∑_{s ≤ T} |ΔW_s|² ≥ b) ≤ p + 2 (a² P(Ω) + (a + c)² p) / b`.
 * `ProbabilityTheory.measure_exists_le_le_add_div_of_dominated`: **Lenglart's inequality**, for a
   process `X` dominated by an increasing process `A` at the stopping times,
   `P(∃ t ≤ T, X_t ≥ ε) ≤ (η P(Ω) + E[sup_{t ≤ T} ΔA_t]) / ε + P(A_T ≥ η)`, and without the jump
   term for a predictable `A`
   (`ProbabilityTheory.measure_exists_le_le_add_div_of_dominated_of_isStronglyPredictable`).
-* `ProbabilityTheory.measure_le_add_div_of_isLocallySquareIntegrable`: for a locally
-  square-integrable martingale `W` with jumps bounded by `c`,
-  `P(⟨W⟩_T + ∑_{s ≤ T} |ΔW_s|² ≥ b) ≤ P(sup_{t ≤ T} |W_t| ≥ a) + 2 (a + c)² P(Ω) / b`.
+* `ProbabilityTheory.measure_eq_top_eq_zero_of_forall_measure_le`: a limit of an increasing
+  sequence of random variables bounded in probability uniformly is almost surely finite.
 
 ## References
 
@@ -57,6 +60,7 @@ section BoundedInProbability
 
 variable {Ω : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 
+-- TODO: unused
 /-- If the random variables `G n` increase to `F` and are bounded in probability uniformly in `n`,
 in the form `P(G n ≥ b) ≤ δ + c / b` for every `δ > 0`, some `c < ∞` and all `b`, then `F` is
 almost surely finite. -/
@@ -179,103 +183,20 @@ lemma measure_le_add_div_of_lintegral_stopIndicator_le {C : ι → Ω → ℝ}
         exact (meas_ge_le_lintegral_div hCρ_meas.measurable.ennreal_ofReal.aemeasurable hb
           hb_top).trans (ENNReal.div_le_div_right h_fatou b)
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
-/-- **Domination of an increasing process** (a bound of Lenglart type): let `U = L + C` up to
-indistinguishability, with `L` a local martingale vanishing at `⊥` and `C` an adapted process
-with nonnegative right-continuous paths (in the applications, `C` is nondecreasing). If `U ≤ K`
-up to a stopping time `ρ`, then `P(C_T ≥ b) ≤ P(ρ ≤ T) + K P(Ω) / b`. -/
-lemma measure_le_add_div_of_isLocalMartingale {U L C : ι → Ω → ℝ}
-    (hL : IsLocalMartingale L 𝓕 P) (hL_bot : ∀ᵐ ω ∂P, L ⊥ ω = 0) (hC : StronglyAdapted 𝓕 C)
-    (hC_rc : ∀ ω, IsRightContinuous (C · ω)) (hC_nonneg : ∀ t ω, 0 ≤ C t ω)
-    (hULC : ∀ᵐ ω ∂P, ∀ t, U t ω = L t ω + C t ω)
-    {ρ : Ω → WithTop ι} (hρ : IsStoppingTime 𝓕 ρ) {K : ℝ} (hK0 : 0 ≤ K)
-    (hK : ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) ≤ ρ ω → U t ω ≤ K) (T : ι) {b : ℝ≥0∞}
-    (hb : b ≠ 0) :
-    P {ω | b ≤ ENNReal.ofReal (C T ω)} ≤ P {ω | ρ ω ≤ T} + ENNReal.ofReal K * P univ / b := by
-  obtain ⟨σ, hσ, hσL⟩ := hL
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hσL
-  -- the stopped processes at `ρ ⊓ σ k`
-  set τ : ℕ → Ω → WithTop ι := fun k ↦ ρ ⊓ σ k
-  have hτ (k : ℕ) : IsStoppingTime 𝓕 (τ k) := hρ.min (hσ.isStoppingTime k)
-  have hM (k : ℕ) : Martingale (stopIndicator (τ k) L) 𝓕 P := by
-    have h := (isStable_martingale (P := P) (𝓕 := 𝓕) _ (hσL k) ρ hρ).1
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator] at h
-  have hCk_meas (k : ℕ) : StronglyMeasurable (stopIndicator (τ k) C T) :=
-    ((stronglyAdapted_stopIndicator hC hC_rc (hτ k)) T).mono (𝓕.le T)
-  have hU_le (k : ℕ) : ∀ᵐ ω ∂P, stopIndicator (τ k) U T ω ≤ K := by
-    filter_upwards [hK] with ω hω
-    rw [stopIndicator_apply]
-    split_ifs with h
-    · refine hω _ ?_
-      rw [WithTop.coe_untopA]
-      · exact (min_le_right _ _).trans (min_le_left _ _)
-      · exact ((min_le_left _ _).trans_lt (WithTop.coe_lt_top T)).ne
-    · exact hK0
-  have h_sum (k : ℕ) : ∀ᵐ ω ∂P, stopIndicator (τ k) U T ω
-      = stopIndicator (τ k) L T ω + stopIndicator (τ k) C T ω := by
-    filter_upwards [hULC] with ω hω
-    simp only [stopIndicator_apply]
-    split_ifs
-    · exact hω _
-    · simp
-  -- `E[C_{T ∧ ρ ∧ σ k}] ≤ K`
-  have h_int_L (k : ℕ) : Integrable (stopIndicator (τ k) L T) P := (hM k).integrable T
-  have h_mean (k : ℕ) : ∫ ω, stopIndicator (τ k) L T ω ∂P = 0 := by
-    rw [← setIntegral_univ, ← (hM k).setIntegral_eq bot_le MeasurableSet.univ, setIntegral_univ]
-    refine integral_eq_zero_of_ae ?_
-    filter_upwards [hL_bot] with ω hω
-    rw [stopIndicator_apply]
-    split_ifs
-    · have h_min : min ((⊥ : ι) : WithTop ι) (τ k ω) = ((⊥ : ι) : WithTop ι) :=
-        min_eq_left (by simp)
-      rw [h_min, WithTop.untopA_coe, hω]
-      rfl
-    · rfl
-  have h_C_le (k : ℕ) : ∫⁻ ω, ENNReal.ofReal (stopIndicator (τ k) C T ω) ∂P
-      ≤ ENNReal.ofReal K * P univ := by
-    have hCk_nonneg (ω : Ω) : 0 ≤ stopIndicator (τ k) C T ω := by
-      rw [stopIndicator_apply]
-      split_ifs
-      · exact hC_nonneg _ ω
-      · exact le_rfl
-    have hCk_int : Integrable (stopIndicator (τ k) C T) P := by
-      refine Integrable.mono' ((h_int_L k).norm.add (integrable_const K))
-        (hCk_meas k).aestronglyMeasurable ?_
-      filter_upwards [h_sum k, hU_le k] with ω h1 h2
-      rw [Real.norm_of_nonneg (hCk_nonneg ω), Pi.add_apply, Real.norm_eq_abs]
-      linarith [neg_abs_le (stopIndicator (τ k) L T ω)]
-    rw [← ofReal_integral_eq_lintegral_ofReal hCk_int (ae_of_all _ hCk_nonneg),
-      ← ENNReal.ofReal_toReal (measure_ne_top P univ), ← ENNReal.ofReal_mul hK0]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have hUk_int : Integrable (stopIndicator (τ k) U T) P :=
-      ((h_int_L k).add hCk_int).congr (by filter_upwards [h_sum k] with ω hω using hω.symm)
-    calc ∫ ω, stopIndicator (τ k) C T ω ∂P
-        = ∫ ω, (stopIndicator (τ k) U T ω - stopIndicator (τ k) L T ω) ∂P := by
-          refine integral_congr_ae ?_
-          filter_upwards [h_sum k] with ω hω
-          rw [hω]
-          ring
-      _ = ∫ ω, stopIndicator (τ k) U T ω ∂P := by
-          rw [integral_sub hUk_int (h_int_L k), h_mean k, sub_zero]
-      _ ≤ ∫ _, K ∂P := integral_mono_ae hUk_int (integrable_const K) (hU_le k)
-      _ = K * (P univ).toReal := by
-          rw [integral_const, smul_eq_mul, measureReal_def, mul_comm]
-  exact measure_le_add_div_of_lintegral_stopIndicator_le hC hC_rc hρ hσ.isStoppingTime
-    hσ.tendsto_top T h_C_le hb
-
 /-- **Stopping at the first exit from a ball**: for an adapted process `U` with càdlàg paths,
 vanishing at `⊥`, with jumps bounded by `c`, the first time `ρ` at which `|U| ≥ a` is a stopping
-time, `|U| ≤ a + c` up to `ρ`, and `|U_t| ≥ a` for some `t ≤ T` on `{ρ ≤ T}`. -/
-lemma exists_isStoppingTime_abs_le_add {U : ι → Ω → ℝ} (hU : StronglyAdapted 𝓕 U)
+time, `|U| < a` before `ρ`, `|U| ≤ a + c` up to `ρ`, and `|U_t| ≥ a` for some `t ≤ T` on
+`{ρ ≤ T}`. -/
+lemma exists_isStoppingTime_abs_lt_and_abs_le_add {U : ι → Ω → ℝ} (hU : StronglyAdapted 𝓕 U)
     (hU_cadlag : ∀ ω, IsCadlag (U · ω)) (hU_bot : ∀ᵐ ω ∂P, U ⊥ ω = 0) {c : ℝ} (hc0 : 0 ≤ c)
     (hc : ∀ᵐ ω ∂P, ∀ t, |Δ (U · ω) t| ≤ c) {a : ℝ} (ha : 0 ≤ a) :
     ∃ ρ : Ω → WithTop ι, IsStoppingTime 𝓕 ρ ∧
+      (∀ ω (t : ι), (t : WithTop ι) < ρ ω → |U t ω| < a) ∧
       (∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) ≤ ρ ω → |U t ω| ≤ a + c) ∧
       ∀ ω (T : ι), ρ ω ≤ T → ∃ t ≤ T, a ≤ |U t ω| := by
   have hU_prog : IsStronglyProgressive 𝓕 fun t ω ↦ ‖U t ω‖ := fun i ↦
     ((hU.isStronglyProgressive_of_rightContinuous fun ω ↦ (hU_cadlag ω).isRightContinuous) i).norm
   set ρ : Ω → WithTop ι := fun ω ↦ Function.hittingAfter (fun t ↦ ‖U t ω‖) (Ici a) ⊥
-   
   have hρ : IsStoppingTime 𝓕 ρ := hU_prog.isStoppingTime_hittingAfter P measurableSet_Ici ⊥
   -- before `ρ`, `|U| < a`
   have h_lt (ω : Ω) (t : ι) (ht : (t : WithTop ι) < ρ ω) : |U t ω| < a := by
@@ -283,7 +204,7 @@ lemma exists_isStoppingTime_abs_le_add {U : ι → Ω → ℝ} (hU : StronglyAda
     rw [not_lt] at h
     exact absurd (Function.hittingAfter_le_of_mem (f := fun t ↦ ‖U t ω‖) bot_le
       (show ‖U t ω‖ ∈ Ici a from h)) (not_le.2 ht)
-  refine ⟨ρ, hρ, ?_, fun ω T hρT ↦ ?_⟩
+  refine ⟨ρ, hρ, h_lt, ?_, fun ω T hρT ↦ ?_⟩
   · filter_upwards [hU_bot, hc] with ω h_bot hω t ht
     rcases ht.lt_or_eq with ht | ht
     · exact (h_lt ω t ht).le.trans (le_add_of_nonneg_right hc0)
@@ -300,11 +221,97 @@ lemma exists_isStoppingTime_abs_le_add {U : ι → Ω → ℝ} (hU : StronglyAda
         ((hU_cadlag ω).isRightContinuous s)) isClosed_Ici hx.symm
     simpa [Real.norm_eq_abs] using h_mem
 
+omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
+/-- **Domination of an increasing process by an integrable bound**: let `U = L + C` up to
+indistinguishability, with `L` a local martingale vanishing at `⊥` and `C` an adapted process
+with nonnegative right-continuous paths. If `U_t ≤ g` for `t ≤ T` up to a stopping time `ρ`, for a
+nonnegative integrable `g`, then `P(C_T ≥ b) ≤ P(ρ ≤ T) + E[g] / b`. -/
+lemma measure_le_add_div_of_isLocalMartingale_of_le {U L C : ι → Ω → ℝ}
+    (hL : IsLocalMartingale L 𝓕 P) (hL_bot : ∀ᵐ ω ∂P, L ⊥ ω = 0) (hC : StronglyAdapted 𝓕 C)
+    (hC_rc : ∀ ω, IsRightContinuous (C · ω)) (hC_nonneg : ∀ t ω, 0 ≤ C t ω)
+    (hULC : ∀ᵐ ω ∂P, ∀ t, U t ω = L t ω + C t ω)
+    {ρ : Ω → WithTop ι} (hρ : IsStoppingTime 𝓕 ρ) (T : ι) {g : Ω → ℝ} (hg : Integrable g P)
+    (hg0 : ∀ ω, 0 ≤ g ω)
+    (hUg : ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) ≤ ρ ω → t ≤ T → U t ω ≤ g ω) {b : ℝ≥0∞}
+    (hb : b ≠ 0) :
+    P {ω | b ≤ ENNReal.ofReal (C T ω)}
+      ≤ P {ω | ρ ω ≤ T} + (∫⁻ ω, ENNReal.ofReal (g ω) ∂P) / b := by
+  obtain ⟨σ, hσ, hσL⟩ := locally_iff_stopIndicator.1 hL
+  -- the stopped processes at `ρ ⊓ σ k`
+  set τ : ℕ → Ω → WithTop ι := fun k ↦ ρ ⊓ σ k
+  have hτ (k : ℕ) : IsStoppingTime 𝓕 (τ k) := hρ.min (hσ.isStoppingTime k)
+  have hM (k : ℕ) : Martingale (stopIndicator (τ k) L) 𝓕 P :=
+    (isStable_martingale.stopIndicator_of_le (hσL k) (hτ k) fun _ ↦ inf_le_right).1
+  have hCk_meas (k : ℕ) : StronglyMeasurable (stopIndicator (τ k) C T) :=
+    ((stronglyAdapted_stopIndicator hC hC_rc (hτ k)) T).mono (𝓕.le T)
+  have hU_le (k : ℕ) : ∀ᵐ ω ∂P, stopIndicator (τ k) U T ω ≤ g ω := by
+    filter_upwards [hUg] with ω hω
+    rw [stopIndicator_apply]
+    split_ifs with h
+    · have h_ne : min (T : WithTop ι) (τ k ω) ≠ ⊤ :=
+        ((min_le_left _ _).trans_lt (WithTop.coe_lt_top T)).ne
+      refine hω _ ?_ ?_
+      · rw [WithTop.coe_untopA h_ne]
+        exact (min_le_right _ _).trans (min_le_left _ _)
+      · rw [← WithTop.coe_le_coe, WithTop.coe_untopA h_ne]
+        exact min_le_left _ _
+    · exact hg0 ω
+  have h_sum (k : ℕ) : ∀ᵐ ω ∂P, stopIndicator (τ k) U T ω
+      = stopIndicator (τ k) L T ω + stopIndicator (τ k) C T ω := by
+    filter_upwards [hULC] with ω hω
+    simp only [stopIndicator_apply]
+    split_ifs
+    · exact hω _
+    · simp
+  -- `E[C_{T ∧ ρ ∧ σ k}] ≤ E[g]`
+  have h_int_L (k : ℕ) : Integrable (stopIndicator (τ k) L T) P := (hM k).integrable T
+  have h_mean (k : ℕ) : ∫ ω, stopIndicator (τ k) L T ω ∂P = 0 := by
+    rw [← setIntegral_univ, ← (hM k).setIntegral_eq bot_le MeasurableSet.univ, setIntegral_univ]
+    refine integral_eq_zero_of_ae ?_
+    filter_upwards [hL_bot] with ω hω
+    rw [stopIndicator_apply]
+    split_ifs
+    · have h_min : min ((⊥ : ι) : WithTop ι) (τ k ω) = ((⊥ : ι) : WithTop ι) :=
+        min_eq_left (by simp)
+      rw [h_min, WithTop.untopA_coe, hω]
+      rfl
+    · rfl
+  have h_C_le (k : ℕ) : ∫⁻ ω, ENNReal.ofReal (stopIndicator (τ k) C T ω) ∂P
+      ≤ ∫⁻ ω, ENNReal.ofReal (g ω) ∂P := by
+    have hCk_nonneg (ω : Ω) : 0 ≤ stopIndicator (τ k) C T ω := by
+      rw [stopIndicator_apply]
+      split_ifs
+      · exact hC_nonneg _ ω
+      · exact le_rfl
+    have hCk_int : Integrable (stopIndicator (τ k) C T) P := by
+      refine Integrable.mono' ((h_int_L k).norm.add hg) (hCk_meas k).aestronglyMeasurable ?_
+      filter_upwards [h_sum k, hU_le k] with ω h1 h2
+      rw [Real.norm_of_nonneg (hCk_nonneg ω), Pi.add_apply, Real.norm_eq_abs]
+      linarith [neg_abs_le (stopIndicator (τ k) L T ω)]
+    rw [← ofReal_integral_eq_lintegral_ofReal hCk_int (ae_of_all _ hCk_nonneg),
+      ← ofReal_integral_eq_lintegral_ofReal hg (ae_of_all _ hg0)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have hUk_int : Integrable (stopIndicator (τ k) U T) P :=
+      ((h_int_L k).add hCk_int).congr (by filter_upwards [h_sum k] with ω hω using hω.symm)
+    calc ∫ ω, stopIndicator (τ k) C T ω ∂P
+        = ∫ ω, (stopIndicator (τ k) U T ω - stopIndicator (τ k) L T ω) ∂P := by
+          refine integral_congr_ae ?_
+          filter_upwards [h_sum k] with ω hω
+          rw [hω]
+          ring
+      _ = ∫ ω, stopIndicator (τ k) U T ω ∂P := by
+          rw [integral_sub hUk_int (h_int_L k), h_mean k, sub_zero]
+      _ ≤ ∫ ω, g ω ∂P := integral_mono_ae hUk_int hg (hU_le k)
+  exact measure_le_add_div_of_lintegral_stopIndicator_le hC hC_rc hρ hσ.isStoppingTime
+    hσ.tendsto_top T h_C_le hb
+
 /-- **Domination of an increasing process, with bounded jumps**: let `U = L + C` up to
 indistinguishability, with `L` a local martingale vanishing at `⊥` and `C` an adapted process with
 nonnegative right-continuous paths, and let `U` have càdlàg paths vanishing at `⊥` and jumps
-bounded by `c`. Then `P(C_T ≥ b) ≤ P(sup_{t ≤ T} |U_t| ≥ a) + (a + c) P(Ω) / b` for `a ≥ 0`. -/
-lemma measure_le_add_div_of_jump_le {U L C : ι → Ω → ℝ}
+bounded by `c`. For `a ≥ 0`, with `p = P(sup_{t ≤ T} |U_t| ≥ a)`,
+`P(C_T ≥ b) ≤ p + (a P(Ω) + c p) / b`: the jump bound only matters on the event where `U` leaves
+the ball of radius `a`. -/
+lemma measure_le_add_add_mul_div_of_jump_le {U L C : ι → Ω → ℝ}
     (hL : IsLocalMartingale L 𝓕 P) (hL_bot : ∀ᵐ ω ∂P, L ⊥ ω = 0) (hU : StronglyAdapted 𝓕 U)
     (hU_cadlag : ∀ ω, IsCadlag (U · ω)) (hU_bot : ∀ᵐ ω ∂P, U ⊥ ω = 0)
     (hC : StronglyAdapted 𝓕 C) (hC_rc : ∀ ω, IsRightContinuous (C · ω))
@@ -313,67 +320,112 @@ lemma measure_le_add_div_of_jump_le {U L C : ι → Ω → ℝ}
     {b : ℝ≥0∞} (hb : b ≠ 0) :
     P {ω | b ≤ ENNReal.ofReal (C T ω)} ≤
       P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖U t ω‖ₑ}
-        + ENNReal.ofReal (a + c) * P univ / b := by
-  obtain ⟨ρ, hρ, hρ_le, hρ_T⟩ := exists_isStoppingTime_abs_le_add hU hU_cadlag hU_bot hc0 hc ha
-  refine (measure_le_add_div_of_isLocalMartingale hL hL_bot hC hC_rc hC_nonneg hULC hρ
-    (add_nonneg ha hc0) ?_ T hb).trans (add_le_add (measure_mono fun ω hω ↦ ?_) le_rfl)
-  · filter_upwards [hρ_le] with ω hω t ht
-    exact (le_abs_self _).trans (hω t ht)
-  · obtain ⟨t, htT, ht⟩ := hρ_T ω T hω
+        + (ENNReal.ofReal a * P univ + ENNReal.ofReal c
+          * P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖U t ω‖ₑ}) / b := by
+  obtain ⟨ρ, hρ, hρ_lt, hρ_le, hρ_T⟩ :=
+    exists_isStoppingTime_abs_lt_and_abs_le_add hU hU_cadlag hU_bot hc0 hc ha
+  set S : Set Ω := {ω | ρ ω ≤ T}
+  have hS : MeasurableSet S := 𝓕.le T _ (hρ.measurableSet_le T)
+  have hS_le : P S ≤ P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖U t ω‖ₑ} := by
+    refine measure_mono fun ω hω ↦ ?_
+    obtain ⟨t, htT, ht⟩ := hρ_T ω T hω
     change ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖U t ω‖ₑ
     refine le_trans ?_ (le_iSup₂ (f := fun (t : ι) (_ : t ≤ T) ↦ ‖U t ω‖ₑ) t htT)
     rw [Real.eNorm_eq_ofReal_abs]
     exact ENNReal.ofReal_le_ofReal ht
+  -- the bound `g = a + c 1_{ρ ≤ T}`
+  set g : Ω → ℝ := fun ω ↦ a + S.indicator (fun _ ↦ c) ω with hg_def
+  have hg : Integrable g P := (integrable_const a).add ((integrable_const c).indicator hS)
+  have hg0 (ω : Ω) : 0 ≤ g ω := add_nonneg ha (Set.indicator_nonneg (fun _ _ ↦ hc0) ω)
+  have hUg : ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) ≤ ρ ω → t ≤ T → U t ω ≤ g ω := by
+    filter_upwards [hρ_le] with ω hω t ht htT
+    change U t ω ≤ a + S.indicator (fun _ ↦ c) ω
+    by_cases hωS : ω ∈ S
+    · rw [indicator_of_mem hωS]
+      exact (le_abs_self _).trans (hω t ht)
+    · rw [indicator_of_notMem hωS, add_zero]
+      exact (le_abs_self _).trans
+        (hρ_lt ω t ((WithTop.coe_le_coe.2 htT).trans_lt (not_le.1 hωS))).le
+  have h_int : ∫⁻ ω, ENNReal.ofReal (g ω) ∂P
+      = ENNReal.ofReal a * P univ + ENNReal.ofReal c * P S := by
+    have h_eq (ω : Ω) : ENNReal.ofReal (g ω)
+        = ENNReal.ofReal a + S.indicator (fun _ ↦ ENNReal.ofReal c) ω := by
+      rw [hg_def, ENNReal.ofReal_add ha (Set.indicator_nonneg (fun _ _ ↦ hc0) ω)]
+      by_cases hωS : ω ∈ S <;> simp [hωS]
+    simp_rw [h_eq]
+    rw [lintegral_add_left measurable_const, lintegral_const, lintegral_indicator_const hS]
+  calc P {ω | b ≤ ENNReal.ofReal (C T ω)}
+      ≤ P S + (∫⁻ ω, ENNReal.ofReal (g ω) ∂P) / b :=
+        measure_le_add_div_of_isLocalMartingale_of_le hL hL_bot hC hC_rc hC_nonneg hULC hρ T hg
+          hg0 hUg hb
+    _ ≤ _ := by
+        rw [h_int]
+        gcongr
 
 /-- **Domination of the quadratic variations** of a locally square-integrable martingale `W`
-vanishing at `⊥`, with jumps bounded by `c`: for `a ≥ 0`,
-`P(⟨W⟩_T + ∑_{s ≤ T} |ΔW_s|² ≥ b) ≤ P(sup_{t ≤ T} |W_t| ≥ a) + 2 (a + c)² P(Ω) / b`. Up to the first
-time `ρ` at which `|W| ≥ a`, `|W| ≤ a + c`, and both `E ⟨W⟩` and `E ∑ |ΔW|²` are bounded by
-`E |W|²` on stochastic intervals. -/
-lemma measure_le_add_div_of_isLocallySquareIntegrable {W : ι → Ω → ℝ}
+vanishing at `⊥`, with jumps bounded by `c`: for `a ≥ 0`, with `p = P(sup_{t ≤ T} |W_t| ≥ a)`,
+`P(⟨W⟩_T + ∑_{s ≤ T} |ΔW_s|² ≥ b) ≤ p + 2 (a² P(Ω) + (a + c)² p) / b`. -/
+lemma measure_le_add_mul_add_mul_div_of_isLocallySquareIntegrable {W : ι → Ω → ℝ}
     (hW : IsLocallySquareIntegrable W 𝓕 P) (hW_ad : StronglyAdapted 𝓕 W)
     (hW_cadlag : ∀ ω, IsCadlag (W · ω)) (hW_bot : ∀ᵐ ω ∂P, W ⊥ ω = 0) {c : ℝ} (hc0 : 0 ≤ c)
     (hc : ∀ᵐ ω ∂P, ∀ t, |Δ (W · ω) t| ≤ c) {a : ℝ} (ha : 0 ≤ a) (T : ι) {b : ℝ≥0∞}
     (hb : b ≠ 0) :
     P {ω | b ≤ ENNReal.ofReal (predQuadVariation W P 𝓕 T ω + jumpSqSumReal W T ω)} ≤
       P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖W t ω‖ₑ}
-        + 2 * ENNReal.ofReal ((a + c) ^ 2) * P univ / b := by
-  obtain ⟨ρ, hρ, hρ_le, hρ_T⟩ := exists_isStoppingTime_abs_le_add hW_ad hW_cadlag hW_bot hc0 hc ha
-  obtain ⟨σ, hσ, hσW⟩ := id hW
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hσW
+        + 2 * (ENNReal.ofReal (a ^ 2) * P univ + ENNReal.ofReal ((a + c) ^ 2)
+          * P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖W t ω‖ₑ}) / b := by
+  obtain ⟨ρ, hρ, hρ_lt, hρ_le, hρ_T⟩ :=
+    exists_isStoppingTime_abs_lt_and_abs_le_add hW_ad hW_cadlag hW_bot hc0 hc ha
+  obtain ⟨σ, hσ, hσW⟩ := locally_iff_stopIndicator.1 hW
   have h_fin := hW.ae_jumpSqSum_ne_top
+  set S : Set Ω := {ω | ρ ω ≤ T}
+  have hS : MeasurableSet S := 𝓕.le T _ (hρ.measurableSet_le T)
+  have hS_le : P S ≤ P {ω | ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖W t ω‖ₑ} := by
+    refine measure_mono fun ω hω ↦ ?_
+    obtain ⟨t, htT, ht⟩ := hρ_T ω T hω
+    change ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖W t ω‖ₑ
+    refine le_trans ?_ (le_iSup₂ (f := fun (t : ι) (_ : t ≤ T) ↦ ‖W t ω‖ₑ) t htT)
+    rw [Real.eNorm_eq_ofReal_abs]
+    exact ENNReal.ofReal_le_ofReal ht
   set C : ι → Ω → ℝ := fun t ω ↦ predQuadVariation W P 𝓕 t ω + jumpSqSumReal W t ω
   have hC : StronglyAdapted 𝓕 C :=
     isStronglyPredictable_predQuadVariation.stronglyAdapted.add
       (hW_ad.jumpSqSumReal hW_cadlag h_fin)
   have hC_rc (ω : Ω) : IsRightContinuous (C · ω) :=
     (isCadlag_predQuadVariation ω).isRightContinuous.add (isRightContinuous_jumpSqSumReal ω)
+  set B₀ : ℝ≥0∞ := ENNReal.ofReal (a ^ 2) * P univ + ENNReal.ofReal ((a + c) ^ 2) * P S
   refine (measure_le_add_div_of_lintegral_stopIndicator_le hC hC_rc hρ hσ.isStoppingTime
-    hσ.tendsto_top T (B := 2 * ENNReal.ofReal ((a + c) ^ 2) * P univ) (fun k ↦ ?_) hb).trans
-    (add_le_add (measure_mono fun ω hω ↦ ?_) le_rfl)
-  swap
-  · obtain ⟨t, htT, ht⟩ := hρ_T ω T hω
-    change ENNReal.ofReal a ≤ ⨆ (t : ι) (_ : t ≤ T), ‖W t ω‖ₑ
-    refine le_trans ?_ (le_iSup₂ (f := fun (t : ι) (_ : t ≤ T) ↦ ‖W t ω‖ₑ) t htT)
-    rw [Real.eNorm_eq_ofReal_abs]
-    exact ENNReal.ofReal_le_ofReal ht
+    hσ.tendsto_top T (B := 2 * B₀) (fun k ↦ ?_) hb).trans
+    (add_le_add hS_le (by gcongr; exact add_le_add le_rfl (mul_le_mul' le_rfl hS_le)))
   -- the stopped martingale `W^τ`, with `τ = ρ ⊓ σ k`
   set τ := ρ ⊓ σ k
   have hτ : IsStoppingTime 𝓕 τ := hρ.min (hσ.isStoppingTime k)
-  have hWτ : IsSquareIntegrable (stopIndicator τ W) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (hσW k) ρ hρ
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator] at this
-  have hWτ_le : ∀ᵐ ω ∂P, ‖stopIndicator τ W T ω‖ₑ ^ 2 ≤ ENNReal.ofReal ((a + c) ^ 2) := by
+  have hWτ : IsSquareIntegrable (stopIndicator τ W) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (hσW k) hτ fun _ ↦ inf_le_right
+  -- `|W^τ_T| ≤ a` if `ρ > T`, and `≤ a + c` otherwise
+  have hWτ_le : ∀ᵐ ω ∂P, ‖stopIndicator τ W T ω‖ₑ ^ 2
+      ≤ ENNReal.ofReal (a ^ 2) + S.indicator (fun _ ↦ ENNReal.ofReal ((a + c) ^ 2)) ω := by
     filter_upwards [hρ_le] with ω hω
     rw [Real.eNorm_eq_ofReal_abs, ← ENNReal.ofReal_pow (abs_nonneg _)]
-    refine ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (abs_nonneg _) ?_ 2)
     rw [stopIndicator_apply]
     split_ifs with h
-    · refine hω _ ?_
-      rw [WithTop.coe_untopA]
-      · exact (min_le_right _ _).trans (min_le_left _ _)
-      · exact ((min_le_left _ _).trans_lt (WithTop.coe_lt_top T)).ne
-    · simpa using add_nonneg ha hc0
+    · have h_ne : min (T : WithTop ι) (τ ω) ≠ ⊤ :=
+        ((min_le_left _ _).trans_lt (WithTop.coe_lt_top T)).ne
+      have h_le_ρ : (((min (T : WithTop ι) (τ ω)).untopA : ι) : WithTop ι) ≤ ρ ω := by
+        rw [WithTop.coe_untopA h_ne]
+        exact (min_le_right _ _).trans (min_le_left _ _)
+      by_cases hωS : ω ∈ S
+      · rw [indicator_of_mem hωS]
+        refine le_add_left (ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (abs_nonneg _) ?_ 2))
+        exact hω _ h_le_ρ
+      · rw [indicator_of_notMem hωS, add_zero]
+        refine ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (abs_nonneg _) ?_ 2)
+        refine (hρ_lt ω _ (lt_of_le_of_lt ?_ (not_le.1 hωS))).le
+        rw [WithTop.coe_untopA h_ne]
+        exact min_le_left _ _
+    · simp only [abs_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,
+        ENNReal.ofReal_zero]
+      exact zero_le
   have hWτ_bot : ∀ᵐ ω ∂P, stopIndicator τ W ⊥ ω = 0 := by
     filter_upwards [hW_bot] with ω hω
     rw [stopIndicator_apply]
@@ -382,8 +434,9 @@ lemma measure_le_add_div_of_isLocallySquareIntegrable {W : ι → Ω → ℝ}
         min_eq_left (by simp)
       rw [h_min, WithTop.untopA_coe, hω]
     · rfl
-  have h_mass : ∫⁻ ω, ‖stopIndicator τ W T ω‖ₑ ^ 2 ∂P ≤ ENNReal.ofReal ((a + c) ^ 2) * P univ :=
-    (lintegral_mono_ae hWτ_le).trans (by rw [lintegral_const])
+  have h_mass : ∫⁻ ω, ‖stopIndicator τ W T ω‖ₑ ^ 2 ∂P ≤ B₀ := by
+    refine (lintegral_mono_ae hWτ_le).trans (le_of_eq ?_)
+    rw [lintegral_add_left measurable_const, lintegral_const, lintegral_indicator_const hS]
   -- `E ⟨W^τ⟩_T ≤ E |W^τ_T|²`
   have h_pqv : ∫⁻ ω, ENNReal.ofReal (predQuadVariation (stopIndicator τ W) P 𝓕 T ω) ∂P
       ≤ ∫⁻ ω, ‖stopIndicator τ W T ω‖ₑ ^ 2 ∂P := by
@@ -421,9 +474,8 @@ lemma measure_le_add_div_of_isLocallySquareIntegrable {W : ι → Ω → ℝ}
         + ∫⁻ ω, jumpSqSum (stopIndicator τ W) T ω ∂P :=
       lintegral_add_left ((isStronglyPredictable_predQuadVariation.stronglyAdapted T).mono
         (𝓕.le T)).measurable.ennreal_ofReal _
-    _ ≤ ENNReal.ofReal ((a + c) ^ 2) * P univ + ENNReal.ofReal ((a + c) ^ 2) * P univ :=
-      add_le_add (h_pqv.trans h_mass) (h_jump.trans h_mass)
-    _ = 2 * ENNReal.ofReal ((a + c) ^ 2) * P univ := by rw [← two_mul, mul_assoc]
+    _ ≤ B₀ + B₀ := add_le_add (h_pqv.trans h_mass) (h_jump.trans h_mass)
+    _ = 2 * B₀ := (two_mul _).symm
 
 /-! ### Lenglart's inequality -/
 
@@ -441,6 +493,7 @@ lemma le_apply_untopA_min_hittingAfter {x : ι → ℝ} (hx : IsRightContinuous 
   rw [← hs, min_eq_left (hsT.trans hu), min_eq_left hsT, WithTop.untopA_coe]
   exact Function.hittingAfter_mem_of_isClosed hx isClosed_Ici hs.symm
 
+-- TODO: unused
 omit [IsFiniteMeasure P] in
 /-- **Lenglart's inequality** (Lenglart 1977, Jacod–Shiryaev I.3.30): let `X` be an adapted
 process with right-continuous paths, dominated by an adapted process `A` with nondecreasing
@@ -535,6 +588,7 @@ theorem measure_exists_le_le_add_div_of_dominated [SFinite P] {X A : ι → Ω �
         refine add_le_add (ENNReal.div_le_div_right ((lintegral_mono h_bound).trans_eq ?_) _) le_rfl
         rw [lintegral_add_left measurable_const, lintegral_const]
 
+-- TODO: unused
 /-- **Lenglart's inequality for a predictable dominating process** (Lenglart 1977, Jacod–Shiryaev
 I.3.30): let `X` be an adapted process with right-continuous paths, dominated by a predictable
 process `A` with nondecreasing right-continuous paths and `A_⊥ = 0`, in the sense that

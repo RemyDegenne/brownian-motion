@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Ito.FormulaPreliminaries
 public import BrownianMotion.Ito.TraceQuadVariation
 
 /-!
@@ -15,9 +16,8 @@ Let `X` be a semimartingale with values in a Hilbert space `F` and `f : F → �
 `f (X_t) = f (X_⊥) + ∫_{(⊥, t]} Df (X₋) dX + ½ ∫_{(⊥, t]} D²f (X₋) d[[X]]
   + ∑_{s ≤ t} (f (X_s) - f (X_{s-}) - Df (X_{s-}) ΔX_s - ½ D²f (X_{s-}) (ΔX_s, ΔX_s))`,
 where `[[X]]` is the trace-class tensor quadratic variation (`semimartTraceQuadVariation`), which
-pairs with every continuous bilinear form. Unlike
-`IsSemimartingale.ae_itoFormula_of_hilbertSchmidt`, no assumption is made on the second derivative
-of `f`: this applies for instance to `f = ‖·‖²`.
+pairs with every continuous bilinear form. No assumption is made on the second derivative of `f`
+beyond its continuity: this applies for instance to `f = ‖·‖²`.
 
 ## Main statements
 

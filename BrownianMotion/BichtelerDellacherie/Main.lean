@@ -57,7 +57,7 @@ omit [MeasurableSpace ι] [BorelSpace ι] in
 `regularityTimes ι` before `T`. -/
 lemma exists_grids (T : ι) :
     ∃ D : ℕ → Finset ι, Monotone D ∧ (∀ n, ∀ s ∈ D n, s ≤ T) ∧ (∀ n, T ∈ D n) ∧
-      ∀ t ≤ T, Tendsto (fun n ↦ gridCeil (D n) t) atTop (𝓝 t) := by
+      ∀ t ≤ T, Tendsto (fun n ↦ ((D n).ceil t).untopA) atTop (𝓝 t) := by
   classical
   set D' : Set ι := insert T (regularityTimes ι ∩ Set.Iic T)
   have hD'_count : D'.Countable := (countable_regularityTimes.mono Set.inter_subset_left).insert T
@@ -75,21 +75,21 @@ lemma exists_grids (T : ι) :
     · obtain ⟨k, -, rfl⟩ := Finset.mem_image.1 hs
       exact hdT k
   -- the least point of the grid above `t` converges to `t`
-  refine tendsto_order.2 ⟨fun a hat ↦ Eventually.of_forall fun n ↦ hat.trans_le le_gridCeil,
-    fun b htb ↦ ?_⟩
+  refine tendsto_order.2 ⟨fun a hat ↦ Eventually.of_forall fun n ↦
+    hat.trans_le (Finset.le_untopA_ceil (Finset.mem_insert_self _ _) ht), fun b htb ↦ ?_⟩
   obtain ⟨d₀, hd₀, htd₀, hd₀b⟩ : ∃ d₀ ∈ D', t ≤ d₀ ∧ d₀ < b := by
     rcases ht.eq_or_lt with rfl | htT
     · exact ⟨t, Set.mem_insert _ _, le_rfl, htb⟩
     rcases (𝓝[>] t).eq_or_neBot with h_bot | h_ne
     · exact ⟨t, Set.mem_insert_of_mem _ ⟨mem_regularityTimes_of_nhdsGT_eq_bot h_bot, ht⟩, le_rfl,
         htb⟩
-    · obtain ⟨c, hc, htc, hcb⟩ :=
-        dense_regularityTimes.exists_between_of_nhdsGT_neBot (lt_min htb htT)
+    · obtain ⟨c, hc, ⟨htc, hcb⟩, -⟩ :=
+        dense_regularityTimes.exists_mem_of_mem_nhdsGT (Ioo_mem_nhdsGT (lt_min htb htT))
       exact ⟨c, Set.mem_insert_of_mem _ ⟨hc, (hcb.trans_le (min_le_right _ _)).le⟩, htc.le,
         hcb.trans_le (min_le_left _ _)⟩
   obtain ⟨k, rfl⟩ : d₀ ∈ Set.range d := hd ▸ hd₀
   filter_upwards [eventually_gt_atTop k] with n hn
-  exact (gridCeil_le (Finset.mem_insert_of_mem (Finset.mem_image_of_mem d
+  exact (Finset.untopA_ceil_le (Finset.mem_insert_of_mem (Finset.mem_image_of_mem d
     (Finset.mem_range.2 hn))) htd₀).trans_lt hd₀b
 
 variable [𝓕.IsRightContinuous]

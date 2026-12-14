@@ -425,14 +425,16 @@ theorem isLocalMartingale_inner_sub_predQuadCovariation (hX : IsLocallySquareInt
 
 /-- The properties of the predictable quadratic variation used to compare compensators: it is
 predictable, with càdlàg monotone paths and locally integrable supremum. -/
-private lemma isCompensator_predQuadVariation (Z : ι → Ω → F) :
+lemma isCompensator_predQuadVariation (Z : ι → Ω → F) :
     IsStronglyPredictable 𝓕 ⟨Z; P, 𝓕⟩ₘ ∧ (∀ ω, IsCadlag (⟨Z; P, 𝓕⟩ₘ · ω)) ∧
       (∀ ω, Monotone (⟨Z; P, 𝓕⟩ₘ · ω)) ∧ HasLocallyIntegrableSup ⟨Z; P, 𝓕⟩ₘ 𝓕 P :=
   ⟨isStronglyPredictable_predQuadVariation, isCadlag_predQuadVariation,
     monotone_predQuadVariation, hasLocallyIntegrableSup_predQuadVariation⟩
 
 omit [Approximable 𝓕 P] in
-private lemma isCompensator_add {A B : ι → Ω → ℝ}
+/-- The sum of two predictable processes with càdlàg monotone paths and locally integrable supremum
+is a predictable process with càdlàg monotone paths and locally integrable supremum. -/
+lemma isCompensator_add {A B : ι → Ω → ℝ}
     (hA : IsStronglyPredictable 𝓕 A ∧ (∀ ω, IsCadlag (A · ω)) ∧ (∀ ω, Monotone (A · ω)) ∧
       HasLocallyIntegrableSup A 𝓕 P)
     (hB : IsStronglyPredictable 𝓕 B ∧ (∀ ω, IsCadlag (B · ω)) ∧ (∀ ω, Monotone (B · ω)) ∧
@@ -444,7 +446,10 @@ private lemma isCompensator_add {A B : ι → Ω → ℝ}
       hB.1.stronglyAdapted (fun ω ↦ (hB.2.1 ω).isRightContinuous)⟩
 
 omit [Approximable 𝓕 P] in
-private lemma isCompensator_const_smul {A : ι → Ω → ℝ}
+/-- A nonnegative multiple of a predictable process with càdlàg monotone paths and locally
+integrable supremum is a predictable process with càdlàg monotone paths and locally integrable
+supremum. -/
+lemma isCompensator_const_smul {A : ι → Ω → ℝ}
     (hA : IsStronglyPredictable 𝓕 A ∧ (∀ ω, IsCadlag (A · ω)) ∧ (∀ ω, Monotone (A · ω)) ∧
       HasLocallyIntegrableSup A 𝓕 P) {c : ℝ} (hc : 0 ≤ c) :
     IsStronglyPredictable 𝓕 (c • A) ∧ (∀ ω, IsCadlag ((c • A) · ω)) ∧

@@ -6,7 +6,7 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.HilbertSemimartingale.Control
-public import BrownianMotion.SemimartingaleIntegral.MeminHilbert
+public import BrownianMotion.SemimartingaleIntegral.EmeryCompleteness
 
 /-! # The integrands of control processes belong to `L(X)`
 

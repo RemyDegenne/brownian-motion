@@ -304,7 +304,7 @@ end Uniqueness
 
 section LocalSubmartingale
 
-variable [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X C₁ C₂ : ι → Ω → ℝ}
+variable [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ι → Ω → ℝ}
 
 /-- The compensator of a càdlàg local submartingale is indistinguishable from the predictable part
 of its Doob-Meyer decomposition (Métivier, 15.4). -/
@@ -355,50 +355,6 @@ lemma HasLocallyIntegrableVariation.ae_monotone_compensator
     ∀ᵐ ω ∂P, Monotone (compensator X 𝓕 P · ω) :=
   (hX_int.isLocalSubmartingale hX hX_rc hX_mono).ae_monotone_compensator
     fun ω ↦ (hasFiniteVariation_of_monotone hX_rc hX_mono).isCadlag ω
-
--- TODO: unused
-/-- **Uniqueness of the compensator**: if `C₁` and `C₂` are predictable processes with
-right-continuous increasing paths and locally integrable supremum such that
-`C₁ ⊥ - C₂ ⊥ = 0` almost surely and `X - (C₁ - C₂)` is a local martingale, then `C₁ - C₂` is
-indistinguishable from the compensator of `X` (Métivier, 15.5). -/
-theorem IsLocalMartingale.compensator_eq_sub_of_monotone
-    (hXC : IsLocalMartingale (X - (C₁ - C₂)) 𝓕 P)
-    (hC₁ : IsStronglyPredictable 𝓕 C₁) (hC₁_rc : ∀ ω, IsRightContinuous (C₁ · ω))
-    (hC₁_mono : ∀ ω, Monotone (C₁ · ω)) (hC₁_int : HasLocallyIntegrableSup C₁ 𝓕 P)
-    (hC₂ : IsStronglyPredictable 𝓕 C₂) (hC₂_rc : ∀ ω, IsRightContinuous (C₂ · ω))
-    (hC₂_mono : ∀ ω, Monotone (C₂ · ω)) (hC₂_int : HasLocallyIntegrableSup C₂ 𝓕 P)
-    (h_bot : C₁ ⊥ - C₂ ⊥ =ᵐ[P] 0) :
-    ∀ᵐ ω ∂P, ∀ t, compensator X 𝓕 P t ω = C₁ t ω - C₂ t ω := by
-  -- `C₁ - C₁ ⊥` and `C₂ - C₂ ⊥` have locally integrable variation
-  have hliv {B : ι → Ω → ℝ} (hB : IsStronglyPredictable 𝓕 B)
-      (hB_rc : ∀ ω, IsRightContinuous (B · ω)) (hB_mono : ∀ ω, Monotone (B · ω))
-      (hB_int : HasLocallyIntegrableSup B 𝓕 P) :
-      HasLocallyIntegrableVariation (B - fun _ ↦ B ⊥) 𝓕 P :=
-    (hB_int.sub_bot hB.stronglyAdapted hB_rc).hasLocallyIntegrableVariation_of_monotone
-      (hB.stronglyAdapted.sub fun _ ↦ (hB.stronglyAdapted ⊥).mono (𝓕.mono bot_le))
-      (fun ω ↦ (hB_rc ω).sub IsRightContinuous.const)
-      (fun ω _ _ hst ↦ by simpa using hB_mono ω hst) (by simp)
-  have hfv₁ := (hasFiniteVariation_of_monotone hC₁_rc hC₁_mono).sub_bot
-  have hC_int := (hliv hC₁ hC₁_rc hC₁_mono hC₁_int).sub (hliv hC₂ hC₂_rc hC₂_mono hC₂_int)
-    (hC₁.stronglyAdapted.sub fun _ ↦ (hC₁.stronglyAdapted ⊥).mono (𝓕.mono bot_le))
-    hfv₁.isRightContinuous
-  have h_eq : (C₁ - fun _ ↦ C₁ ⊥) - (C₂ - fun _ ↦ C₂ ⊥)
-      = (C₁ - C₂) - fun _ ↦ C₁ ⊥ - C₂ ⊥ := by
-    ext t ω
-    simp only [Pi.sub_apply]
-    ring
-  rw [h_eq] at hC_int
-  have h := IsLocalMartingale.compensator_eq_of_isStronglyPredictable (C := C₁ - C₂)
-    hXC (hC₁.sub hC₂) ((hasFiniteVariation_of_monotone hC₁_rc hC₁_mono).sub
-      (hasFiniteVariation_of_monotone hC₂_rc hC₂_mono)) ?_ h_bot
-  · simpa using h
-  · have h_const : HasLocallyIntegrableVariation (fun _ ↦ C₁ ⊥ - C₂ ⊥ : ι → Ω → ℝ) 𝓕 P :=
-      hasLocallyIntegrableVariation_const_fun _
-    have := hC_int.add h_const ((hC₁.sub hC₂).stronglyAdapted.sub fun _ ↦
-      ((hC₁.sub hC₂).stronglyAdapted ⊥).mono (𝓕.mono bot_le))
-      ((hasFiniteVariation_of_monotone hC₁_rc hC₁_mono).sub
-        (hasFiniteVariation_of_monotone hC₂_rc hC₂_mono)).sub_bot.isRightContinuous
-    simpa using this
 
 end LocalSubmartingale
 

@@ -37,9 +37,7 @@ martingale `N + Σ W n`, which coincides with `M` strictly before `τ`, gives th
 * `ProbabilityTheory.IsSquareIntegrable.lintegral_iSup_le_le`: Doob's inequality at a stopping
   time, `E sup_{t ≤ τ} ‖M_t‖² ≤ 4 E⟨M⟩_τ` (Métivier 19.1).
 
-See `ProbabilityTheory.IsSquareIntegrable.lintegral_iSup_lt_le_quadVariation` in
-`BrownianMotion.MartingaleStructure.QuadraticVariation` for the version with the quadratic
-variation `[M]`, and `ProbabilityTheory.IsLocallySquareIntegrable.lintegral_iSup_lt_le` in
+See `ProbabilityTheory.IsLocallySquareIntegrable.lintegral_iSup_lt_le` in
 `BrownianMotion.MartingaleStructure.Local` for locally square-integrable martingales.
 
 ## References

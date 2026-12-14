@@ -30,6 +30,7 @@ public import BrownianMotion.Auxiliary.NNReal
 public import BrownianMotion.Auxiliary.Real
 public import BrownianMotion.Auxiliary.SetAlgebra
 public import BrownianMotion.Auxiliary.StandardBorel
+public import BrownianMotion.Auxiliary.StieltjesMeasure
 public import BrownianMotion.Auxiliary.StoppedProcess
 public import BrownianMotion.Auxiliary.StoppedValue
 public import BrownianMotion.Auxiliary.StronglyMeasurablePath
@@ -89,6 +90,7 @@ public import BrownianMotion.GeneralTheory.Optional
 public import BrownianMotion.GeneralTheory.OptionalCadlag
 public import BrownianMotion.GeneralTheory.OptionalProjection
 public import BrownianMotion.GeneralTheory.PredictableProjection
+public import BrownianMotion.GeneralTheory.Projection
 public import BrownianMotion.GeneralTheory.SectionTheorem
 public import BrownianMotion.HilbertSemimartingale.Control
 public import BrownianMotion.HilbertSemimartingale.Counterexample
@@ -113,7 +115,6 @@ public import BrownianMotion.Ito.ContinuousPart
 public import BrownianMotion.Ito.Covariation
 public import BrownianMotion.Ito.Formula
 public import BrownianMotion.Ito.FormulaFiniteDim
-public import BrownianMotion.Ito.FormulaHilbert
 public import BrownianMotion.Ito.FormulaPreliminaries
 public import BrownianMotion.Ito.FormulaTrace
 public import BrownianMotion.Ito.FunctionSemimartingale
@@ -123,7 +124,6 @@ public import BrownianMotion.Ito.QuadVariation
 public import BrownianMotion.Ito.QuadVariationMartingale
 public import BrownianMotion.Ito.RiemannSum
 public import BrownianMotion.Ito.SecondOrder
-public import BrownianMotion.Ito.TensorQuadVariation
 public import BrownianMotion.Ito.TraceQuadVariation
 public import BrownianMotion.MartingaleStructure.CompensatorJump
 public import BrownianMotion.MartingaleStructure.Decomposition

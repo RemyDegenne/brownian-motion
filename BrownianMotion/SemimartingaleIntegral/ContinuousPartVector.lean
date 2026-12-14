@@ -304,22 +304,17 @@ theorem IsLocallySquareIntegrable.isLocalContinuousPart_zero_of_stochIntegral
     fun ω t ↦ ⟨C, by rintro _ ⟨s, -, rfl⟩; exact hUC s ω⟩
   have hY := hN'.isLocalContinuousPart_localContinuousPart hN'_ad
   refine hY.congr_right (fun _ ↦ stronglyMeasurable_const) (fun _ ↦ IsCadlag.const) ?_
-  obtain ⟨τ₁, hτ₁, h₁⟩ := hN.sub_bot hN_ad
-  obtain ⟨τ₂, hτ₂, h₂⟩ := hN'.sub_bot hN'_ad
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h₁ h₂
+  obtain ⟨τ₁, hτ₁, h₁⟩ := locally_iff_stopIndicator.1 (hN.sub_bot hN_ad)
+  obtain ⟨τ₂, hτ₂, h₂⟩ := locally_iff_stopIndicator.1 (hN'.sub_bot hN'_ad)
   have hτ := hτ₁.min hτ₂
   refine indistinguishable_of_stopIndicator hτ.tendsto_top fun n ↦ ?_
   set ρ : Ω → WithTop ι := min τ₁ τ₂ n with hρ_def
   have hρ : IsStoppingTime 𝓕 ρ := hτ.isStoppingTime n
-  have hρ₁ : ρ ⊓ τ₁ n = ρ := funext fun ω ↦ inf_eq_left.2 (min_le_left _ _)
-  have hρ₂ : ρ ⊓ τ₂ n = ρ := funext fun ω ↦ inf_eq_left.2 (min_le_right _ _)
   -- the stopped processes are square integrable
-  have hK : IsSquareIntegrable (stopIndicator ρ (N - fun _ ↦ N ⊥)) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (h₁ n) ρ hρ
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₁] at this
-  have hK' : IsSquareIntegrable (stopIndicator ρ (N' - fun _ ↦ N' ⊥)) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (h₂ n) ρ hρ
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ₂] at this
+  have hK : IsSquareIntegrable (stopIndicator ρ (N - fun _ ↦ N ⊥)) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (h₁ n) hρ fun _ ↦ min_le_left _ _
+  have hK' : IsSquareIntegrable (stopIndicator ρ (N' - fun _ ↦ N' ⊥)) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (h₂ n) hρ fun _ ↦ min_le_right _ _
   -- `1_{ρ > ⊥} (N' - N'_⊥)^ρ` is the integral against `1_{ρ > ⊥} (N - N_⊥)^ρ`
   have hK'_eq : ∀ᵐ ω ∂P, ∀ t, stopIndicator ρ (N' - fun _ ↦ N' ⊥) t ω
       = stochIntegral B U (stopIndicator ρ (N - fun _ ↦ N ⊥)) 𝓕 P t ω := by
@@ -389,15 +384,13 @@ theorem IsSemimartingale.semimartContinuousPart_semimartIntegral_of_norm_le
     (hUC : ∀ t ω, ‖U t ω‖ ≤ C) :
     ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart (U ●[B; 𝓕, P] X) 𝓕 P t ω
       = (U ●[B; 𝓕, P] semimartContinuousPart X 𝓕 P) t ω := by
-  obtain ⟨hc, hc_ad, hc_cadlag, hc_jump, hc_bot⟩ :=
+  obtain ⟨hc, hc_ad, hc_cadlag, hc_jump, -⟩ :=
     hX.isLocallySquareIntegrable_semimartContinuousPart
-  have hcc := hc.semimartContinuousPart_of_jump_eq_zero hc_ad hc_cadlag hc_jump
-    (by filter_upwards [hc_bot] with ω hω using hω)
+  have hXcs := hX.isSemimartingale_semimartContinuousPart
+  have hZc := hX.semimartContinuousPart_sub_semimartContinuousPart_eq_zero
   -- an opaque name for `Xᶜ`
   obtain ⟨Xc, hXc_def⟩ : ∃ Xc, Xc = semimartContinuousPart X 𝓕 P := ⟨_, rfl⟩
-  rw [← hXc_def] at hc hc_ad hc_cadlag hc_jump hc_bot hcc ⊢
-  have hXcs : IsSemimartingale Xc 𝓕 P :=
-    IsLocalMartingale.isSemimartingale (hc.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hc_ad hc_cadlag
+  rw [← hXc_def] at hc hc_ad hc_cadlag hc_jump hXcs hZc ⊢
   have hbdd : ∀ ω t, BddAbove ((fun s ↦ ‖U s ω‖) '' Iic t) :=
     fun ω t ↦ ⟨C, by rintro _ ⟨s, -, rfl⟩; exact hUC s ω⟩
   -- `∫ B (U, dXᶜ)` is a locally square-integrable martingale without jumps
@@ -413,21 +406,11 @@ theorem IsSemimartingale.semimartContinuousPart_semimartIntegral_of_norm_le
     rw [h₁ t, h₂ t, map_zero]
   have hWc := hW_loc.semimartContinuousPart_of_jump_eq_zero hWs.stronglyAdapted hWs.isCadlag
     hW_jump (ae_of_all _ fun ω ↦ by rw [hW_bot, Pi.zero_apply])
-  -- `Z = X - Xᶜ` has no continuous part
-  have hZs : IsSemimartingale (X + (-1 : ℝ) • Xc) 𝓕 P := hX.add (hXcs.const_smul (-1))
-  obtain ⟨Z, hZ_def⟩ : ∃ Z, Z = X + (-1 : ℝ) • Xc := ⟨_, rfl⟩
-  rw [← hZ_def] at hZs
-  have hXZ : X = Z + Xc := by
-    ext t ω
-    simp [hZ_def]
-  have hZc : ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart Z 𝓕 P t ω = 0 := by
-    have h_add := hZs.semimartContinuousPart_add hXcs
-    rw [← hXZ, ← hXc_def] at h_add
-    filter_upwards [h_add, hcc] with ω h₁ h₂ t
-    have := h₁ t
-    rw [Pi.add_apply, Pi.add_apply, h₂ t] at this
-    linear_combination (norm := abel_nf) -this
-  -- `R = ∫ B (U, dZ)` has no continuous part
+  -- `R = ∫ B (U, dZ)` has no continuous part, for `Z = X - Xᶜ`
+  have hZs : IsSemimartingale (X - Xc) 𝓕 P := hX.sub hXcs
+  obtain ⟨Z, hZ_def⟩ : ∃ Z, Z = X - Xc := ⟨_, rfl⟩
+  rw [← hZ_def] at hZs hZc
+  have hXZ : X = Z + Xc := by rw [hZ_def, sub_add_cancel]
   have hRc := hZs.semimartContinuousPart_semimartIntegral_eq_zero (B := B) hZc hU hUC
   have hUZ := hZs.isSemimartIntegrable_of_bddAbove (B := B) hU hbdd
   have hRs : IsSemimartingale (U ●[B; 𝓕, P] Z) 𝓕 P := isSemimartingale_semimartIntegral
@@ -435,14 +418,11 @@ theorem IsSemimartingale.semimartContinuousPart_semimartIntegral_of_norm_le
   rw [← hXZ, ← hW_def] at h_add
   obtain ⟨R, hR_def⟩ : ∃ R, R = (U ●[B; 𝓕, P] Z) := ⟨_, rfl⟩
   rw [← hR_def] at hRc hRs h_add
-  -- `∫ B (U, dX) = R + ∫ B (U, dXᶜ)`
-  have hUXs : IsSemimartingale (U ●[B; 𝓕, P] X) 𝓕 P := isSemimartingale_semimartIntegral
-  have hUX : ∀ᵐ ω ∂P, ∀ t, (U ●[B; 𝓕, P] X) t ω = (R + W) t ω := by
-    filter_upwards [h_add] with ω e t
-    rw [e t, Pi.add_apply, Pi.add_apply]
-  filter_upwards [hUXs.semimartContinuousPart_congr hUX, hRs.semimartContinuousPart_add hWs, hWc,
-    hRc] with ω e₁ e₂ e₃ e₄ t
-  rw [e₁ t, e₂ t, Pi.add_apply, Pi.add_apply, e₃ t, e₄ t, zero_add]
+  -- `∫ B (U, dX) = ∫ B (U, dXᶜ) + R`
+  refine isSemimartingale_semimartIntegral.semimartContinuousPart_eq_of_ae_eq_add hWs hRs ?_ hWc
+    hRc
+  filter_upwards [h_add] with ω e t
+  rw [e t, add_comm]
 
 /-- **The continuous martingale part of a stochastic integral, vector integrands** (Jacod–Shiryaev,
 I.4.52): for `V ∈ L(X)`, `V ∈ L(Xᶜ)` and `(∫ B (V, dX))ᶜ = ∫ B (V, dXᶜ)` up to
@@ -458,7 +438,7 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral_bilin
       ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart (V ●[B; 𝓕, P] X) 𝓕 P t ω
         = (V ●[B; 𝓕, P] semimartContinuousPart X 𝓕 P) t ω := by
   have hV_pred := hV.isStronglyPredictable
-  obtain ⟨hc, hc_ad, hc_cadlag, -, -⟩ := hX.isLocallySquareIntegrable_semimartContinuousPart
+  have hXcs := hX.isSemimartingale_semimartContinuousPart
   -- the normalized integral `Z₀ = ∫ B (U, dX)` and its continuous part
   have hZ₀c := hX.semimartContinuousPart_semimartIntegral_of_norm_le (B := B) hV_pred.normalize
     (C := 1) fun _ _ ↦ norm_inv_one_add_norm_smul_le _
@@ -468,9 +448,7 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral_bilin
     isSemimartingale_semimartIntegral
   have hVX := hV.ae_semimartIntegral_eq_normalize hX
   obtain ⟨Xc, hXc_def⟩ : ∃ Xc, Xc = semimartContinuousPart X 𝓕 P := ⟨_, rfl⟩
-  rw [← hXc_def] at hc hc_ad hc_cadlag hZ₀c ⊢
-  have hXcs : IsSemimartingale Xc 𝓕 P :=
-    IsLocalMartingale.isSemimartingale (hc.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hc_ad hc_cadlag
+  rw [← hXc_def] at hXcs hZ₀c ⊢
   have hU_Xc := hXcs.isSemimartIntegrable_normalize (B := B) hV_pred
   have hW : IsSemimartingale ((fun t ω ↦ (1 + ‖V t ω‖)⁻¹ • V t ω) ●[B; 𝓕, P] Xc) 𝓕 P :=
     isSemimartingale_semimartIntegral
@@ -479,9 +457,7 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral_bilin
   rw [← hZ₀_def] at hZ₀c hK hZ₀s hVX
   -- the real case for `1 + ‖V‖` against `Z₀`
   obtain ⟨hKc, hKc_eq⟩ := hK.semimartContinuousPart_semimartIntegral hZ₀s
-  have hZ₀cs : IsSemimartingale (semimartContinuousPart Z₀ 𝓕 P) 𝓕 P := by
-    obtain ⟨h₁, h₂, h₃, -, -⟩ := hZ₀s.isLocallySquareIntegrable_semimartContinuousPart
-    exact IsLocalMartingale.isSemimartingale (h₁.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) h₂ h₃
+  have hZ₀cs := hZ₀s.isSemimartingale_semimartContinuousPart
   -- transfer to `∫ B (U, dXᶜ)`
   obtain ⟨hK', hK'_eq⟩ := hKc.congr_right hZ₀cs hW
     (by filter_upwards [hZ₀c] with ω hω t using by rw [hω t, hω ⊥])

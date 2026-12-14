@@ -2,6 +2,8 @@ module
 
 public import Mathlib.MeasureTheory.Constructions.Polish.Basic
 
+import Mathlib.Topology.Metrizable.Urysohn
+
 @[expose] public section
 
 open Topology
@@ -46,3 +48,10 @@ instance StandardBorelSpace.sigma_countable [∀ n, StandardBorelSpace (γ n)] :
     StandardBorelSpace ((n : ι) × γ n) :=
   letI := fun n => upgradeStandardBorel (γ n)
   inferInstance
+
+/-- A compact Hausdorff second-countable space is Polish: it is metrizable by Urysohn's
+metrization theorem, and a compact metric space is complete. -/
+lemma PolishSpace.of_compactSpace_of_secondCountableTopology {X : Type*} [TopologicalSpace X]
+    [CompactSpace X] [T2Space X] [SecondCountableTopology X] : PolishSpace X := by
+  let := TopologicalSpace.metrizableSpaceMetric X
+  infer_instance

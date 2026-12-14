@@ -25,8 +25,8 @@ expansion.
 * `IsCadlag.eventually_norm_sub_leftStep_le`: for fine partitions, the increments of a càdlàg
   function over the cells which do not contain a large jump are small.
 * `IsCadlag.tendsto_sum_partitionIic_of_isLittleO`: convergence of the sums of a remainder.
-* `eq_of_forall_mem_denseSet`, `tendsto_tsum_Iic_nhdsGT`, `tendsto_setIntegral_Ioc_nhdsGT`:
-  right-continuity tools, used to pass from a fixed time to all times.
+* `tendsto_tsum_Iic_nhdsGT`, `tendsto_setIntegral_Ioc_nhdsGT`: right-continuity tools, used to
+  pass from a fixed time to all times.
 
 ## References
 
@@ -538,71 +538,10 @@ theorem _root_.IsCadlag.tendsto_sum_partitionIic_of_isLittleO (hf : IsCadlag f) 
 
 end Pathwise
 
-section Order
-
-variable {ι : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι]
-  [SecondCountableTopology ι]
-
-/-- A neighbourhood of `u` at its right, when `u` is not isolated from the right, contains points
-of the countable dense set `denseSet ι` strictly above `u`. -/
-lemma exists_mem_denseSet_of_mem_nhdsGT {u : ι} {S : Set ι} (hS : S ∈ 𝓝[>] u)
-    [hne : (𝓝[>] u).NeBot] :
-    ∃ s ∈ denseSet ι, s ∈ S ∧ u < s := by
-  obtain ⟨U, hU, huU, hUS⟩ := mem_nhdsWithin.1 hS
-  have h_ne : (U ∩ Set.Ioi u).Nonempty :=
-    Filter.nonempty_of_mem (Set.inter_comm _ _ ▸ inter_mem_nhdsWithin _ (hU.mem_nhds huU))
-  obtain ⟨s, hsU, hs⟩ := (denseSet_dense ι).inter_open_nonempty _ (hU.inter isOpen_Ioi) h_ne
-  exact ⟨s, hs, hUS hsU, hsU.2⟩
-
-/-- Every point lies below a point of the countable dense set. -/
-lemma exists_mem_denseSet_le (t : ι) : ∃ T ∈ denseSet ι, t ≤ T := by
-  rcases (𝓝[>] t).eq_or_neBot with h | h
-  · exact ⟨t, mem_denseSet_of_nhdsGT_eq_bot h, le_rfl⟩
-  · obtain ⟨s, hs, -, hts⟩ := exists_mem_denseSet_of_mem_nhdsGT (u := t) (S := Set.univ) univ_mem
-    exact ⟨s, hs, hts.le⟩
-
-/-- A right-continuous real function which is monotone on the countable dense set `denseSet ι` is
-monotone. -/
-lemma monotone_of_isRightContinuous_of_denseSet {f : ι → ℝ} (hf : IsRightContinuous f)
-    (h : ∀ s ∈ denseSet ι, ∀ t ∈ denseSet ι, s ≤ t → f s ≤ f t) :
-    Monotone f := by
-  intro u v huv
-  rcases huv.eq_or_lt with rfl | huv
-  · exact le_rfl
-  refine le_of_forall_pos_lt_add fun ε hε ↦ ?_
-  -- a point of the dense set in `[u, v)` at which `f` is close to `f u`
-  obtain ⟨s, hs, hsv, hfs⟩ : ∃ s ∈ denseSet ι, s ≤ v ∧ f u < f s + ε / 2 := by
-    rcases (𝓝[>] u).eq_or_neBot with h_bot | h_ne
-    · exact ⟨u, mem_denseSet_of_nhdsGT_eq_bot h_bot, huv.le, by linarith⟩
-    have h1 : {w | f u - ε / 2 < f w} ∈ 𝓝[>] u :=
-      (hf u).eventually (Ioi_mem_nhds (by linarith))
-    obtain ⟨s, hs, ⟨hfs, hsv⟩, -⟩ :=
-      exists_mem_denseSet_of_mem_nhdsGT (inter_mem h1 (Ioo_mem_nhdsGT huv))
-    exact ⟨s, hs, hsv.2.le, by simp only [Set.mem_ofPred_eq] at hfs; linarith⟩
-  -- a point of the dense set in `[v, ∞)` at which `f` is close to `f v`
-  obtain ⟨t, ht, hvt, hft⟩ : ∃ t ∈ denseSet ι, v ≤ t ∧ f t < f v + ε / 2 := by
-    rcases (𝓝[>] v).eq_or_neBot with h_bot | h_ne
-    · exact ⟨v, mem_denseSet_of_nhdsGT_eq_bot h_bot, le_rfl, by linarith⟩
-    have h1 : {w | f w < f v + ε / 2} ∈ 𝓝[>] v :=
-      (hf v).eventually (Iio_mem_nhds (by linarith))
-    obtain ⟨t, ht, hft, hvt⟩ := exists_mem_denseSet_of_mem_nhdsGT h1
-    exact ⟨t, ht, hvt.le, hft⟩
-  linarith [h s hs t ht (hsv.trans hvt)]
-
-end Order
-
 section RightContinuity
 
 variable {ι : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
   [OrderTopology ι] [SecondCountableTopology ι]
-
-/-- At a point which is not isolated from the right, the points of the dense set at its right
-accumulate. -/
-lemma neBot_nhdsGT_inf_principal_denseSet {t : ι} [(𝓝[>] t).NeBot] :
-    (𝓝[>] t ⊓ 𝓟 (denseSet ι)).NeBot := by
-  refine inf_principal_neBot_iff.2 fun S hS ↦ ?_
-  obtain ⟨s, hs, hsS, -⟩ := exists_mem_denseSet_of_mem_nhdsGT hS
-  exact ⟨s, hsS, hs⟩
 
 /-- **A right-continuous function takes values in the closure of its values on the dense set.** -/
 lemma mem_closure_image_denseSet {M : Type*} [TopologicalSpace M] {f : ι → M}
@@ -610,22 +549,9 @@ lemma mem_closure_image_denseSet {M : Type*} [TopologicalSpace M] {f : ι → M}
     f t ∈ closure (f '' denseSet ι) := by
   rcases (𝓝[>] t).eq_or_neBot with h_bot | h_ne
   · exact subset_closure ⟨t, mem_denseSet_of_nhdsGT_eq_bot h_bot, rfl⟩
-  have := neBot_nhdsGT_inf_principal_denseSet (t := t)
-  exact mem_closure_of_tendsto ((hf t).tendsto.mono_left inf_le_left)
-    (eventually_inf_principal.2 (Eventually.of_forall fun d hd ↦ ⟨d, hd, rfl⟩))
-
-/-- **Two right-continuous functions which agree on the dense set `denseSet ι` agree.** -/
-lemma eq_of_forall_mem_denseSet {M : Type*} [TopologicalSpace M] [T2Space M] {f g : ι → M}
-    (hf : ∀ t, ContinuousWithinAt f (Set.Ioi t) t) (hg : ∀ t, ContinuousWithinAt g (Set.Ioi t) t)
-    (h : ∀ d ∈ denseSet ι, f d = g d) (t : ι) :
-    f t = g t := by
-  rcases (𝓝[>] t).eq_or_neBot with h_bot | h_ne
-  · exact h t (mem_denseSet_of_nhdsGT_eq_bot h_bot)
-  have := neBot_nhdsGT_inf_principal_denseSet (t := t)
-  have hfg : f =ᶠ[𝓝[>] t ⊓ 𝓟 (denseSet ι)] g :=
-    eventually_inf_principal.2 (Eventually.of_forall fun d hd ↦ h d hd)
-  exact tendsto_nhds_unique (((hf t).tendsto.mono_left inf_le_left).congr' hfg)
-    ((hg t).tendsto.mono_left inf_le_left)
+  have := (denseSet_dense ι).comap_val_nhdsWithin_Ioi_neBot h_ne
+  exact mem_closure_of_tendsto ((hf t).tendsto.comp (tendsto_comap (f := ((↑) : denseSet ι → ι))))
+    (Eventually.of_forall fun d ↦ ⟨d, d.property, rfl⟩)
 
 omit [SecondCountableTopology ι] in
 /-- **Right-continuity of sums over `[⊥, t]`**: for a function `g` which is absolutely summable on
@@ -658,7 +584,7 @@ lemma le_zero_of_forall_mem_denseSet {f : ι → ℝ} {t : ι} (hf : ContinuousW
   · exact h t (mem_denseSet_of_nhdsGT_eq_bot h_bot) htS
   have h_ne' : (𝓝[>] t ⊓ 𝓟 (denseSet ι ∩ S)).NeBot := by
     refine inf_principal_neBot_iff.2 fun U hU ↦ ?_
-    obtain ⟨s, hs, hsU, -⟩ := exists_mem_denseSet_of_mem_nhdsGT (inter_mem hU hS)
+    obtain ⟨s, hs, hsU, -⟩ := (denseSet_dense ι).exists_mem_of_mem_nhdsGT (inter_mem hU hS)
     exact ⟨s, hsU.1, hs, hsU.2⟩
   exact le_of_tendsto (hf.tendsto.mono_left inf_le_left)
     (eventually_inf_principal.2 (Eventually.of_forall

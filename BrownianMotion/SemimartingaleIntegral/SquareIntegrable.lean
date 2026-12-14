@@ -223,7 +223,7 @@ theorem IsSquareIntegrable.ae_stochIntegral_eq_stochasticIntegralL2
     (hQ_rc ω).add (isRightContinuous_jumpSqSumReal ω)
   have hR_mono (ω : Ω) : Monotone (R · ω) :=
     (monotone_predQuadVariation ω).add (monotone_jumpSqSumReal ω)
-  set ν := doleansMeasureOfMono P R hR_adapted hR_rc hR_mono with hν_def
+  set ν := doleansMeasureOfMono P R with hν_def
   set S := ⨆ s, ∫⁻ ω, ‖M s ω‖ₑ ^ 2 ∂P
   have hS : S ≠ ∞ := by
     have h := hM.iSup_lintegral_sq_lt_top
@@ -254,18 +254,16 @@ theorem IsSquareIntegrable.ae_stochIntegral_eq_stochasticIntegralL2
           exact ENNReal.toReal_mono (ENNReal.mul_ne_top (by simp) hS)
             (hM.lintegral_ofReal_jumpSqSumReal_le t)
   -- integrals against `d⟨M⟩` are bounded by integrals against `dR`
-  have h_kernel (ω : Ω) : StieltjesFunction.kernelOfRightContAdaptedMono hR_adapted hR_rc hR_mono ω
-      = stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω) + stieltjesMeasureOfMono (jumpSqSumReal M · ω) := by
-    rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono, stieltjesMeasureOfMono_add
-        (monotone_predQuadVariation ω) (hQ_rc ω) (monotone_jumpSqSumReal ω)
-        (isRightContinuous_jumpSqSumReal ω)]
+  have h_add (ω : Ω) : stieltjesMeasureOfMono (R · ω)
+      = stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω) + stieltjesMeasureOfMono (jumpSqSumReal M · ω) :=
+    stieltjesMeasureOfMono_add (monotone_predQuadVariation ω) (hQ_rc ω)
+      (monotone_jumpSqSumReal ω) (isRightContinuous_jumpSqSumReal ω)
   have h_le_ν {f : ι × Ω → ℝ≥0∞} (hf : Measurable f) :
       ∫⁻ p, f p ∂(predQuadVariationMeasure M P 𝓕) ≤ ∫⁻ p, f p ∂ν := by
-    rw [lintegral_predQuadVariationMeasure hf, hν_def, lintegral_doleansMeasureOfMono _ _ _ hf]
+    rw [lintegral_predQuadVariationMeasure hf, hν_def,
+      lintegral_doleansMeasureOfMono hR_adapted hR_rc hR_mono hf]
     refine lintegral_mono fun ω ↦ ?_
-    rw [h_kernel, predQuadVariationKernel, StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono]
+    rw [h_add]
     exact lintegral_mono' (Measure.le_add_right le_rfl) le_rfl
   -- the approximating simple processes
   have hV_memν : MemLp (uncurry V) 2 ν :=
@@ -343,13 +341,11 @@ theorem IsSquareIntegrable.ae_stochIntegral_eq_stochasticIntegralL2
           lintegral_mono fun ω ↦ mul_le_mul' (leftValue_controlTime_le ω)
             (setLIntegral_le_lintegral _ _)
       _ = k * ENNReal.ofReal (4 * ‖B‖ ^ 2) * ∫⁻ p, ‖W n p.1 p.2 - V p.1 p.2‖ₑ ^ 2 ∂ν := by
-          rw [hν_def, lintegral_doleansMeasureOfMono _ _ _ (hWV_meas n), mul_assoc,
-            ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
+          rw [hν_def, lintegral_doleansMeasureOfMono hR_adapted hR_rc hR_mono (hWV_meas n),
+            mul_assoc, ← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
             ← lintegral_const_mul' _ _ (by simp)]
           congr with ω
-          rw [h_meas_A, lintegral_smul_measure, smul_eq_mul,
-            StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-            StieltjesFunction.measure_rightContMono]
+          rw [h_meas_A, lintegral_smul_measure, smul_eq_mul]
       _ ≤ k * ENNReal.ofReal (4 * ‖B‖ ^ 2) * 4⁻¹ ^ n := by
           gcongr
           exact (hW n).le

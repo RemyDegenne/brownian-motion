@@ -159,6 +159,23 @@ lemma partitionIic_eq_filter {n : ℕ} {s t : ι} (hs : s ∈ denseFinset ι n) 
     · exact Or.inr (Or.inl (le_antisymm hxs hst))
     · exact Or.inr (Or.inr ⟨hx, hxs⟩)
 
+omit [MeasurableSpace ι] [BorelSpace ι] in
+/-- For `s` in the `n`-th finite set `denseFinset ι n` and `s ≤ t`, a sum along the partition
+`partitionIic n t` minus the sum along `partitionIic n s` is the sum over the cells above `s`. -/
+lemma sum_partitionIic_sub_sum_partitionIic {M : Type*} [AddCommGroup M] (g : ι → ι → M)
+    {n : ℕ} {s t : ι} (hs : s ∈ denseFinset ι n) (hst : s ≤ t) :
+    ∑ d ∈ partitionIic n t, g (leftStep (partitionIic n t) d) d
+        - ∑ d ∈ partitionIic n s, g (leftStep (partitionIic n s) d) d
+      = ∑ d ∈ (partitionIic n t).filter (fun d ↦ ¬ d ≤ s),
+          g (leftStep (partitionIic n t) d) d := by
+  classical
+  have h : ∑ d ∈ (partitionIic n t).filter (· ≤ s),
+        g (leftStep ((partitionIic n t).filter (· ≤ s)) d) d
+      = ∑ d ∈ (partitionIic n t).filter (· ≤ s), g (leftStep (partitionIic n t) d) d :=
+    Finset.sum_congr rfl fun d hd ↦ by rw [leftStep_filter_le (Finset.mem_filter.1 hd).2]
+  rw [partitionIic_eq_filter hs hst, h,
+    ← Finset.sum_filter_add_sum_filter_not (partitionIic n t) (· ≤ s), add_sub_cancel_left]
+
 variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 /-- **Sums of squared increments along partitions**: for a semimartingale `X`, almost surely, the
@@ -268,8 +285,8 @@ theorem IsSemimartingale.ae_monotone_semimartQuadVariation (hX : IsSemimartingal
     ae_all_iff.2 fun n ↦ (ae_ball_iff (denseSet_countable ι)).2 fun s _ ↦
       hX.ae_sumSqIncrement_eq n s
   filter_upwards [h_lim, h_riem, hX.ae_isCadlag_semimartQuadVariation] with ω hω h_riem h_cadlag
-  refine monotone_of_isRightContinuous_of_denseSet h_cadlag.isRightContinuous
-    fun s hs t ht hst ↦ ?_
+  refine (denseSet_dense ι).monotone_of_isRightContinuous (fun _ ↦ mem_denseSet_of_nhdsGT_eq_bot)
+    (fun ⟨s, hs⟩ ⟨t, ht⟩ hst ↦ ?_) h_cadlag.isRightContinuous
   -- on the dense set, `[X]` is the limit of the sums of the squared increments
   have h_tend (u : ι) (hu : u ∈ denseSet ι) :
       Tendsto (fun n ↦ (sumSqIncrement (X · ω) (partitionIic (φ n) u)).toReal) atTop
@@ -312,12 +329,9 @@ theorem IsSemimartingale.ae_jumpSqSum_lt_top (hX : IsSemimartingale X 𝓕 P) :
   filter_upwards [(ae_ball_iff (denseSet_countable ι)).2 fun s _ ↦ hX.ae_jumpSqSum_le s]
     with ω hω t
   -- a point of the dense set after `t`
-  obtain ⟨s, hs, hts⟩ : ∃ s ∈ denseSet ι, t ≤ s := by
-    rcases (𝓝[>] t).eq_or_neBot with h_bot | h_ne
-    · exact ⟨t, mem_denseSet_of_nhdsGT_eq_bot h_bot, le_rfl⟩
-    · obtain ⟨s, hs, -, hts⟩ := exists_mem_denseSet_of_mem_nhdsGT (u := t) (S := Set.univ) univ_mem
-      exact ⟨s, hs, hts.le⟩
-  exact ((jumpSqSum_mono X ω hts).trans (hω s hs)).trans_lt ENNReal.ofReal_lt_top
+  obtain ⟨s, hs, hts, -⟩ := exists_mem_denseSet_coe_Ico (WithTop.coe_lt_top t)
+  exact ((jumpSqSum_mono X ω (WithTop.coe_le_coe.1 hts)).trans (hω s hs)).trans_lt
+    ENNReal.ofReal_lt_top
 
 end Properties
 

@@ -45,10 +45,17 @@ where `β(v, v')` is the continuous bilinear form `(x, y) ↦ ⟪B v x, B' v' y�
   `⟨β, [[X, X]]⟩ = ⟨β, [[X]]⟩`, up to indistinguishability.
 * `ProbabilityTheory.IsSemimartingale.ae_locallyBoundedVariationOn_semimartTraceCovariation`: the
   paths of `[[X, Y]]` are right-continuous with locally bounded variation.
+* `ProbabilityTheory.IsSemimartingale.ae_semimartTraceCovariation_innerSL`:
+  `⟨⟪·, ·⟫, [[X, Y]]⟩ = [X, Y]`, up to indistinguishability.
 * `ProbabilityTheory.IsSemimartingale.ae_semimartCovariation_semimartIntegral_cross`,
   `ProbabilityTheory.IsSemimartingale.semimartCovariation_semimartIntegral_cross_indistinguishable`:
   the covariation of integrals against two semimartingales, at a fixed time and up to
   indistinguishability.
+* `IsSemimartingale.ae_semimartCovariation_semimartIntegral_semimartIntegral_of_bddAbove`:
+  for locally bounded predictable real processes `V` and `W`, `[V ● X, W ● Y] = ∫ V W d[X, Y]`.
+* `ProbabilityTheory.IsSemimartingale.semimartCovariation_semimartIntegral_left_indistinguishable`:
+  `[V ● X, Y] = ∫ V d[X, Y]` for a locally bounded predictable real process `V` and any
+  semimartingale `Y` (Protter, II.29).
 
 ## Implementation notes
 
@@ -61,6 +68,12 @@ gives the integral against `[[Z]]` of the forms `(z, z') ↦ ⟪B v (fst z), B' 
 are the images by `crossBilinFormL` of the forms `β(v, v')`. An integral against
 `[[X, Y]] = [[Z]] ∘ crossBilinFormL` is an integral against `[[Z]]`
 (`stieltjesIntegral_apply_comp_right`).
+
+For real integrands and scalar multiplications `B = B'`, the bilinear form `β(v, w)` is
+`v w ⟪·, ·⟫`, and an integral of `φ ⟪·, ·⟫` against `[[X, Y]]` is an integral of `φ` against
+`⟨⟪·, ·⟫, [[X, Y]]⟩ = [X, Y]` (`stieltjesIntegral_apply_smul_const`). The formula
+`[V ● X, Y] = ∫ V d[X, Y]` is the case `W = 1`, since `1 ● Y = Y - Y_⊥` has the same covariations
+as `Y`.
 
 As for `ProbabilityTheory.BilinFormSpace`, the space `F →L[ℝ] F' →L[ℝ] ℝ` is wrapped in the type
 synonym `BilinFormSpace₂ F F'`, since instance search does not find the normed structure of
@@ -301,6 +314,36 @@ theorem IsSemimartingale.ae_semimartTraceCovariation_self_apply
 
 end CrossCovariation
 
+section CovariationInner
+
+variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] {mΩ : MeasurableSpace Ω}
+  {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous]
+  [𝓕.IsComplete P] [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
+  {X Y : ι → Ω → F}
+
+/-- **The cross covariation paired with the inner product is the covariation**: almost surely,
+`⟨⟪·, ·⟫, [[X, Y]]_t⟩ = [X, Y]_t` for all `t`. Both sides are limits in probability of the sums
+`∑_d ⟪ΔX_d, ΔY_d⟫` and have right-continuous paths. -/
+theorem IsSemimartingale.ae_semimartTraceCovariation_innerSL (hX : IsSemimartingale X 𝓕 P)
+    (hY : IsSemimartingale Y 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, semimartTraceCovariation X Y 𝓕 P t ω (BilinFormSpace₂.of F F (innerSL ℝ))
+      = semimartCovariation X Y 𝓕 P t ω := by
+  have h : (fun t ω ↦ semimartTraceCovariation X Y 𝓕 P t ω (BilinFormSpace₂.of F F (innerSL ℝ)))
+      ≡ᵐ[P] semimartCovariation X Y 𝓕 P := by
+    refine indistinguishable_of_modification' ?_ ?_ fun t ↦ tendstoInMeasure_ae_unique
+      (hX.tendstoInMeasure_sum_semimartTraceCovariation hY (innerSL ℝ) t)
+      ((hX.tendstoInMeasure_sum_inner hY t).congr_left fun n ↦ ae_of_all _ fun ω ↦ by
+        rfl)
+    · filter_upwards [hX.ae_locallyBoundedVariationOn_semimartTraceCovariation hY]
+        with ω ⟨hrc, _⟩
+      exact fun s ↦ (ContinuousLinearMap.apply ℝ ℝ (BilinFormSpace₂.of F F
+        (innerSL ℝ))).continuous.continuousAt.comp_continuousWithinAt (hrc s)
+    · filter_upwards [hX.ae_locallyBoundedVariationOn_semimartCovariation hY] with ω h using h.1
+  exact h
+
+end CovariationInner
+
 /-! ### The covariation of integrals against two semimartingales -/
 
 section Bracket
@@ -454,5 +497,93 @@ theorem IsSemimartingale.semimartCovariation_semimartIntegral_cross_indistinguis
         (hV_bdd ω t) (hV'_bdd ω t)
 
 end Bracket
+
+/-! ### The covariation of integrals of real processes -/
+
+section BracketReal
+
+variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
+  [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X Y : ι → Ω → F}
+
+/-- **The covariation of the integrals of two locally bounded real processes**: for locally
+bounded predictable real processes `V` and `W`, almost surely
+`[V ● X, W ● Y]_t = ∫_{(⊥, t]} V W d[X, Y]` for all `t`. It is the case of scalar multiplications
+of `IsSemimartingale.semimartCovariation_semimartIntegral_cross_indistinguishable`: the bilinear
+form `(x, y) ↦ ⟪v x, w y⟫` is `v w ⟪·, ·⟫`, and `⟨⟪·, ·⟫, [[X, Y]]⟩ = [X, Y]`. -/
+theorem IsSemimartingale.ae_semimartCovariation_semimartIntegral_semimartIntegral_of_bddAbove
+    (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) {V W : ι → Ω → ℝ}
+    (hV : IsStronglyPredictable 𝓕 V) (hV_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t))
+    (hW : IsStronglyPredictable 𝓕 W) (hW_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖W s ω‖) '' Iic t)) :
+    ∀ᵐ ω ∂P, ∀ t, semimartCovariation (V ●[𝓕, P] X) (W ●[𝓕, P] Y) 𝓕 P t ω
+      = stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (fun s ↦ V s ω * W s ω)
+          (semimartCovariation X Y 𝓕 P · ω) t := by
+  obtain ⟨β, hβ⟩ : ∃ β : BilinFormSpace₂ F F, β = BilinFormSpace₂.of F F (innerSL ℝ) := ⟨_, rfl⟩
+  obtain ⟨Φ, hΦ_def⟩ : ∃ Φ : ℝ × ℝ → BilinFormSpace₂ F F, Φ = fun p ↦ BilinFormSpace₂.of F F
+      ((innerSL ℝ : F →L[ℝ] F →L[ℝ] ℝ).bilinearComp (ContinuousLinearMap.lsmul ℝ ℝ p.1)
+        (ContinuousLinearMap.lsmul ℝ ℝ p.2)) := ⟨_, rfl⟩
+  have hΦ (a b : ℝ) : Φ (a, b) = (a * b) • β := by
+    rw [hΦ_def, hβ]
+    dsimp only
+    rw [← LinearIsometryEquiv.map_smul]
+    congr 1
+    ext x y
+    simp only [ContinuousLinearMap.bilinearComp_apply, ContinuousLinearMap.lsmul_apply,
+      innerSL_apply_apply, real_inner_smul_left, real_inner_smul_right,
+      FunLike.coe_smul, Pi.smul_apply, smul_eq_mul]
+    change _ = _ * inner ℝ x y
+    ring
+  have h := hX.semimartCovariation_semimartIntegral_cross_indistinguishable
+    (B := ContinuousLinearMap.lsmul ℝ ℝ) (B' := ContinuousLinearMap.lsmul ℝ ℝ) hY hV hV_bdd hW
+    hW_bdd
+  have h' : semimartCovariation (V ●[𝓕, P] X) (W ●[𝓕, P] Y) 𝓕 P ≡ᵐ[P] fun t ω ↦
+      stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ) (fun s ↦ Φ (V s ω, W s ω))
+        (semimartTraceCovariation X Y 𝓕 P · ω) t := by
+    subst hΦ_def
+    exact h
+  filter_upwards [h', hX.ae_semimartTraceCovariation_innerSL hY,
+    hX.ae_locallyBoundedVariationOn_semimartTraceCovariation hY] with ω h₁ h₂ ⟨hrc, hbv⟩ t
+  obtain ⟨K, hK⟩ := hV_bdd ω t
+  obtain ⟨K', hK'⟩ := hW_bdd ω t
+  rw [h₁ t]
+  simp only [hΦ]
+  rw [stieltjesIntegral_apply_smul_const hbv hrc (φ := fun s ↦ V s ω * W s ω)
+    ((hV.stronglyMeasurable_apply_right ω).mul (hW.stronglyMeasurable_apply_right ω))
+    (K := K * K') (fun s hs ↦ ?_) β]
+  · congr 1
+    ext s
+    rw [hβ, h₂ s]
+  · rw [norm_mul]
+    exact mul_le_mul (hK ⟨s, hs.2, rfl⟩) (hK' ⟨s, hs.2, rfl⟩) (norm_nonneg _)
+      ((norm_nonneg _).trans (hK ⟨s, hs.2, rfl⟩))
+
+/-- **The covariation of an integral with a semimartingale** (Protter, II.29): for a locally
+bounded predictable real process `V`, `[V ● X, Y] = ∫ V d[X, Y]` up to indistinguishability. It is
+the case `W = 1` of
+`IsSemimartingale.ae_semimartCovariation_semimartIntegral_semimartIntegral_of_bddAbove`, since
+`1 ● Y = Y - Y_⊥` has the same covariations as `Y`. -/
+theorem IsSemimartingale.semimartCovariation_semimartIntegral_left_indistinguishable
+    (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) {V : ι → Ω → ℝ}
+    (hV : IsStronglyPredictable 𝓕 V) (hV_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t)) :
+    semimartCovariation (V ●[𝓕, P] X) Y 𝓕 P ≡ᵐ[P] fun t ω ↦
+      stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (V · ω)
+        (semimartCovariation X Y 𝓕 P · ω) t := by
+  have hI : IsSemimartingale (V ●[𝓕, P] X) 𝓕 P := isSemimartingale_semimartIntegral
+  have hY₁ : IsSemimartingale ((fun _ _ ↦ (1 : ℝ)) ●[𝓕, P] Y) 𝓕 P :=
+    isSemimartingale_semimartIntegral
+  have h := hX.ae_semimartCovariation_semimartIntegral_semimartIntegral_of_bddAbove hY hV hV_bdd
+    (isStronglyPredictable_const 𝓕 (1 : ℝ)) fun ω t ↦ ⟨1, by simp [upperBounds]⟩
+  simp only [mul_one] at h
+  refine .trans (indistinguishable_of_modification' ?_ ?_ fun t ↦ ?_) h
+  · filter_upwards [hI.ae_locallyBoundedVariationOn_semimartCovariation hY] with ω h using h.1
+  · filter_upwards [hI.ae_locallyBoundedVariationOn_semimartCovariation hY₁] with ω h using h.1
+  rw [semimartCovariation_comm, semimartCovariation_comm (X := V ●[𝓕, P] X)]
+  refine (hY.semimartCovariation_ae_eq_of_ae_sub_bot_eq hY₁ hI ?_ t).symm
+  filter_upwards [hY.ae_semimartIntegral_lsmul_one] with ω h t
+  rw [h, h, sub_self, sub_zero]
+
+end BracketReal
 
 end ProbabilityTheory

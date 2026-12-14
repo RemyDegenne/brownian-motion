@@ -14,10 +14,8 @@ public import BrownianMotion.Ito.ContinuousPart
 For a semimartingale `X` with values in a Hilbert space, we show that the quadratic variation
 `[X] = ‖X‖² - ‖X_⊥‖² - 2 ∫ ⟪X₋, dX⟫` is `⟨Xᶜ⟩ + ∑_{s ≤ ·} ‖ΔX_s‖²`, where `Xᶜ` is the continuous
 martingale part of `X` (Métivier, 26.5). In particular, the continuous part `[X] - ∑ ‖ΔX‖²` of
-`[X]` is the predictable quadratic variation `⟨Xᶜ⟩`, and the three definitions of the quadratic
-variation of a martingale agree: `semimartQuadVariation` (for semimartingales), `quadVariation`
-(for square-integrable martingales) and `localQuadVariation` (for locally square-integrable
-martingales).
+`[X]` is the predictable quadratic variation `⟨Xᶜ⟩`, and the quadratic variation of a (locally)
+square-integrable martingale `M` is `⟨Mᶜ⟩ + ∑_{s ≤ ·} ‖ΔM_s‖²`.
 
 The proof goes through the structure of purely discontinuous martingales.
 
@@ -44,13 +42,13 @@ The proof goes through the structure of purely discontinuous martingales.
   finite variation among the purely discontinuous martingales.
 * `IsSquareIntegrable.ae_semimartQuadVariation_eq_jumpSqSum_of_isPurelyDiscontinuous`:
   `[K] = ∑ ‖ΔK‖²` for a purely discontinuous square-integrable martingale `K`.
-* `IsSquareIntegrable.semimartQuadVariation_indistinguishable`: `[M] = quadVariation M` for a
+* `IsSquareIntegrable.semimartQuadVariation_indistinguishable`: `[M] = ⟨Mᶜ⟩ + ∑ ‖ΔM‖²` for a
   square-integrable martingale.
-* `IsSquareIntegrable.martingale_sq_norm_sub_quadVariation`,
-  `IsSquareIntegrable.martingale_quadVariation_sub_predQuadVariation`: `‖M‖² - [M]` and
+* `IsSquareIntegrable.martingale_sq_norm_sub_semimartQuadVariation`,
+  `IsSquareIntegrable.martingale_semimartQuadVariation_sub_predQuadVariation`: `‖M‖² - [M]` and
   `[M] - ⟨M⟩` are martingales.
-* `IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable`: `[M] = localQuadVariation M`
-  for a locally square-integrable martingale.
+* `IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable`: `[M] = ⟨Mᶜ⟩ + ∑ ‖ΔM‖²` for
+  a locally square-integrable martingale.
 * `IsSemimartingale.ae_semimartQuadVariation_eq`: `[X] = ⟨Xᶜ⟩ + ∑ ‖ΔX‖²` for a semimartingale.
 * `IsSemimartingale.ae_semimartQuadVariation_eq_of_forall_le`: locality of `[·]`.
 
@@ -93,7 +91,6 @@ theorem IsSquareIntegrable.integral_semimartQuadVariation (hA : IsSquareIntegrab
     hA.isLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_leftLimProcess
       hA_ad hA.cadlag hA_ad hA.cadlag (innerSL ℝ)
   obtain ⟨τ, hτ, hτ_mono, hτZ⟩ := isStable_isSquareIntegrable.exists_monotone_localSeq hZ
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτZ
   -- `Q = R - 2 Z`
   set R : ι → Ω → ℝ := fun s ω ↦ ‖A s ω‖ ^ 2 - ‖A ⊥ ω‖ ^ 2
   have hQRZ : ∀ᵐ ω ∂P, ∀ s, Q s ω = R s ω - 2 * Z s ω := by
@@ -329,12 +326,8 @@ lemma IsSquareIntegrable.integral_inner_eq_zero_of_forall_hasFiniteVariation
     exact WithTop.coe_lt_coe.2 (bot_lt_iff_ne_bot.2 ht)
   have hτ := isStoppingTime_const' 𝓕 (t : WithTop ι)
   set C' := MeasureTheory.stopIndicator (fun _ ↦ (t : WithTop ι)) C
-  have hC' : IsSquareIntegrable C' 𝓕 P := by
-    have := isStable_isSquareIntegrable C hC _ hτ
-    rwa [stoppedProcess_indicator_eq_stopIndicator] at this
-  have hC'_fv : HasFiniteVariation C' := by
-    have := isStable_hasFiniteVariation C hC_fv _ hτ
-    rwa [stoppedProcess_indicator_eq_stopIndicator] at this
+  have hC' : IsSquareIntegrable C' 𝓕 P := isStable_isSquareIntegrable C hC _ hτ
+  have hC'_fv : HasFiniteVariation C' := isStable_hasFiniteVariation C hC_fv _ hτ
   have h_lim : 𝓕.limitProcess C' P =ᵐ[P] C t := by
     filter_upwards [hC'.ae_tendsto_limitProcess] with ω hω
     refine tendsto_nhds_unique hω (tendsto_const_nhds.congr' ?_)
@@ -438,7 +431,6 @@ theorem IsSquareIntegrable.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime
         · exact hξ_le ω
         · simp)
   obtain ⟨σ, hσ, -, hσM⟩ := isStable_isSquareIntegrable.exists_monotone_localSeq hM_lsi
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hσM
   -- `E[1_{T ≤ t, ⊥ < σ n, T ≤ σ n} ⟪ΔR_T, ξ⟫] = 0`
   set f : Ω → ℝ := fun ω ↦ ⟪jumpAt R T ω, ξ ω⟫
   have hf_nonneg (ω : Ω) : 0 ≤ f ω := by
@@ -450,9 +442,8 @@ theorem IsSquareIntegrable.jumpAt_ae_eq_zero_of_isTotallyInaccessibleTime
       ∀ᵐ ω ∂P, (T ω ≤ t ∧ ⊥ < σ n ω ∧ T ω ≤ σ n ω) → f ω = 0 := by
     set Cn := MeasureTheory.stopIndicator (σ n) M
     have hCn := hσM n
-    have hCn_fv : HasFiniteVariation Cn := by
-      have := isStable_hasFiniteVariation M hM_fv _ (hσ.isStoppingTime n)
-      rwa [stoppedProcess_indicator_eq_stopIndicator] at this
+    have hCn_fv : HasFiniteVariation Cn :=
+      isStable_hasFiniteVariation M hM_fv _ (hσ.isStoppingTime n)
     have hCn_bot : ∀ᵐ ω ∂P, Cn ⊥ ω = 0 := by
       filter_upwards [hT_bot] with ω hω
       dsimp only [Cn]
@@ -761,7 +752,8 @@ of `M`. The continuous nondecreasing process `[M] - ∑ ‖ΔM‖²` makes
 discontinuous part `Mᵈ` and `⟪Mᶜ, Mᵈ⟫` is a martingale; it is therefore `⟨Mᶜ⟩`. -/
 theorem IsSquareIntegrable.semimartQuadVariation_indistinguishable
     (hM : IsSquareIntegrable M 𝓕 P) :
-    semimartQuadVariation M 𝓕 P ≡ᵐ[P] quadVariation M P 𝓕 := by
+    semimartQuadVariation M 𝓕 P
+      ≡ᵐ[P] fun t ω ↦ ⟨continuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal := by
   classical
   have hMs : IsSemimartingale M 𝓕 P := hM.martingale.isSemimartingale hM.cadlag
   have hM_ad : StronglyAdapted 𝓕 M := hM.martingale.stronglyAdapted
@@ -856,17 +848,18 @@ theorem IsSquareIntegrable.semimartQuadVariation_indistinguishable
   have h_pqv := predQuadVariation_eq_of_isLocalMartingale hMc.isLocallySquareIntegrable hMc.cadlag
     hXA hA_pred (fun ω ↦ (hA_path ω).2.1) (fun ω ↦ (hA_path ω).1) hA_sup hA_bot
   filter_upwards [h_pqv, hAD] with ω h1 h2 t
-  rw [quadVariation_apply, h1 t, h2 t]
+  rw [h1 t, h2 t]
   ring
 
 /-- **`‖M‖² - [M]` is a martingale** for a square-integrable martingale `M` (Métivier, 18.6). It is
 the local martingale `‖M_⊥‖² + 2 ∫ ⟪M₋, dM⟫`, dominated on `[⊥, t]` by `sup_s ‖M_s‖² + [M]_t`. -/
-theorem IsSquareIntegrable.martingale_sq_norm_sub_quadVariation (hM : IsSquareIntegrable M 𝓕 P) :
-    Martingale (fun t ω ↦ ‖M t ω‖ ^ 2 - quadVariation M P 𝓕 t ω) 𝓕 P := by
+theorem IsSquareIntegrable.martingale_sq_norm_sub_semimartQuadVariation
+    (hM : IsSquareIntegrable M 𝓕 P) :
+    Martingale (fun t ω ↦ ‖M t ω‖ ^ 2 - semimartQuadVariation M 𝓕 P t ω) 𝓕 P := by
   classical
   have hM_ad : StronglyAdapted 𝓕 M := hM.martingale.stronglyAdapted
-  have h_qv := hM.semimartQuadVariation_indistinguishable
-  set Q := quadVariation M P 𝓕
+  have hMs : IsSemimartingale M 𝓕 P := hM.martingale.isSemimartingale hM.cadlag
+  set Q := semimartQuadVariation M 𝓕 P
   obtain ⟨Z, hZ, hZ_ad, hZ_cadlag, hZI⟩ :=
     hM.isLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_leftLimProcess
       hM_ad hM.cadlag hM_ad hM.cadlag (innerSL ℝ)
@@ -885,11 +878,11 @@ theorem IsSquareIntegrable.martingale_sq_norm_sub_quadVariation (hM : IsSquareIn
     rw [h_top, ENNReal.top_pow two_ne_zero] at hω
     exact lt_irrefl _ hω
   have h_good : ∀ᵐ ω ∂P, (∀ t, ‖M ⊥ ω‖ ^ 2 + 2 * Z t ω = ‖M t ω‖ ^ 2 - Q t ω) ∧
-      Monotone (Q · ω) ∧ (⨆ s, ‖M s ω‖ₑ) ≠ ∞ := by
-    filter_upwards [hZI, h_qv, hM.ae_monotone_quadVariation, h_sup_ae] with ω h1 h2 h3 h4
-    refine ⟨fun t ↦ ?_, h3, h4⟩
-    rw [← h2 t]
-    simp only [semimartQuadVariation, h1 t]
+      Monotone (Q · ω) ∧ (∀ t, 0 ≤ Q t ω) ∧ (⨆ s, ‖M s ω‖ₑ) ≠ ∞ := by
+    filter_upwards [hZI, hMs.ae_monotone_semimartQuadVariation,
+      hMs.ae_semimartQuadVariation_nonneg, h_sup_ae] with ω h1 h2 h3 h4
+    refine ⟨fun t ↦ ?_, h2, h3, h4⟩
+    simp only [Q, semimartQuadVariation, h1 t]
     ring
   obtain ⟨N, hN_sub, -, hN0⟩ := exists_measurable_superset_of_null (ae_iff.1 h_good)
   have hN_meas (t : ι) : MeasurableSet[𝓕 t] N := Filtration.IsComplete.measurableSet_of_null hN0 t
@@ -907,8 +900,7 @@ theorem IsSquareIntegrable.martingale_sq_norm_sub_quadVariation (hM : IsSquareIn
     refine hL.congr hL_ad hL_cadlag ?_
     filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω t
     simp [L, hω]
-  have hQ_int (t : ι) : Integrable (Q t) P :=
-    (hM.integral_semimartQuadVariation t).1.congr (h_qv.mono fun ω hω ↦ hω t)
+  have hQ_int (t : ι) : Integrable (Q t) P := (hM.integral_semimartQuadVariation t).1
   have hL_mart : Martingale L 𝓕 P := by
     refine hL'.martingale_of_norm_le hL_ad fun t ↦
       ⟨fun ω ↦ if ω ∈ N then 0 else ((⨆ s, ‖M s ω‖ₑ) ^ 2).toReal + Q t ω, ?_, ?_⟩
@@ -919,7 +911,7 @@ theorem IsSquareIntegrable.martingale_sq_norm_sub_quadVariation (hM : IsSquareIn
     · intro s hst ω
       by_cases hω : ω ∈ N
       · simp [L, hω]
-      obtain ⟨h1, h2, h3⟩ := hN_good ω hω
+      obtain ⟨h1, h2, h0, h3⟩ := hN_good ω hω
       simp only [L, hω, ite_false]
       rw [h1 s, Real.norm_eq_abs]
       have hM_le : ‖M s ω‖ ^ 2 ≤ ((⨆ s, ‖M s ω‖ₑ) ^ 2).toReal := by
@@ -928,21 +920,23 @@ theorem IsSquareIntegrable.martingale_sq_norm_sub_quadVariation (hM : IsSquareIn
         rw [← toReal_eNorm]
         exact ENNReal.toReal_mono h3 (le_iSup (fun s ↦ ‖M s ω‖ₑ) s)
       have hQ_le := h2 hst
-      have hQ_nonneg := quadVariation_nonneg (M := M) (P := P) (𝓕 := 𝓕) s ω
+      have hQ_nonneg := h0 s
       rw [abs_le]
       constructor <;> nlinarith [sq_nonneg ‖M s ω‖]
-  refine hL_mart.congr (fun t ↦ ((hM_ad t).norm.pow 2).sub (hM.stronglyAdapted_quadVariation t))
-    fun t ↦ ?_
+  refine hL_mart.congr
+    (fun t ↦ ((hM_ad t).norm.pow 2).sub (hMs.stronglyAdapted_semimartQuadVariation t)) fun t ↦ ?_
   filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN0] with ω hω
   simp only [L, hω, ite_false]
   exact (hN_good ω hω).1 t
 
 /-- **`[M] - ⟨M⟩` is a martingale** for a square-integrable martingale `M` (Métivier, 18.6). -/
-theorem IsSquareIntegrable.martingale_quadVariation_sub_predQuadVariation
+theorem IsSquareIntegrable.martingale_semimartQuadVariation_sub_predQuadVariation
     (hM : IsSquareIntegrable M 𝓕 P) :
-    Martingale (fun t ω ↦ quadVariation M P 𝓕 t ω - predQuadVariation M P 𝓕 t ω) 𝓕 P :=
-  (hM.martingale_sq_norm_sub_predQuadVariation.sub hM.martingale_sq_norm_sub_quadVariation).congr
-    (fun t ↦ (hM.stronglyAdapted_quadVariation t).sub
+    Martingale (fun t ω ↦ semimartQuadVariation M 𝓕 P t ω - predQuadVariation M P 𝓕 t ω) 𝓕 P :=
+  have hMs : IsSemimartingale M 𝓕 P := hM.martingale.isSemimartingale hM.cadlag
+  (hM.martingale_sq_norm_sub_predQuadVariation.sub
+    hM.martingale_sq_norm_sub_semimartQuadVariation).congr
+    (fun t ↦ (hMs.stronglyAdapted_semimartQuadVariation t).sub
       (isStronglyPredictable_predQuadVariation.stronglyAdapted t))
     fun t ↦ ae_of_all _ fun ω ↦ by simp only [Pi.sub_apply]; ring
 
@@ -977,11 +971,13 @@ lemma IsLocalContinuousPart.sub_bot {Y : ι → Ω → F} (hY : IsLocalContinuou
 
 /-- **The quadratic variation of a locally square-integrable martingale** (Métivier, 26.5): the
 quadratic variation `[M]` of `M` as a semimartingale is indistinguishable from
-`localQuadVariation M = ⟨Mᶜ⟩ + ∑_{s ≤ ·} ‖ΔM_s‖²`. -/
+`⟨Mᶜ⟩ + ∑_{s ≤ ·} ‖ΔM_s‖²`, where `Mᶜ` is the continuous martingale part `localContinuousPart M`
+of `M`. -/
 theorem IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_ad : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) :
-    semimartQuadVariation M 𝓕 P ≡ᵐ[P] localQuadVariation M P 𝓕 := by
+    semimartQuadVariation M 𝓕 P
+      ≡ᵐ[P] fun t ω ↦ ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal := by
   set M₀ : ι → Ω → F := M - fun _ ↦ M ⊥
   have hM₀ : IsLocallySquareIntegrable M₀ 𝓕 P := hM.sub_bot hM_ad
   have hM₀_ad : StronglyAdapted 𝓕 M₀ := hM_ad.sub fun _ ↦ (hM_ad ⊥).mono (𝓕.mono bot_le)
@@ -1006,19 +1002,18 @@ theorem IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable
       (ae_of_all _ fun ω s ↦ by simp [M₀]) t] with ω hω
     rw [hJ] at hω
     linarith
-  -- `localQuadVariation M = localQuadVariation M₀`
+  -- `⟨M₀ᶜ⟩ = ⟨Mᶜ⟩`
   have hY := hM.isLocalContinuousPart_localContinuousPart hM_ad
   have hY₀ := hM₀.isLocalContinuousPart_localContinuousPart hM₀_ad
   have h_part := hY₀.indistinguishable hY.sub_bot hM₀ hM₀_ad
   have h_pred := predQuadVariation_congr (hY₀.isLocallySquareIntegrable hM₀ hM₀_ad) hY₀.isCadlag
     hY.stronglyAdapted hY.isCadlag h_part
-  -- `[M₀]_t = localQuadVariation M₀ t`, by localization
-  obtain ⟨τ, hτ, hτK⟩ := id hM₀
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτK
-  have h_loc (t : ι) : ∀ᵐ ω ∂P,
-      semimartQuadVariation M₀ 𝓕 P t ω = localQuadVariation M₀ P 𝓕 t ω := by
-    have h_n (n : ℕ) : ∀ᵐ ω ∂P, (t : WithTop ι) < τ n ω →
-        semimartQuadVariation M₀ 𝓕 P t ω = localQuadVariation M₀ P 𝓕 t ω := by
+  -- `[M₀]_t = ⟨M₀ᶜ⟩_t + ∑_{s ≤ t} ‖ΔM₀_s‖²`, by localization
+  obtain ⟨τ, hτ, hτK⟩ := locally_iff_stopIndicator.1 hM₀
+  have h_loc (t : ι) : ∀ᵐ ω ∂P, semimartQuadVariation M₀ 𝓕 P t ω
+      = ⟨localContinuousPart M₀ 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M₀ t ω).toReal := by
+    have h_n (n : ℕ) : ∀ᵐ ω ∂P, (t : WithTop ι) < τ n ω → semimartQuadVariation M₀ 𝓕 P t ω
+        = ⟨localContinuousPart M₀ 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M₀ t ω).toReal := by
       set K := MeasureTheory.stopIndicator (τ n) M₀
       have hK := hτK n
       have hKs : IsSemimartingale K 𝓕 P := hK.martingale.isSemimartingale hK.cadlag
@@ -1026,22 +1021,25 @@ theorem IsLocallySquareIntegrable.semimartQuadVariation_indistinguishable
         (G := {ω | (t : WithTop ι) < τ n ω}) fun ω hω s hs ↦
           (stopIndicator_apply_of_lt (X := M₀) ((WithTop.coe_le_coe.2 hs).trans_lt hω)).symm
       have h2 := hK.semimartQuadVariation_indistinguishable
-      have h3 := hK.localQuadVariation_indistinguishable (stopIndicator_sub_bot_bot (τ n) M)
-      filter_upwards [h1, h2, h3, hM₀.localQuadVariation_stopIndicator hM₀_ad hM₀_cadlag
-        (hτ.isStoppingTime n)] with ω h1 h2 h3 h4 hω
-      rw [h1 hω, h2 t, ← h3 t, h4 t, stopIndicator_apply_of_lt hω]
+      have h3 := hK.predQuadVariation_localContinuousPart_indistinguishable
+        (stopIndicator_sub_bot_bot (τ n) M)
+      filter_upwards [h1, h2, h3, hM₀.predQuadVariation_localContinuousPart_stopIndicator hM₀_ad
+        hM₀_cadlag (hτ.isStoppingTime n)] with ω h1 h2 h3 h4 hω
+      rw [h1 hω, h2 t, ← h3 t, h4 t, stopIndicator_apply_of_lt hω,
+        jumpSqSum_stopIndicator_of_lt M₀ hω]
     filter_upwards [ae_all_iff.2 h_n, hτ.tendsto_top] with ω hω hω_top
     obtain ⟨n, hn⟩ := (hω_top.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
     exact hω n hn
   -- conclusion, for every `t` by right-continuity
-  have h_t (t : ι) : ∀ᵐ ω ∂P,
-      semimartQuadVariation M 𝓕 P t ω = localQuadVariation M P 𝓕 t ω := by
+  have h_t (t : ι) : ∀ᵐ ω ∂P, semimartQuadVariation M 𝓕 P t ω
+      = ⟨localContinuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal := by
     filter_upwards [h_shift t, h_loc t, h_pred] with ω h1 h2 h3
-    rw [h1, h2, localQuadVariation_apply, localQuadVariation_apply, h3 t, hJ]
+    rw [h1, h2, h3 t, hJ]
   filter_upwards [(ae_ball_iff (denseSet_countable ι)).2 fun d _ ↦ h_t d,
-    hMs.ae_isCadlag_semimartQuadVariation, hM.ae_isCadlag_localQuadVariation] with ω hω hc hc'
+    hMs.ae_isCadlag_semimartQuadVariation, hMs.ae_jumpSqSum_lt_top] with ω hω hc hfin
   exact eq_of_forall_mem_denseSet (fun t ↦ hc.isRightContinuous t)
-    (fun t ↦ hc'.isRightContinuous t) hω
+    (fun t ↦ ((isCadlag_predQuadVariation ω).isRightContinuous t).add
+      (continuousWithinAt_jumpSqSum_toReal M ω hfin t)) hω
 
 /-- **The quadratic variation of a semimartingale** (Métivier, 26.5): for a semimartingale `X`
 with values in a Hilbert space, `[X] = ⟨Xᶜ⟩ + ∑_{s ≤ ·} ‖ΔX_s‖²` up to indistinguishability, where
@@ -1065,7 +1063,7 @@ theorem IsSemimartingale.ae_semimartQuadVariation_eq {X : ι → Ω → F}
         + (jumpSqSum X t ω).toReal := by
     filter_upwards [hX.ae_semimartQuadVariation_sub_jumpSqSum_eq hNs hA hA_fv hXNA t,
       hN.semimartQuadVariation_indistinguishable hN_ad hN_cadlag, h_pred] with ω h1 h2 h3
-    rw [h2 t, localQuadVariation_apply, ← h3 t] at h1
+    rw [h2 t, ← h3 t] at h1
     linarith
   filter_upwards [(ae_ball_iff (denseSet_countable ι)).2 fun d _ ↦ h_t d,
     hX.ae_isCadlag_semimartQuadVariation, hX.ae_jumpSqSum_lt_top] with ω hω hc hfin

@@ -118,13 +118,62 @@ lemma tendsto_of_forall_le_mul_add_measure [IsFiniteMeasure μ] {x : ℕ → ℝ
         exact ⟨n, le_rfl, hω⟩
     _ = δ := ENNReal.add_halves δ
 
-open Filter in
-/-- Passing to the limit in measure in an upper bound which does not depend on `n`. -/
-lemma TendstoInMeasure.ae_le_of_forall_ae_le {f : ℕ → Ω → ℝ} {g h : Ω → ℝ}
-    (hf : TendstoInMeasure μ f atTop g) (hle : ∀ n, ∀ᵐ ω ∂μ, f n ω ≤ h ω) :
-    ∀ᵐ ω ∂μ, g ω ≤ h ω := by
-  obtain ⟨ns, -, hns⟩ := hf.exists_seq_tendsto_ae
-  filter_upwards [hns, ae_all_iff.2 hle] with ω h₁ h₂
-  exact le_of_tendsto' h₁ fun k ↦ h₂ (ns k)
+open Filter Topology in
+/-- If `f i ≤ g i` almost everywhere for all `i`, `f` tends to `f'` in measure and `g` tends to
+`g'` in measure, then `f' ≤ g'` almost everywhere. -/
+lemma TendstoInMeasure.ae_le {ι E : Type*} [PseudoEMetricSpace E] [Preorder E]
+    [OrderClosedTopology E] {u : Filter ι} [u.NeBot] [u.IsCountablyGenerated] {f g : ι → Ω → E}
+    {f' g' : Ω → E} (hf : TendstoInMeasure μ f u f') (hg : TendstoInMeasure μ g u g')
+    (hfg : ∀ i, f i ≤ᵐ[μ] g i) :
+    f' ≤ᵐ[μ] g' := by
+  obtain ⟨ns, hns, hf_ae⟩ := hf.exists_seq_tendsto_ae'
+  obtain ⟨φ, hφ, hg_ae⟩ := (hg.comp hns).exists_seq_tendsto_ae
+  filter_upwards [hf_ae, hg_ae, ae_all_iff.2 fun n ↦ hfg (ns (φ n))] with x hfx hgx hle
+  exact le_of_tendsto_of_tendsto' (hfx.comp hφ.tendsto_atTop) hgx hle
+
+open Filter Topology in
+/-- Countably many sequences converging in measure admit a common subsequence along which all of
+them converge almost everywhere. -/
+lemma exists_strictMono_forall_ae_tendsto_of_tendstoInMeasure {κ E : Type*} [Countable κ]
+    [PseudoEMetricSpace E] {f : κ → ℕ → Ω → E} {g : κ → Ω → E}
+    (h : ∀ k, TendstoInMeasure μ (f k) atTop (g k)) :
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧
+      ∀ᵐ ω ∂μ, ∀ k, Tendsto (fun n ↦ f k (φ n) ω) atTop (𝓝 (g k ω)) := by
+  rcases isEmpty_or_nonempty κ with hκ | hκ
+  · exact ⟨id, strictMono_id, ae_of_all _ fun ω k ↦ isEmptyElim k⟩
+  obtain ⟨e, he⟩ := exists_surjective_nat κ
+  -- Choose `φ` such that `μ {2⁻ⁿ ≤ edist (f (e k) (φ n)) (g (e k))} ≤ 2⁻ⁿ` for all `k ≤ n`.
+  obtain ⟨φ, hφ, hφ_le⟩ : ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ n, ∀ k ∈ Finset.range (n + 1),
+      μ {ω | (2 : ℝ≥0∞)⁻¹ ^ n ≤ edist (f (e k) (φ n) ω) (g (e k) ω)} ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
+    refine extraction_forall_of_eventually (P := fun n m ↦ ∀ k ∈ Finset.range (n + 1),
+      μ {ω | (2 : ℝ≥0∞)⁻¹ ^ n ≤ edist (f (e k) m ω) (g (e k) ω)} ≤ (2 : ℝ≥0∞)⁻¹ ^ n) fun n ↦ ?_
+    rw [eventually_all_finset]
+    intro k _
+    have hk := h (e k) ((2 : ℝ≥0∞)⁻¹ ^ n) (ENNReal.pow_pos (by simp) _)
+    exact hk.eventually_le_const (ENNReal.pow_pos (by simp) _)
+  refine ⟨φ, hφ, ?_⟩
+  rw [ae_all_iff]
+  intro k
+  obtain ⟨j, rfl⟩ := he k
+  -- Borel-Cantelli for the sets shifted by `j`
+  let s : ℕ → Set Ω := fun n ↦ {ω | (2 : ℝ≥0∞)⁻¹ ^ n ≤ edist (f (e j) (φ n) ω) (g (e j) ω)}
+  have hs_le n : μ (s (n + j)) ≤ (2 : ℝ≥0∞)⁻¹ ^ n := by
+    refine (hφ_le (n + j) j (by simp)).trans ?_
+    rw [pow_add]
+    exact mul_le_of_le_one_right zero_le (pow_le_one₀ zero_le (by simp))
+  have h_sum : ∑' n, μ (s (n + j)) ≠ ∞ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hs_le)
+    simpa only [ENNReal.tsum_geometric, ENNReal.one_sub_inv_two, inv_inv] using ENNReal.ofNat_ne_top
+  filter_upwards [ae_eventually_notMem h_sum] with ω hω
+  rw [tendsto_iff_edist_tendsto_0]
+  have h_pow : Tendsto (fun n : ℕ ↦ (2 : ℝ≥0∞)⁻¹ ^ n) atTop (𝓝 0) :=
+    ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one (by simp)
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds h_pow
+    (Eventually.of_forall fun _ ↦ zero_le) ?_
+  obtain ⟨N, hN⟩ := eventually_atTop.mp hω
+  filter_upwards [eventually_ge_atTop (N + j)] with n hn
+  have hn' := hN (n - j) (by omega)
+  rw [Nat.sub_add_cancel (by omega)] at hn'
+  simpa [s] using le_of_not_ge hn'
 
 end MeasureTheory

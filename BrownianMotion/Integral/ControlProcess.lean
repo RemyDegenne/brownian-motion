@@ -21,8 +21,6 @@ integral, for the seminorms given by the right-hand side.
 
 ## Main definitions
 
-* `ProbabilityTheory.stieltjesMeasureOfMono f`: the Stieltjes measure of a monotone right-continuous
-  function `f : ι → ℝ`, and `0` for other functions.
 * `ProbabilityTheory.leftValue A τ`: the left value `A_{τ-} = sup_{t < τ} A_t` of a process at a
   random time, as an extended nonnegative real.
 * `ProbabilityTheory.IsControlProcess B X A 𝓕 P`: `A` is a control process for `X`.
@@ -36,9 +34,6 @@ integral, for the seminorms given by the right-hand side.
 * `ProbabilityTheory.IsControlProcess.smul`: `|c| A` is a control process for `c • X`.
 * `ProbabilityTheory.IsControlProcess.add`: if `A₁` controls `X₁` and `A₂` controls `X₂`, then
   `2 (A₁ + A₂)` controls `X₁ + X₂`.
-* `ProbabilityTheory.measurable_iSup_lt`, `ProbabilityTheory.aemeasurable_iSup_lt`: the supremum
-  over `t < τ` of a process with (almost surely) right-continuous paths is (almost everywhere)
-  measurable.
 * `ProbabilityTheory.IsControlProcess.comp_left`,
   `ProbabilityTheory.IsControlProcess.continuousLinearMap_comp`: control processes for integrands
   mapped by a contraction, and for the image of the integrator by a linear map of norm at most `1`.
@@ -97,73 +92,6 @@ section StieltjesMeasureOfMono
 variable {ι : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι] [CompactIccSpace ι]
   [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι] {f g : ι → ℝ}
 
-open scoped Classical in
-/-- The Stieltjes measure of a function `f : ι → ℝ`. If `f` is monotone and right-continuous, it is
-the measure `df` which gives mass `f b - f a` to `(a, b]` (and no mass to the bottom element of
-`ι`, if any). It is `0` for other functions. -/
-noncomputable def stieltjesMeasureOfMono (f : ι → ℝ) : Measure ι :=
-  if h : Monotone f ∧ IsRightContinuous f then
-    (StieltjesFunction.mk f h.1 fun x ↦ continuousWithinAt_Ioi_iff_Ici.1 (h.2 x)).measure
-  else 0
-
-lemma stieltjesMeasureOfMono_eq (hf : Monotone f) (hf_rc : IsRightContinuous f) :
-    stieltjesMeasureOfMono f =
-      (StieltjesFunction.mk f hf fun x ↦ continuousWithinAt_Ioi_iff_Ici.1 (hf_rc x)).measure := by
-  rw [stieltjesMeasureOfMono, dite_eq_left ⟨hf, hf_rc⟩]
-
-lemma stieltjesMeasureOfMono_of_not (h : ¬ (Monotone f ∧ IsRightContinuous f)) :
-    stieltjesMeasureOfMono f = 0 := by
-  rw [stieltjesMeasureOfMono, dite_eq_right h]
-
-@[simp]
-lemma stieltjesMeasureOfMono_Ioc (hf : Monotone f) (hf_rc : IsRightContinuous f) (a b : ι) :
-    stieltjesMeasureOfMono f (Ioc a b) = ENNReal.ofReal (f b - f a) := by
-  rw [stieltjesMeasureOfMono_eq hf hf_rc, StieltjesFunction.measure_Ioc]
-  rfl
-
-@[simp]
-lemma stieltjesMeasureOfMono_botSet : stieltjesMeasureOfMono f botSet = 0 := by
-  unfold stieltjesMeasureOfMono
-  split_ifs
-  · exact StieltjesFunction.measure_botSet _
-  · rfl
-
-@[simp]
-lemma stieltjesMeasureOfMono_singleton_bot [OrderBot ι] : stieltjesMeasureOfMono f {⊥} = 0 := by
-  rw [← botSet_eq_singleton_of_isBot isBot_bot, stieltjesMeasureOfMono_botSet]
-
-instance : IsLocallyFiniteMeasure (stieltjesMeasureOfMono f) := by
-  unfold stieltjesMeasureOfMono
-  split_ifs <;> infer_instance
-
-/-- The Stieltjes measure of a path of a process with monotone right-continuous paths. -/
-lemma _root_.StieltjesFunction.measure_rightContMono {Ω : Type*} {X : ι → Ω → ℝ}
-    (hcont : ∀ ω, IsRightContinuous (X · ω)) (hmono : ∀ ω, Monotone (X · ω)) (ω : Ω) :
-    (StieltjesFunction.rightContMono hcont hmono ω).measure = stieltjesMeasureOfMono (X · ω) :=
-  (stieltjesMeasureOfMono_eq (hmono ω) (hcont ω)).symm
-
-@[simp]
-lemma stieltjesMeasureOfMono_const (c : ℝ) : stieltjesMeasureOfMono (fun _ : ι ↦ c) = 0 := by
-  rw [stieltjesMeasureOfMono_eq monotone_const IsRightContinuous.const]
-  exact StieltjesFunction.measure_const c
-
-lemma stieltjesMeasureOfMono_add (hf : Monotone f) (hf_rc : IsRightContinuous f)
-    (hg : Monotone g) (hg_rc : IsRightContinuous g) :
-    stieltjesMeasureOfMono (fun x ↦ f x + g x) =
-      stieltjesMeasureOfMono f + stieltjesMeasureOfMono g := by
-  rw [stieltjesMeasureOfMono_eq (f := fun x ↦ f x + g x) (hf.add hg) (hf_rc.add hg_rc),
-    stieltjesMeasureOfMono_eq hf hf_rc, stieltjesMeasureOfMono_eq hg hg_rc,
-    ← StieltjesFunction.measure_add]
-  rfl
-
-lemma stieltjesMeasureOfMono_const_mul (c : ℝ≥0) (hf : Monotone f) (hf_rc : IsRightContinuous f) :
-    stieltjesMeasureOfMono (fun x ↦ (c : ℝ) * f x) = c • stieltjesMeasureOfMono f := by
-  have h_rc : IsRightContinuous (fun x ↦ (c : ℝ) * f x) :=
-    fun x ↦ (continuous_const_mul (c : ℝ)).continuousAt.comp_continuousWithinAt (hf_rc x)
-  rw [stieltjesMeasureOfMono_eq (f := fun x ↦ (c : ℝ) * f x) (hf.const_mul c.coe_nonneg) h_rc,
-    stieltjesMeasureOfMono_eq hf hf_rc, ← StieltjesFunction.measure_smul]
-  rfl
-
 /-- The Stieltjes measure of a stopped monotone right-continuous function is the restriction of its
 Stieltjes measure. -/
 lemma stieltjesMeasureOfMono_comp_min (hf : Monotone f) (hf_rc : IsRightContinuous f) (t : ι) :
@@ -202,13 +130,6 @@ lemma lintegral_le_of_forall_setLIntegral_Iic_le [OrderBot ι]
   refine iSup_le fun n ↦ ?_
   rw [withDensity_apply _ measurableSet_Iic]
   exact h (u n)
-
-/-- For the Stieltjes measure of a function on `ι`, the intervals `Iic t` and `(⊥, t]` are equal
-up to a null set. -/
-lemma Iic_ae_eq_Ioc_bot_stieltjesMeasureOfMono [OrderBot ι] (f : ι → ℝ) (t : ι) :
-    (Iic t : Set ι) =ᵐ[stieltjesMeasureOfMono f] Ioc ⊥ t := by
-  rw [← Icc_bot, ← insert_left_Ioc bot_le, insert_eq]
-  exact union_ae_eq_right_of_ae_eq_empty (ae_eq_empty.2 stieltjesMeasureOfMono_singleton_bot)
 
 /-- If `F t` is the integral of `g` against `df` on `(⊥, t]` for every `t ≤ c`, then the integral
 of `g` on `{s ≤ c}` is bounded by the total variation of `F`. -/
@@ -293,81 +214,6 @@ lemma leftValue_const_mul {c : ℝ} (hc : 0 ≤ c) :
   simp_rw [leftValue, ENNReal.mul_iSup, ENNReal.ofReal_mul hc]
 
 end LeftValue
-
-section SupBefore
-
-/-! ### Measurability of suprema over the times before a stopping time -/
-
-variable {ι Ω : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι]
-  [SecondCountableTopology ι]
-
-/-- For a right-continuous function `f`, the supremum of `f` over the times `t < s` is its
-supremum over the times `t < s` of the countable set `denseSet ι`. -/
-lemma iSup_coe_lt_eq_iSup_denseSet {f : ι → ℝ≥0∞} (hf : IsRightContinuous f) (s : WithTop ι) :
-    ⨆ (t : ι) (_ : (t : WithTop ι) < s), f t =
-      ⨆ (t : ι) (_ : t ∈ denseSet ι) (_ : (t : WithTop ι) < s), f t := by
-  refine le_antisymm (iSup₂_le fun t hts ↦ ?_) (iSup_mono fun t ↦ iSup_le fun _ ↦ le_rfl)
-  rcases eq_or_neBot (𝓝[>] t) with h | h
-  · exact le_iSup₂_of_le t (mem_denseSet_of_nhdsGT_eq_bot h) (le_iSup_of_le hts le_rfl)
-  -- `f t` is the limit of `f` along the points of `denseSet ι` in `(t, s)`
-  obtain ⟨w, htw, hws⟩ : ∃ w, t < w ∧ (w : WithTop ι) ≤ s := by
-    cases s with
-    | top =>
-      obtain ⟨w, hw⟩ := Filter.nonempty_of_mem (self_mem_nhdsWithin (s := Ioi t) (a := t))
-      exact ⟨w, hw, le_top⟩
-    | coe s => exact ⟨s, WithTop.coe_lt_coe.1 hts, le_rfl⟩
-  have hne : (𝓝[>] t ⊓ 𝓟 {u | u ∈ denseSet ι ∧ (u : WithTop ι) < s}).NeBot := by
-    rw [inf_principal_neBot_iff]
-    intro U hU
-    obtain ⟨O, hO, htO, hOU⟩ := mem_nhdsWithin.1 hU
-    have hW : O ∩ Ioo t w ∈ 𝓝[>] t :=
-      inter_mem (mem_nhdsWithin_of_mem_nhds (hO.mem_nhds htO)) (Ioo_mem_nhdsGT htw)
-    obtain ⟨d, hd_mem, hdO, hd⟩ :=
-      (denseSet_dense ι).exists_mem_open (hO.inter isOpen_Ioo) (Filter.nonempty_of_mem hW)
-    exact ⟨d, hOU ⟨hdO, hd.1⟩, hd_mem, (WithTop.coe_lt_coe.2 hd.2).trans_le hws⟩
-  have h_tendsto : Tendsto f (𝓝[>] t ⊓ 𝓟 {u | u ∈ denseSet ι ∧ (u : WithTop ι) < s})
-      (𝓝 (f t)) := (hf t).mono_left inf_le_left
-  refine le_of_tendsto h_tendsto ?_
-  filter_upwards [mem_inf_of_right (mem_principal_self _)] with u hu
-  exact le_iSup₂_of_le u hu.1 (le_iSup_of_le hu.2 le_rfl)
-
-variable {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ}
-
-/-- The supremum over the times `t < τ` in the countable set `denseSet ι` of a process with
-measurable values is measurable, for a stopping time `τ`. -/
-lemma measurable_iSup_denseSet_lt {f : ι → Ω → ℝ≥0∞} (hf : ∀ t, Measurable (f t))
-    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Measurable fun ω ↦ ⨆ (t : ι) (_ : t ∈ denseSet ι) (_ : (t : WithTop ι) < τ ω), f t ω := by
-  refine Measurable.biSup _ (denseSet_countable ι) fun t _ ↦ ?_
-  have h_eq : (fun ω ↦ ⨆ (_ : (t : WithTop ι) < τ ω), f t ω) =
-      {ω | (t : WithTop ι) < τ ω}.indicator (f t) := by
-    ext ω
-    by_cases h : (t : WithTop ι) < τ ω <;> simp [h]
-  rw [h_eq]
-  refine (hf t).indicator ?_
-  have := (hτ.measurableSet_le t).compl
-  simp only [compl_ofPred, not_le] at this
-  exact 𝓕.le t _ this
-
-/-- The supremum over the times `t < τ` of a process with right-continuous paths and measurable
-values is measurable, for a stopping time `τ`. -/
-lemma measurable_iSup_lt {f : ι → Ω → ℝ≥0∞} (hf_rc : ∀ ω, IsRightContinuous (f · ω))
-    (hf : ∀ t, Measurable (f t)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Measurable fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), f t ω := by
-  simp_rw [iSup_coe_lt_eq_iSup_denseSet (hf_rc _)]
-  exact measurable_iSup_denseSet_lt hf hτ
-
-/-- The supremum over the times `t < τ` of a process with almost surely right-continuous paths and
-measurable values is almost everywhere measurable, for a stopping time `τ`. -/
-lemma aemeasurable_iSup_lt {P : Measure Ω} {f : ι → Ω → ℝ≥0∞}
-    (hf_rc : ∀ᵐ ω ∂P, IsRightContinuous (f · ω)) (hf : ∀ t, Measurable (f t))
-    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    AEMeasurable (fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), f t ω) P :=
-  (measurable_iSup_denseSet_lt hf hτ).aemeasurable.congr <| by
-    filter_upwards [hf_rc] with ω hω
-    exact (iSup_coe_lt_eq_iSup_denseSet hω _).symm
-
-end SupBefore
 
 section Definition
 

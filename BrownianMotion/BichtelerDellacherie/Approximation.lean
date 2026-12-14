@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Auxiliary.DenseCountable
 public import BrownianMotion.BichtelerDellacherie.Grid
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.Topology.Order.LeftRightNhds
@@ -19,13 +20,8 @@ ball of the dual of `E` is the limit of the expectations of the elementary integ
 processes whose intervals have their endpoints in finite grids `D n`
 (`integral_integral_le_of_forall_grid`). The approximating intervals are obtained by moving the
 endpoints of the intervals between consecutive endpoints of `V` to the right, to the least point of
-`D n` above them (`gridCeil`). They remain disjoint, so that the approximating simple processes are
-still bounded by `1`.
-
-## Main definitions
-
-* `SimpleProcess.ofFamily I a b c`: the simple process `∑_{i ∈ I} c i 1_{(a i, b i]}`.
-* `gridCeil D t`: the least element of the finite set `D` above `t`.
+`D n` above them (`Finset.ceil`). They remain disjoint, so that the approximating simple processes
+are still bounded by `1`.
 -/
 
 @[expose] public section
@@ -36,111 +32,6 @@ open scoped ENNReal Topology
 namespace ProbabilityTheory
 
 open scoped SimpleProcess
-
-section OfFamily
-
-variable {ι Ω E F G' κ : Type*} [LinearOrder ι] [OrderBot ι] {mΩ : MeasurableSpace Ω}
-  {𝓕 : Filtration ι mΩ} [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G'] [NormedSpace ℝ G']
-  {B : E →L[ℝ] F →L[ℝ] G'}
-
-namespace SimpleProcess
-
-/-- The simple process `∑_{i ∈ I} c i 1_{(a i, b i]}`, for `𝓕 (a i)`-measurable bounded `c i`. -/
-noncomputable def ofFamily (I : Finset κ) (a b : κ → ι) (hab : ∀ i ∈ I, a i ≤ b i)
-    (c : κ → Ω → E) (hc : ∀ i ∈ I, StronglyMeasurable[𝓕 (a i)] (c i))
-    (hc_bdd : ∃ C, ∀ i ∈ I, ∀ ω, ‖c i ω‖ ≤ C) : SimpleProcess E 𝓕 where
-  valueBot := 0
-  value := ∑ i ∈ I, Finsupp.single (a i, b i) (c i)
-  le_of_mem_support_value p hp := by
-    classical
-    obtain ⟨i, hi, hp⟩ := Finset.mem_biUnion.1 (Finsupp.support_finsetSum hp)
-    rw [Finset.mem_singleton.1 (Finsupp.support_single_subset hp)]
-    exact hab i hi
-  stronglyMeasurable_valueBot := stronglyMeasurable_const
-  stronglyMeasurable_value' p _ := by
-    rw [Finsupp.finsetSum_apply]
-    refine Finset.stronglyMeasurable_sum _ fun i hi ↦ ?_
-    rw [Finsupp.single_apply]
-    split_ifs with h
-    · exact h ▸ hc i hi
-    · exact stronglyMeasurable_const
-  bounded_valueBot := ⟨0, fun _ ↦ by simp⟩
-  bounded_value := by
-    obtain ⟨C, hC⟩ := hc_bdd
-    refine ⟨∑ _i ∈ I, max C 0, fun p _ ω ↦ ?_⟩
-    rw [Finsupp.finsetSum_apply, Finset.sum_apply]
-    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun i hi ↦ ?_)
-    rw [Finsupp.single_apply]
-    split_ifs
-    · exact (hC i hi ω).trans (le_max_left _ _)
-    · simp
-
-variable (I : Finset κ) (a b : κ → ι) (hab : ∀ i ∈ I, a i ≤ b i) (c : κ → Ω → E)
-  (hc : ∀ i ∈ I, StronglyMeasurable[𝓕 (a i)] (c i)) (hc_bdd : ∃ C, ∀ i ∈ I, ∀ ω, ‖c i ω‖ ≤ C)
-
-lemma integral_ofFamily_apply (X : ι → Ω → F) (t : ι) (ω : Ω) :
-    (ofFamily I a b hab c hc hc_bdd ●[B] X) t ω
-      = ∑ i ∈ I, B (c i ω) (X (min (b i) t) ω - X (min (a i) t) ω) := by
-  rw [integral, ofFamily]
-  dsimp only
-  rw [← Finsupp.sum_finsetSum_index (fun _ ↦ by simp) (fun _ _ _ ↦ by simp)]
-  refine Finset.sum_congr rfl fun i _ ↦ ?_
-  rw [Finsupp.sum_single_index (by simp)]
-  simp only [stoppedProcess, ← WithTop.coe_min, WithTop.untopA, WithTop.untopD_coe]
-
-lemma ofFamily_apply (u : ι) (ω : Ω) :
-    ofFamily I a b hab c hc hc_bdd u ω
-      = ∑ i ∈ I, (Set.Ioc (a i) (b i)).indicator (fun _ ↦ c i ω) u := by
-  rw [apply_eq]
-  simp only [ofFamily, Set.indicator, Set.mem_singleton_iff, Pi.zero_apply, ite_self, zero_add]
-  rw [← Finsupp.sum_finsetSum_index (fun _ ↦ by simp) (fun _ _ _ ↦ ?_)]
-  · refine Finset.sum_congr rfl fun i _ ↦ ?_
-    rw [Finsupp.sum_single_index (by simp)]
-  · split_ifs <;> simp
-
-lemma mem_of_mem_support_ofFamily {p : ι × ι}
-    (hp : p ∈ (ofFamily I a b hab c hc hc_bdd).value.support) :
-    ∃ i ∈ I, p = (a i, b i) := by
-  classical
-  obtain ⟨i, hi, hp⟩ := Finset.mem_biUnion.1 (Finsupp.support_finsetSum hp)
-  exact ⟨i, hi, Finset.mem_singleton.1 (Finsupp.support_single_subset hp)⟩
-
-end SimpleProcess
-
-end OfFamily
-
-section GridCeil
-
-variable {ι : Type*} [LinearOrder ι] {D : Finset ι} {t T : ι}
-
-/-- The least element of the finite set `D` larger than or equal to `t`, or `t` if there is none. -/
-noncomputable def gridCeil (D : Finset ι) (t : ι) : ι :=
-  if h : {u ∈ D | t ≤ u}.Nonempty then {u ∈ D | t ≤ u}.min' h else t
-
-lemma le_gridCeil : t ≤ gridCeil D t := by
-  unfold gridCeil
-  split_ifs with h
-  · exact (Finset.mem_filter.1 ({u ∈ D | t ≤ u}.min'_mem h)).2
-  · exact le_rfl
-
-lemma gridCeil_le {u : ι} (hu : u ∈ D) (htu : t ≤ u) : gridCeil D t ≤ u := by
-  have h : {u ∈ D | t ≤ u}.Nonempty := ⟨u, Finset.mem_filter.2 ⟨hu, htu⟩⟩
-  rw [gridCeil, dite_eq_left h]
-  exact Finset.min'_le _ _ (Finset.mem_filter.2 ⟨hu, htu⟩)
-
-lemma gridCeil_mem (hT : T ∈ D) (htT : t ≤ T) : gridCeil D t ∈ D := by
-  have h : {u ∈ D | t ≤ u}.Nonempty := ⟨T, Finset.mem_filter.2 ⟨hT, htT⟩⟩
-  rw [gridCeil, dite_eq_left h]
-  exact (Finset.mem_filter.1 ({u ∈ D | t ≤ u}.min'_mem h)).1
-
-lemma gridCeil_le_of_le (hT : T ∈ D) (htT : t ≤ T) : gridCeil D t ≤ T := gridCeil_le hT htT
-
-lemma monotoneOn_gridCeil (hT : T ∈ D) : MonotoneOn (gridCeil D) (Set.Iic T) := by
-  intro s hs t ht hst
-  exact gridCeil_le (gridCeil_mem hT ht) (hst.trans le_gridCeil)
-
-end GridCeil
 
 section Approximation
 
@@ -157,7 +48,7 @@ the expectation of `(V ●L Z)_T` for every simple process `V` with values in th
 theorem integral_integral_le_of_forall_grid (hZ_meas : ∀ t, StronglyMeasurable (Z t))
     (hZ_bdd : ∀ t ω, ‖Z t ω‖ ≤ K) (hZ_rc : ∀ ω, IsRightContinuous (Z · ω))
     (hTD : ∀ n, T ∈ D n)
-    (hD : ∀ t ≤ T, Tendsto (fun n ↦ gridCeil (D n) t) atTop (𝓝 t))
+    (hD : ∀ t ≤ T, Tendsto (fun n ↦ ((D n).ceil t).untopA) atTop (𝓝 t))
     (h : ∀ n, ∀ V : SimpleProcess (E →L[ℝ] ℝ) 𝓕,
       (∀ p ∈ V.value.support, p.1 ∈ D n ∧ p.2 ∈ D n) → (∀ t ω, ‖V t ω‖ ≤ 1) → P[(V ●L Z) T] ≤ C)
     (V : SimpleProcess (E →L[ℝ] ℝ) 𝓕) (hV : ∀ t ω, ‖V t ω‖ ≤ 1) :
@@ -169,16 +60,18 @@ theorem integral_integral_le_of_forall_grid (hZ_meas : ∀ t, StronglyMeasurable
     ⟨Finset.mem_union_left _ (Finset.mem_image_of_mem _ hp),
       Finset.mem_union_right _ (Finset.mem_image_of_mem _ hp)⟩
   -- the times stopped at `T` and moved to the right into `D n`
-  set φ : ℕ → ι → ι := fun n x ↦ gridCeil (D n) (min x T)
+  set φ : ℕ → ι → ι := fun n x ↦ ((D n).ceil (min x T)).untopA
   have hφ (n : ℕ) : Monotone (φ n) := fun x y hxy ↦
-    monotoneOn_gridCeil (hTD n) (min_le_right _ _) (min_le_right _ _) (min_le_min_right T hxy)
-  have hφT (n : ℕ) (x : ι) : φ n x ≤ T := gridCeil_le_of_le (hTD n) (min_le_right _ _)
+    WithTop.untopA_mono ((D n).ceil_ne_top (hTD n) (WithTop.coe_le_coe.2 (min_le_right _ _)))
+      ((D n).ceil_mono (WithTop.coe_le_coe.2 (min_le_min_right T hxy)))
+  have hφT (n : ℕ) (x : ι) : φ n x ≤ T := (D n).untopA_ceil_le (hTD n) (min_le_right _ _)
+  have le_hφ (n : ℕ) (x : ι) : min x T ≤ φ n x := (D n).le_untopA_ceil (hTD n) (min_le_right _ _)
   set c : ι → Ω → E →L[ℝ] ℝ := fun s ↦ if s ≤ T then V (gridNext G s) else 0
   have hc_meas (s : ι) (n : ℕ) : StronglyMeasurable[𝓕 (φ n s)] (c s) := by
     simp only [c]
     split_ifs with hsT
     · exact (V.stronglyMeasurable_apply_gridNext hG).mono
-        (𝓕.mono ((min_eq_left hsT).symm.le.trans le_gridCeil))
+        (𝓕.mono ((min_eq_left hsT).symm.le.trans (le_hφ n s)))
     · exact stronglyMeasurable_const
   have hc_bdd (s : ι) (ω : Ω) : ‖c s ω‖ ≤ 1 := by
     simp only [c]
@@ -192,7 +85,8 @@ theorem integral_integral_le_of_forall_grid (hZ_meas : ∀ t, StronglyMeasurable
   have hW_end (n : ℕ) : ∀ p ∈ (W n).value.support, p.1 ∈ D n ∧ p.2 ∈ D n := by
     intro p hp
     obtain ⟨s, _, rfl⟩ := SimpleProcess.mem_of_mem_support_ofFamily _ _ _ _ _ _ _ hp
-    exact ⟨gridCeil_mem (hTD n) (min_le_right _ _), gridCeil_mem (hTD n) (min_le_right _ _)⟩
+    exact ⟨(D n).untopA_ceil_mem (hTD n) (min_le_right _ _),
+      (D n).untopA_ceil_mem (hTD n) (min_le_right _ _)⟩
   have hW_bdd (n : ℕ) (u : ι) (ω : Ω) : ‖W n u ω‖ ≤ 1 := by
     rw [SimpleProcess.ofFamily_apply]
     -- the intervals `(φ n s, φ n s⁺]` for `s ∈ G` are pairwise disjoint
@@ -228,7 +122,7 @@ theorem integral_integral_le_of_forall_grid (hZ_meas : ∀ t, StronglyMeasurable
   have h_tend (e : ι) (ω : Ω) :
       Tendsto (fun n ↦ Z (φ n e) ω) atTop (𝓝 (Z (min e T) ω)) := by
     have h1 : Tendsto (fun n ↦ φ n e) atTop (𝓝[≥] (min e T)) :=
-      tendsto_nhdsWithin_iff.2 ⟨hD _ (min_le_right _ _), Eventually.of_forall fun n ↦ le_gridCeil⟩
+      tendsto_nhdsWithin_iff.2 ⟨hD _ (min_le_right _ _), Eventually.of_forall fun n ↦ le_hφ n e⟩
     exact ((continuousWithinAt_Ioi_iff_Ici.1 (hZ_rc ω _)).tendsto).comp h1
   have h_lim (ω : Ω) : Tendsto (fun n ↦ (W n ●L Z) T ω) atTop (𝓝 ((V ●L Z) T ω)) := by
     simp_rw [hW_int, hV_int]

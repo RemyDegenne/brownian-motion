@@ -30,6 +30,10 @@ Mathlib.
 * `Submartingale.norm_of_nonneg`: the norm of a nonnegative submartingale with values in a Banach
   lattice is a real submartingale.
 * `Martingale.stoppedProcess_const`: a martingale stopped at a constant time is a martingale.
+* `Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countable_range'`: optional sampling for a
+  bounded stopping time with countable range, without topological assumption on the index set.
+* `Martingale.setIntegral_sub_eq`: if `A - B` is a martingale, the increments of `A` and `B` have
+  the same integrals on the sets of the filtration.
 -/
 
 @[expose] public section
@@ -64,18 +68,19 @@ lemma Submartingale.indicator [CompleteSpace E] [OrderBot ι] [Preorder E] {s : 
   rw [h1]
   by_cases hω : ω ∈ s <;> simp [hω, h2]
 
-/-- If `A - B` is a martingale, the increments of `A` and `B` up to `⊤` have the same integral on
-every `𝓕 i`-measurable set. -/
-lemma Martingale.setIntegral_sub_top_eq [OrderTop ι] [SigmaFiniteFiltration P 𝓕]
-    {A B : ι → Ω → ℝ} (hA_int : ∀ t, Integrable (A t) P) (hB_int : ∀ t, Integrable (B t) P)
-    (hAB : Martingale (A - B) 𝓕 P) (i : ι) {F : Set Ω} (hF : MeasurableSet[𝓕 i] F) :
-    ∫ ω in F, (A ⊤ ω - A i ω) ∂P = ∫ ω in F, (B ⊤ ω - B i ω) ∂P := by
-  have h := hAB.setIntegral_eq (le_top : i ≤ ⊤) hF
+/-- If `A - B` is a martingale, the increments of `A` and `B` between `i ≤ j` have the same
+integral on every `𝓕 i`-measurable set. -/
+lemma Martingale.setIntegral_sub_eq [SigmaFiniteFiltration P 𝓕] {A B : ι → Ω → ℝ}
+    (hA_int : ∀ t, Integrable (A t) P) (hB_int : ∀ t, Integrable (B t) P)
+    (hAB : Martingale (A - B) 𝓕 P) {i j : ι} (hij : i ≤ j) {F : Set Ω}
+    (hF : MeasurableSet[𝓕 i] F) :
+    ∫ ω in F, (A j ω - A i ω) ∂P = ∫ ω in F, (B j ω - B i ω) ∂P := by
+  have h := hAB.setIntegral_eq hij hF
   simp only [Pi.sub_apply] at h
   rw [integral_sub (hA_int i).integrableOn (hB_int i).integrableOn,
-    integral_sub (hA_int ⊤).integrableOn (hB_int ⊤).integrableOn] at h
-  rw [integral_sub (hA_int ⊤).integrableOn (hA_int i).integrableOn,
-    integral_sub (hB_int ⊤).integrableOn (hB_int i).integrableOn]
+    integral_sub (hA_int j).integrableOn (hB_int j).integrableOn] at h
+  rw [integral_sub (hA_int j).integrableOn (hA_int i).integrableOn,
+    integral_sub (hB_int j).integrableOn (hB_int i).integrableOn]
   linarith
 
 end Basic
@@ -167,6 +172,41 @@ lemma Martingale.stoppedProcess_const (hX : Martingale X 𝓕 P) (s : ι) :
   · simp only [min_eq_right hsj, min_eq_right hsi]
     exact (condExp_of_stronglyMeasurable (𝓕.le i) ((hX.stronglyAdapted s).mono (𝓕.mono hsi))
       (hX.integrable s)).eventuallyEq
+
+-- TODO: upstream, as a generalization of the Mathlib lemma
+/-- Optional sampling for a stopping time with countable range bounded by `n`. This is
+`Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countable_range` without any topological
+assumption on the index set. -/
+lemma Martingale.stoppedValue_ae_eq_condExp_of_le_const_of_countable_range' {τ : Ω → WithTop ι}
+    {n : ι} (h : Martingale X 𝓕 P) (hτ : IsStoppingTime 𝓕 τ) (hτ_le : ∀ x, τ x ≤ n)
+    (h_countable_range : (Set.range τ).Countable)
+    [SigmaFinite (P.trim (hτ.measurableSpace_le_of_le hτ_le))] :
+    stoppedValue X τ =ᵐ[P] P[X n | hτ.measurableSpace] := by
+  have h_univ : Set.univ = ⋃ i ∈ Set.range τ, {x | τ x = i} := by
+    ext1 x
+    simp
+  nth_rw 1 [← @Measure.restrict_univ Ω _ P]
+  rw [h_univ, ae_eq_restrict_biUnion_iff _ h_countable_range]
+  intro i hi
+  obtain ⟨ω, rfl⟩ := hi
+  have h_top : τ ω ≠ ⊤ := fun h_eq ↦ by simpa [h_eq] using hτ_le ω
+  obtain ⟨i, hi⟩ := WithTop.ne_top_iff_exists.1 h_top
+  rw [← hi]
+  have hin : i ≤ n := by
+    have := hτ_le ω
+    rw [← hi] at this
+    exact mod_cast this
+  have h_cond : P[X n | hτ.measurableSpace] =ᵐ[P.restrict {x | τ x = i}] X i := by
+    refine Filter.EventuallyEq.trans ?_ (ae_restrict_of_ae (h.condExp_ae_eq hin))
+    refine condExp_ae_eq_restrict_of_measurableSpace_eq_on (hτ.measurableSpace_le_of_le hτ_le)
+      (𝓕.le i) (hτ.measurableSet_eq_of_countable_range' h_countable_range i) fun t ↦ ?_
+    rw [Set.inter_comm _ t, IsStoppingTime.measurableSet_inter_eq_iff]
+  refine Filter.EventuallyEq.trans ?_ h_cond.symm
+  rw [Filter.EventuallyEq, ae_restrict_iff'
+    (𝓕.le _ _ (hτ.measurableSet_eq_of_countable_range h_countable_range i))]
+  refine Filter.Eventually.of_forall fun x hx ↦ ?_
+  rw [Set.mem_ofPred_eq] at hx
+  simp [stoppedValue, hx]
 
 end LinearOrder
 

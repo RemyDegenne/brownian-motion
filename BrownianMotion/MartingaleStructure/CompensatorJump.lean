@@ -87,7 +87,7 @@ variable {ι Ω E : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
 otherwise. -/
 lemma jump_stopIndicator (X : ι → Ω → E) (τ : Ω → WithTop ι) (ω : Ω) (t : ι) :
     Δ (stopIndicator τ X · ω) t = if ⊥ < τ ω ∧ (t : WithTop ι) ≤ τ ω then Δ (X · ω) t else 0 := by
-  rw [← stoppedProcess_indicator_eq_stopIndicator, jump_stoppedProcess]
+  rw [stopIndicator, jump_stoppedProcess]
   by_cases hτ : ⊥ < τ ω <;> simp [hτ]
 
 /-- The jump of `1_{τ > ⊥} X^τ` at a random time `σ` is the jump of `X` at `σ` on

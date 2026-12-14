@@ -1038,9 +1038,8 @@ supremum. -/
 lemma HasLocallyIntegrableSup.sub_bot {A : ι → Ω → E} (hAi : HasLocallyIntegrableSup A 𝓕 P)
     (hA : StronglyAdapted 𝓕 A) (hAc : ∀ ω, IsRightContinuous (A · ω)) :
     HasLocallyIntegrableSup (A - fun _ ↦ A ⊥) 𝓕 P := by
-  obtain ⟨τ, hτ, h⟩ := hAi
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator]
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hAi
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   rw [stopIndicator_sub, stopIndicator_const_bot]
   set Y := stopIndicator (τ n) A with hY_def
   have hY : StronglyAdapted 𝓕 Y := stronglyAdapted_stopIndicator hA hAc (hτ.isStoppingTime n)

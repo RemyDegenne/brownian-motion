@@ -143,29 +143,11 @@ lemma IsSemimartingale.ae_stochIntegral_lsmul_stochIntegral (hX : IsSemimartinga
     (hY_eq : ∀ᵐ ω ∂P, ∀ t, Y t ω = stochIntegral B V X 𝓕 P t ω)
     {K : ι → Ω → ℝ} (hK : IsStronglyPredictable 𝓕 K) {M : ℝ} (hK_le : ∀ t ω, |K t ω| ≤ M) :
     ∀ᵐ ω ∂P, ∀ t, stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Y 𝓕 P t ω
-      = stochIntegral B (fun t ω ↦ K t ω • V t ω) X 𝓕 P t ω := by
-  have hV_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t) :=
-    ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hV_le s ω⟩
-  have hK_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω‖) '' Iic t) :=
-    ⟨M, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK_le s ω)⟩
-  have hKV : IsStronglyPredictable 𝓕 (fun t ω ↦ K t ω • V t ω) := hK.smul hV
-  have hKV_le (t : ι) (ω : Ω) : ‖K t ω • V t ω‖ ≤ M * C := by
-    rw [norm_smul, Real.norm_eq_abs]
-    exact mul_le_mul (hK_le t ω) (hV_le t ω) (norm_nonneg _) ((abs_nonneg _).trans (hK_le t ω))
-  have hKV_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω • V s ω‖) '' Iic t) :=
-    ⟨M * C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hKV_le s ω⟩
-  have h := hX.ae_decompositionIntegral_decompositionIntegral_of_norm_le (B := B)
-    (B₁ := ContinuousLinearMap.lsmul ℝ ℝ) (B₃ := ContinuousLinearMap.lsmul ℝ ℝ) (B₄ := B)
-    (fun x y z ↦ by simp) (hX.isDecompositionIntegrable_of_bddAbove hV hV_bdd) hY
-    (by
-      filter_upwards [hY_eq, hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B) hV
-        hV_bdd] with ω h₁ h₂ t
-      rw [h₁ t, h₂ t]) hK (M := M) fun t ω ↦ (Real.norm_eq_abs _).trans_le (hK_le t ω)
-  filter_upwards [h, hY.decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := ContinuousLinearMap.lsmul ℝ ℝ) hK hK_bdd,
-    hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B) hKV hKV_bdd] with ω h₁ h₂ h₃ t
-  rw [← h₂ t, h₁ t]
-  exact h₃ t
+      = stochIntegral B (fun t ω ↦ K t ω • V t ω) X 𝓕 P t ω :=
+  hX.ae_stochIntegral_stochIntegral (B₁ := ContinuousLinearMap.lsmul ℝ ℝ)
+    (B₃ := ContinuousLinearMap.lsmul ℝ ℝ) (B₄ := B) (fun x y z ↦ by simp) hV
+    (fun ω t ↦ ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hV_le s ω⟩) hY.isRightContinuous hY.stronglyMeasurable
+    hY_eq hK (fun ω t ↦ ⟨M, fun _ ⟨s, _, hs⟩ ↦ hs ▸ (Real.norm_eq_abs _).trans_le (hK_le s ω)⟩)
 
 end Bounded
 
@@ -534,6 +516,15 @@ theorem IsSemimartingale.semimartIntegral_eq_stochIntegral_of_bddAbove
   filter_upwards [(hX.isSemimartIntegrable_of_isDecompositionIntegrable (B := B)
       (hX.isDecompositionIntegrable_of_bddAbove hV h_bdd)).2,
     hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B) hV h_bdd] with ω h₁ h₂ t
+  rw [h₁ t, h₂ t]
+
+/-- The integral of the constant `1` against a semimartingale `X` is `X - X_⊥`. -/
+lemma IsSemimartingale.ae_semimartIntegral_lsmul_one (hX : IsSemimartingale X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, ((fun _ _ ↦ (1 : ℝ)) ●[𝓕, P] X) t ω = X t ω - X ⊥ ω := by
+  filter_upwards [hX.semimartIntegral_eq_stochIntegral_of_bddAbove
+      (B := ContinuousLinearMap.lsmul ℝ ℝ) (isStronglyPredictable_const 𝓕 (1 : ℝ))
+      fun ω t ↦ ⟨1, by simp [upperBounds]⟩,
+    hX.ae_stochIntegral_lsmul_one] with ω h₁ h₂ t
   rw [h₁ t, h₂ t]
 
 /-- **Agreement with the integral with respect to control processes**: on the processes which are

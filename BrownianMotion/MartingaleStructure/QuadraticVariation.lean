@@ -8,13 +8,13 @@ module
 public import BrownianMotion.MartingaleStructure.Local
 public import Mathlib.Analysis.Normed.Group.Tannery
 
-/-! # The quadratic variation of a square-integrable martingale
+/-! # The sum of the squared jumps of a square-integrable martingale
 
 For a martingale `M` with square-integrable values in a Hilbert space and càdlàg paths, the sum of
 the squared jumps satisfies `E Σ_{s ≤ t} ‖ΔM_s‖² ≤ E ‖M_t - M_⊥‖²` (He-Wang-Yan 6.22). In
-particular, the sum of the squared jumps of a square-integrable martingale is almost surely finite,
-which allows to define the quadratic variation `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²`, an adapted
-increasing process with càdlàg paths.
+particular, the sum of the squared jumps of a (locally) square-integrable martingale is almost
+surely finite. This is the jump part of the quadratic variation `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²`
+(`ProbabilityTheory.IsSemimartingale.ae_semimartQuadVariation_eq`).
 
 The proof of the inequality compares the sum of the squared jumps with the sums of the squared
 increments of `M` along finite partitions `Dₙ` of `[⊥, t]` increasing to a countable dense set: by
@@ -26,7 +26,6 @@ concludes.
 
 * `ProbabilityTheory.jumpSqSum X t ω`: the sum `Σ_{s ≤ t} ‖ΔX_s‖²` of the squared jumps of the
   path of `X` up to time `t`, in `ℝ≥0∞`.
-* `ProbabilityTheory.quadVariation M P 𝓕`: the quadratic variation `[M] = ⟨Mᶜ⟩ + Σ_{s ≤ ·} ‖ΔM_s‖²`.
 
 ## Main statements
 
@@ -35,23 +34,14 @@ concludes.
 * `IsCadlag.tsum_enorm_jump_sq_le_liminf`: the sum of the squared jumps of a càdlàg path is
   dominated by the liminf of the sums of the squared increments along the partitions `Dₙ`.
 * `MeasureTheory.Martingale.lintegral_jumpSqSum_le`: `E Σ_{s ≤ t} ‖ΔM_s‖² ≤ E ‖M_t - M_⊥‖²`.
-* `ProbabilityTheory.IsSquareIntegrable.stronglyAdapted_quadVariation`,
-  `ProbabilityTheory.IsSquareIntegrable.ae_isCadlag_quadVariation`,
-  `ProbabilityTheory.IsSquareIntegrable.ae_monotone_quadVariation`: `[M]` is an adapted increasing
-  process with càdlàg paths.
-* `ProbabilityTheory.IsSquareIntegrable.lintegral_iSup_lt_le_quadVariation`: the maximal
-  inequality `E sup_{t < τ} ‖M_t‖² ≤ 4 E(⟨M⟩_{τ-} + [M]_{τ-})` (Métivier 19.4).
-
-## Implementation notes
-
-The identities `E [M]_τ = E ⟨M⟩_τ` and the martingale property of `‖M‖² - [M]` require the
-structure of purely discontinuous martingales (the compensated jumps at totally inaccessible times,
-Métivier 17.7), which is not formalized yet.
+* `ProbabilityTheory.IsSquareIntegrable.ae_jumpSqSum_lt_top`,
+  `ProbabilityTheory.IsLocallySquareIntegrable.ae_jumpSqSum_ne_top`: the sum of the squared jumps
+  of a (locally) square-integrable martingale is almost surely finite.
 
 ## References
 
 * S. He, J. Wang, J. Yan, *Semimartingale Theory and Stochastic Calculus*, Theorem 6.22.
-* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, 18.6, 19.4, 20.5.
+* M. Métivier, *Semimartingales: a Course on Stochastic Processes*, 18.6.
 -/
 
 @[expose] public section
@@ -84,22 +74,10 @@ section Pathwise
 
 variable [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] [NormedAddCommGroup F]
 
-variable (ι) in
-/-- The finite set of the first `n` elements of an enumeration of the countable dense set
-`denseSet ι`. -/
-noncomputable def denseFinset (n : ℕ) : Finset ι :=
-  (Finset.range n).image (enumerateCountable (denseSet_countable ι) ⊥)
-
 /-- The finite partition `{⊥, t} ∪ (Dₙ ∩ [⊥, t])` of `[⊥, t]`, where `Dₙ` is the set of the first
 `n` elements of an enumeration of `denseSet ι`. -/
 noncomputable def partitionIic (n : ℕ) (t : ι) : Finset ι :=
   insert ⊥ (insert t ((denseFinset ι n).filter (· ≤ t)))
-
-lemma eventually_mem_denseFinset {d : ι} (hd : d ∈ denseSet ι) :
-    ∀ᶠ n in atTop, d ∈ denseFinset ι n := by
-  obtain ⟨k, hk⟩ := mem_range.mp (subset_range_enumerate (denseSet_countable ι) ⊥ hd)
-  filter_upwards [eventually_gt_atTop k] with n hn
-  exact Finset.mem_image.2 ⟨k, Finset.mem_range.2 hn, hk⟩
 
 lemma eventually_mem_partitionIic {d t : ι} (hd : d ∈ denseSet ι) (hdt : d ≤ t) :
     ∀ᶠ n in atTop, d ∈ partitionIic n t := by
@@ -126,20 +104,17 @@ lemma max'_partitionIic (n : ℕ) (t : ι) (h : (partitionIic n t).Nonempty) :
   le_antisymm (Finset.max'_le _ _ _ fun _ hd ↦ le_of_mem_partitionIic hd)
     (Finset.le_max' _ _ (mem_partitionIic_self n t))
 
-/-- The least point of the partition `partitionIic n t` which is at least `s`. -/
+/-- The least point of the partition `partitionIic n t` which is at least `s`, for `s ≤ t`: the
+ceiling of `s` in `partitionIic n t`. -/
 noncomputable def rightStep (n : ℕ) (t s : ι) : ι :=
-  if h : ((partitionIic n t).filter (s ≤ ·)).Nonempty
-    then ((partitionIic n t).filter (s ≤ ·)).min' h else t
+  ((partitionIic n t).ceil s).untopA
 
 lemma rightStep_spec {n : ℕ} {s t : ι} (hst : s ≤ t) :
     rightStep n t s ∈ partitionIic n t ∧ s ≤ rightStep n t s ∧
-      ∀ d ∈ partitionIic n t, s ≤ d → rightStep n t s ≤ d := by
-  have h : ((partitionIic n t).filter (s ≤ ·)).Nonempty :=
-    ⟨t, Finset.mem_filter.2 ⟨mem_partitionIic_self n t, hst⟩⟩
-  simp only [rightStep, h, dite_true]
-  refine ⟨(Finset.mem_filter.1 (Finset.min'_mem _ h)).1,
-    (Finset.mem_filter.1 (Finset.min'_mem _ h)).2, fun d hd hsd ↦ ?_⟩
-  exact Finset.min'_le _ _ (Finset.mem_filter.2 ⟨hd, hsd⟩)
+      ∀ d ∈ partitionIic n t, s ≤ d → rightStep n t s ≤ d :=
+  ⟨Finset.untopA_ceil_mem (mem_partitionIic_self n t) hst,
+    Finset.le_untopA_ceil (mem_partitionIic_self n t) hst,
+    fun _ hd hsd ↦ Finset.untopA_ceil_le hd hsd⟩
 
 /-- For `s ≤ t`, the points `rightStep n t s` converge to `s` from the right: below any `u > s`
 eventually. -/
@@ -174,35 +149,25 @@ lemma _root_.IsCadlag.tendsto_rightStep {f : ι → F} (hf : IsCadlag f) {s t : 
       Eventually.of_forall fun n ↦ (rightStep_spec hst).2.1⟩
   exact (continuousWithinAt_Ioi_iff_Ici.1 (hf.isRightContinuous s)).tendsto.comp h_tendsto
 
+/-- For `s ≤ t`, the left step of `s` in the partition `partitionIic n t` is its left step in
+`denseFinset ι n`. -/
+lemma leftStep_partitionIic {n : ℕ} {s t : ι} (hst : s ≤ t) :
+    leftStep (partitionIic n t) s = leftStep (denseFinset ι n) s := by
+  simp only [leftStep]
+  congr 1
+  ext x
+  simp only [partitionIic, Finset.mem_insert, Finset.mem_filter]
+  refine or_congr_right' fun hx ↦ ⟨?_, fun h ↦ ⟨.inr (.inr ⟨h.1, h.2.le.trans hst⟩), h.2⟩⟩
+  rintro ⟨rfl | rfl | ⟨hx', -⟩, hxs⟩
+  exacts [absurd rfl hx, absurd hxs (not_lt.2 hst), ⟨hx', hxs⟩]
+
 /-- The values of a càdlàg path at `leftStep (partitionIic n t) s` converge to its left value
 `f s - Δ f s` at `s`. -/
 lemma _root_.IsCadlag.tendsto_leftStep_partitionIic {f : ι → F} (hf : IsCadlag f) {s t : ι}
     (hst : s ≤ t) :
     Tendsto (fun n ↦ f (leftStep (partitionIic n t) s)) atTop (𝓝 (f s - Δ f s)) := by
-  rcases eq_or_ne s ⊥ with rfl | hs
-  · simp
-  by_cases h_cov : ∃ p, p ⋖ s
-  · obtain ⟨p, hp⟩ := h_cov
-    rw [jump_of_covBy hp, sub_sub_cancel]
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_mem_partitionIic (mem_denseSet_of_nhdsGT_eq_bot
-      (nhdsGT_eq_bot_iff.2 (.inr ⟨s, hp⟩))) (hp.le.trans hst)] with n hn
-    rw [le_antisymm (hp.le_of_lt (leftStep_lt hs)) (le_leftStep hn hp.lt)]
-  · push Not at h_cov
-    obtain ⟨l, hl⟩ := hf.tendsto_nhdsLT s
-    have hne : (𝓝[<] s).NeBot := by
-      rw [neBot_iff, ne_eq, nhdsLT_eq_bot_iff, not_or, not_exists]
-      exact ⟨fun h_bot ↦ hs h_bot.eq_bot, h_cov⟩
-    rw [jump_of_not_covBy h_cov, sub_sub_cancel, leftLim_eq_of_tendsto hl]
-    refine hl.comp (tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall fun n ↦ leftStep_lt hs⟩)
-    refine tendsto_order.2 ⟨fun u hu ↦ ?_,
-      fun u hu ↦ .of_forall fun n ↦ (leftStep_lt hs).trans hu⟩
-    obtain ⟨c, huc, hcs⟩ : ∃ c, u < c ∧ c < s := by
-      by_contra! h
-      exact h_cov u ⟨hu, fun c huc hcs ↦ (h c huc).not_gt hcs⟩
-    obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo ⟨c, huc, hcs⟩
-    filter_upwards [eventually_mem_partitionIic hd_mem (hd.2.le.trans hst)] with n hn
-    exact hd.1.trans_le (le_leftStep hn hd.2)
+  simp_rw [leftStep_partitionIic hst]
+  exact tendsto_leftStep_denseFinset (hf.tendsto_nhdsLT s)
 
 /-- **The sum of the squared jumps of a càdlàg path is dominated by the sums of its squared
 increments along the partitions `partitionIic n t`**, in the limit. -/
@@ -382,9 +347,9 @@ theorem _root_.MeasureTheory.Martingale.ae_jumpSqSum_lt_top (hM : Martingale M �
 
 end Martingale
 
-/-! ### The quadratic variation of a square-integrable martingale -/
+/-! ### Sums of squared jumps of square-integrable martingales -/
 
-section QuadVariation
+section JumpSqSum
 
 variable [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F] {mΩ : MeasurableSpace Ω}
@@ -399,6 +364,7 @@ lemma jumpSqSum_mono (M : ι → Ω → F) (ω : Ω) : Monotone (jumpSqSum M · 
     (fun x y h ↦ Subtype.ext (by simpa using congrArg Subtype.val h))
     (fun x : Iic t ↦ ‖Δ (M · ω) x‖ₑ ^ 2)
 
+-- TODO: unused
 omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace ℝ F]
   [CompleteSpace F] [IsFiniteMeasure P] [OrderTopology ι] [TopologicalSpace ι] in
 /-- The sum of the squared jumps strictly before `u` is bounded by the supremum of the sums of the
@@ -524,17 +490,13 @@ lemma _root_.MeasureTheory.StronglyAdapted.measurable_jumpSqSum (P : Measure Ω)
     ((hT n).stronglyMeasurable_indicator_le
       (hM.stronglyMeasurable_jumpAt P hM_cadlag (hT n)) t).eNorm.pow_const 2
 
-variable [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P]
-
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- For a square-integrable martingale, `E Σ_{s ≤ t} ‖ΔM_s‖² ≤ E ‖M_t - M_⊥‖²`. -/
 lemma IsSquareIntegrable.lintegral_jumpSqSum_le (hM : IsSquareIntegrable M 𝓕 P) (t : ι) :
     ∫⁻ ω, jumpSqSum M t ω ∂P ≤ ∫⁻ ω, ‖M t ω - M ⊥ ω‖ₑ ^ 2 ∂P :=
   hM.martingale.lintegral_jumpSqSum_le hM.memLp_two hM.cadlag t
 
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
-  [Approximable 𝓕 P] in
+omit [MeasurableSpace ι] [BorelSpace ι] in
 /-- The sum of the squared jumps of a square-integrable martingale up to any time is almost surely
 finite. -/
 lemma IsSquareIntegrable.ae_jumpSqSum_lt_top (hM : IsSquareIntegrable M 𝓕 P) :
@@ -545,68 +507,25 @@ lemma IsSquareIntegrable.ae_jumpSqSum_lt_top (hM : IsSquareIntegrable M 𝓕 P) 
   obtain ⟨n, hn⟩ := (hu.eventually_ge_atTop t).exists
   exact (jumpSqSum_mono M ω hn).trans_lt (hω n)
 
-/-- The **quadratic variation** `[M]_t = ⟨Mᶜ⟩_t + Σ_{s ≤ t} ‖ΔM_s‖²` of a square-integrable
-martingale `M` (Métivier 18.6 and 20.5), where `Mᶜ` is the continuous part of `M`. The sum of the
-squared jumps is almost surely finite (`IsSquareIntegrable.ae_jumpSqSum_lt_top`); where it is
-infinite, it is replaced by `0`. -/
-noncomputable def quadVariation (M : ι → Ω → F) (P : Measure Ω) [IsFiniteMeasure P]
-    (𝓕 : Filtration ι mΩ) [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] :
-    ι → Ω → ℝ :=
-  fun t ω ↦ ⟨continuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal
+omit [MeasurableSpace ι] [BorelSpace ι] in
+/-- The sums of the squared jumps of a locally square-integrable martingale are almost surely
+finite. -/
+lemma IsLocallySquareIntegrable.ae_jumpSqSum_ne_top (hM : IsLocallySquareIntegrable M 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, jumpSqSum M t ω ≠ ∞ := by
+  have hσ := hM.isLocalizingSequence_localSeq
+  filter_upwards [hσ.tendsto_top, ae_all_iff.2 fun n ↦
+    (hM.stoppedProcess_localSeq n).ae_jumpSqSum_lt_top] with ω hω_top hω t
+  obtain ⟨n, hn⟩ := (hω_top.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
+  have h_eq : jumpSqSum M t ω = jumpSqSum (stopIndicator (hM.localSeq n) M) t ω := by
+    simp only [jumpSqSum]
+    refine tsum_congr fun s ↦ ?_
+    congr 2
+    refine jump_congr fun r hr ↦ ?_
+    rw [stopIndicator_apply_of_lt ((WithTop.coe_le_coe.2 (hr.trans s.property)).trans_lt hn)]
+  rw [h_eq]
+  exact (hω n t).ne
 
-lemma quadVariation_apply (t : ι) (ω : Ω) :
-    quadVariation M P 𝓕 t ω = ⟨continuousPart M 𝓕 P; P, 𝓕⟩ₘ t ω + (jumpSqSum M t ω).toReal :=
-  rfl
-
-lemma quadVariation_nonneg (t : ι) (ω : Ω) : 0 ≤ quadVariation M P 𝓕 t ω :=
-  add_nonneg (predQuadVariation_nonneg t ω) ENNReal.toReal_nonneg
-
-/-- The quadratic variation of a square-integrable martingale has almost surely monotone paths. -/
-lemma IsSquareIntegrable.ae_monotone_quadVariation (hM : IsSquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, Monotone (quadVariation M P 𝓕 · ω) := by
-  filter_upwards [hM.ae_jumpSqSum_lt_top] with ω hω s t hst
-  exact add_le_add (monotone_predQuadVariation ω hst)
-    ((ENNReal.toReal_le_toReal (hω s).ne (hω t).ne).2 (jumpSqSum_mono M ω hst))
-
-/-- The quadratic variation of a square-integrable martingale is adapted. -/
-lemma IsSquareIntegrable.stronglyAdapted_quadVariation (hM : IsSquareIntegrable M 𝓕 P) :
-    StronglyAdapted 𝓕 (quadVariation M P 𝓕) := fun t ↦
-  (isStronglyPredictable_predQuadVariation.stronglyAdapted t).add
-    (hM.martingale.stronglyAdapted.measurable_jumpSqSum P hM.cadlag
-      t).ennreal_toReal.stronglyMeasurable
-
-/-- The quadratic variation of a square-integrable martingale has almost surely càdlàg paths. -/
-lemma IsSquareIntegrable.ae_isCadlag_quadVariation (hM : IsSquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, IsCadlag (quadVariation M P 𝓕 · ω) := by
-  filter_upwards [hM.ae_jumpSqSum_lt_top, hM.ae_monotone_quadVariation] with ω hω h_mono
-  exact ⟨fun t ↦ ((isCadlag_predQuadVariation ω).isRightContinuous t).add
-    (continuousWithinAt_jumpSqSum_toReal M ω hω t), fun t ↦ ⟨_, h_mono.tendsto_leftLim t⟩⟩
-
-/-- The sum of the squared jumps of a square-integrable martingale strictly before `u` is bounded by
-the left value `[M]_{u-}` of its quadratic variation. -/
-lemma IsSquareIntegrable.ae_tsum_lt_le_iSup_quadVariation (hM : IsSquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ u : WithTop ι, ∑' s : {s : ι // (s : WithTop ι) < u}, ‖Δ (M · ω) s‖ₑ ^ 2
-      ≤ ⨆ (t : ι) (_ : (t : WithTop ι) < u), ENNReal.ofReal (quadVariation M P 𝓕 t ω) := by
-  filter_upwards [hM.ae_jumpSqSum_lt_top] with ω hω u
-  refine (tsum_lt_le_iSup_jumpSqSum M ω u).trans (iSup₂_mono fun t _ ↦ ?_)
-  rw [← ENNReal.ofReal_toReal (hω t).ne]
-  exact ENNReal.ofReal_le_ofReal (le_add_of_nonneg_left (predQuadVariation_nonneg t ω))
-
-/-- **Maximal inequality strictly before a stopping time** (Métivier 19.4 and 20.6, Métivier and
-Pellaumail). Let `M` be a square-integrable martingale with values in a Hilbert space, with
-`M_⊥ = 0`, and let `τ` be a stopping time. Then
-`E sup_{t < τ} ‖M_t‖² ≤ 4 E(⟨M⟩_{τ-} + [M]_{τ-})`, where `X_{τ-} = sup_{t < τ} X_t` for the
-increasing processes `⟨M⟩` and `[M]` (which is `0` on `{τ = ⊥}`). -/
-theorem IsSquareIntegrable.lintegral_iSup_lt_le_quadVariation (hM : IsSquareIntegrable M 𝓕 P)
-    (hM0 : M ⊥ =ᵐ[P] 0) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    ∫⁻ ω, ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖M t ω‖ₑ ^ 2 ∂P
-      ≤ 4 * ∫⁻ ω, ((⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ENNReal.ofReal (⟨M; P, 𝓕⟩ₘ t ω))
-        + ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ENNReal.ofReal (quadVariation M P 𝓕 t ω)) ∂P := by
-  refine (hM.lintegral_iSup_lt_le hM0 hτ).trans (mul_le_mul_right (lintegral_mono_ae ?_) 4)
-  filter_upwards [hM.ae_tsum_lt_le_iSup_quadVariation] with ω hω
-  exact add_le_add le_rfl (hω (τ ω))
-
-end QuadVariation
+end JumpSqSum
 
 /-- The sum of the squared jumps of a path with left limits is invariant under composition with a
 linear isometry. -/
@@ -623,8 +542,7 @@ end ProbabilityTheory
 
 section Examples
 
-/-! The results apply to discrete and continuous time. On `ℕ`, the continuous part of a
-square-integrable martingale is constant, and `[M]_n = Σ_{k ≤ n} ‖M_k - M_{k-1}‖²`. -/
+/-! The results apply to discrete and continuous time. -/
 
 open MeasureTheory ProbabilityTheory
 open scoped NNReal
@@ -641,31 +559,6 @@ example {𝓕 : Filtration ℝ≥0 mΩ} {M : ℝ≥0 → Ω → F} (hM : Marting
     (hM2 : ∀ t, MemLp (M t) 2 P) (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (t : ℝ≥0) :
     ∫⁻ ω, jumpSqSum M t ω ∂P ≤ ∫⁻ ω, ‖M t ω - M 0 ω‖ₑ ^ 2 ∂P :=
   hM.lintegral_jumpSqSum_le hM2 hM_cadlag t
-
-example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {M : ℕ → Ω → F}
-    (hM : IsSquareIntegrable M 𝓕 P) (hM0 : M 0 =ᵐ[P] 0) {τ : Ω → WithTop ℕ}
-    (hτ : IsStoppingTime 𝓕 τ) :
-    ∫⁻ ω, ⨆ (t : ℕ) (_ : (t : WithTop ℕ) < τ ω), ‖M t ω‖ₑ ^ 2 ∂P
-      ≤ 4 * ∫⁻ ω, ((⨆ (t : ℕ) (_ : (t : WithTop ℕ) < τ ω), ENNReal.ofReal (⟨M; P, 𝓕⟩ₘ t ω))
-        + ⨆ (t : ℕ) (_ : (t : WithTop ℕ) < τ ω), ENNReal.ofReal (quadVariation M P 𝓕 t ω)) ∂P :=
-  hM.lintegral_iSup_lt_le_quadVariation hM0 hτ
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {M : ℝ≥0 → Ω → F}
-    (hM : IsSquareIntegrable M 𝓕 P) (hM0 : M 0 =ᵐ[P] 0) {τ : Ω → WithTop ℝ≥0}
-    (hτ : IsStoppingTime 𝓕 τ) :
-    ∫⁻ ω, ⨆ (t : ℝ≥0) (_ : (t : WithTop ℝ≥0) < τ ω), ‖M t ω‖ₑ ^ 2 ∂P
-      ≤ 4 * ∫⁻ ω, ((⨆ (t : ℝ≥0) (_ : (t : WithTop ℝ≥0) < τ ω), ENNReal.ofReal (⟨M; P, 𝓕⟩ₘ t ω))
-        + ⨆ (t : ℝ≥0) (_ : (t : WithTop ℝ≥0) < τ ω),
-          ENNReal.ofReal (quadVariation M P 𝓕 t ω)) ∂P :=
-  hM.lintegral_iSup_lt_le_quadVariation hM0 hτ
-
-example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {M : ℝ≥0 → Ω → F}
-    (hM : IsSquareIntegrable M 𝓕 P) :
-    StronglyAdapted 𝓕 (quadVariation M P 𝓕) ∧ ∀ᵐ ω ∂P, IsCadlag (quadVariation M P 𝓕 · ω) ∧
-      Monotone (quadVariation M P 𝓕 · ω) := by
-  refine ⟨hM.stronglyAdapted_quadVariation, ?_⟩
-  filter_upwards [hM.ae_isCadlag_quadVariation, hM.ae_monotone_quadVariation] with ω h1 h2
-  exact ⟨h1, h2⟩
 
 end Examples
 

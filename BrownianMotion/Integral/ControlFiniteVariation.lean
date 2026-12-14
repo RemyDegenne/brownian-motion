@@ -17,9 +17,10 @@ shows that `‖B‖ |X|` is a control process for `X` (Métivier, proof of 23.9)
 
 ## Main statements
 
-* `ProbabilityTheory.HasFiniteVariation.variation_stieltjesMeasureIic_eq`: the variation of the
-  Stieltjes measure of a path of `X` on `Iic t` is the Stieltjes measure of the path of `|X|`,
-  restricted to `Iic t`.
+* `ProbabilityTheory.stieltjesMeasureIic_eq_toSignedMeasure_of_monotone`,
+  `ProbabilityTheory.stieltjesIntegral_mul_eq_setIntegral_of_monotone`: for an increasing
+  right-continuous function `g`, the Stieltjes measure and the Stieltjes integral are given by the
+  (positive) Stieltjes measure `stieltjesMeasureOfMono g`.
 * `ProbabilityTheory.HasFiniteVariation.eNorm_stieltjesIntegral_sq_le`: the Cauchy-Schwarz
   inequality for the Stieltjes integral against a process with finite variation.
 * `ProbabilityTheory.HasFiniteVariation.isControlProcess`: `‖B‖ |X|` is a control process for an
@@ -57,6 +58,37 @@ namespace ProbabilityTheory
 
 open scoped SimpleProcess
 
+section Monotone
+
+variable {ι : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι] {g : ι → ℝ}
+
+instance (t : ι) : IsFiniteMeasure ((stieltjesMeasureOfMono g).restrict (Iic t)) :=
+  isFiniteMeasure_restrict.2 (by rw [← Icc_bot]; exact measure_Icc_lt_top.ne)
+
+/-- For an increasing right-continuous function `g`, the Stieltjes measure of `g` on `Iic t` is the
+restriction to `Iic t` of the (positive) Stieltjes measure of `g`. -/
+lemma stieltjesMeasureIic_eq_toSignedMeasure_of_monotone (hg : Monotone g)
+    (hg_rc : IsRightContinuous g) (t : ι) :
+    stieltjesMeasureIic g t = ((stieltjesMeasureOfMono g).restrict (Iic t)).toSignedMeasure := by
+  convert (StieltjesFunction.mk g hg fun x ↦ continuousWithinAt_Ioi_iff_Ici.1 (hg_rc x))
+    |>.stieltjesMeasureIic_eq_toSignedMeasure t using 3
+  exact stieltjesMeasureOfMono_eq hg hg_rc
+
+/-- For an increasing right-continuous function `g`, the Stieltjes integral against `g` is the
+integral against the (positive) Stieltjes measure of `g`. -/
+lemma stieltjesIntegral_mul_eq_setIntegral_of_monotone (hg : Monotone g)
+    (hg_rc : IsRightContinuous g) (v : ι → ℝ) (t : ι) :
+    stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) v g t
+      = ∫ s in Ioc ⊥ t, v s ∂(stieltjesMeasureOfMono g) := by
+  have hB : ContinuousLinearMap.mul ℝ ℝ = (ContinuousLinearMap.lsmul ℝ ℝ).flip := by
+    ext
+    simp
+  rw [hB]
+  exact stieltjesIntegral_eq_setIntegral_of_monotone hg hg_rc v t
+
+end Monotone
+
 variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ}
@@ -64,37 +96,6 @@ variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace 
   [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
   [NormedAddCommGroup G] [NormedSpace ℝ G]
   {X : ι → Ω → F}
-
-omit [NormedSpace ℝ F] in
-/-- The variation of the Stieltjes measure of a path of a process `X` with finite variation on
-`Iic t` is the Stieltjes measure of the path of the variation process `|X|`, restricted to
-`Iic t`. -/
-lemma HasFiniteVariation.variation_stieltjesMeasureIic_eq (hX : HasFiniteVariation X) (ω : Ω)
-    (t : ι) :
-    (stieltjesMeasureIic (X · ω) t).variation =
-      (stieltjesMeasureOfMono (variationProcess X ⊥ · ω)).restrict (Iic t) := by
-  have hf := hX.locallyBoundedVariationOn ω
-  have hf_rc := hX.isRightContinuous ω
-  have hV_mono := hX.monotone_variationProcess ω
-  have hV_rc := hX.hasFiniteVariation_variationProcess.isRightContinuous ω
-  refine Measure.ext_of_Ioc_finite _ _ ?_ fun a b hab ↦ ?_
-  · rw [hX.variation_stieltjesMeasureIic_univ ω t, Measure.restrict_apply_univ, ← Icc_bot,
-      ← insert_left_Ioc bot_le, insert_eq]
-    have h_Ioc : stieltjesMeasureOfMono (variationProcess X ⊥ · ω) (Ioc ⊥ t) =
-        ENNReal.ofReal (variationProcess X ⊥ t ω) := by
-      rw [stieltjesMeasureOfMono_Ioc hV_mono hV_rc, variationProcess_self, sub_zero]
-    refine le_antisymm (h_Ioc.symm.trans_le (measure_mono subset_union_right)) ?_
-    refine (measure_union_le _ _).trans ?_
-    rw [stieltjesMeasureOfMono_singleton_bot, zero_add, h_Ioc]
-  · rw [variation_stieltjesMeasureIic_Ioc hf hf_rc hab.le,
-      eVariationOn_Icc_eq_ofReal_variationProcess_sub hf ⊥ (min_le_min_right t hab.le),
-      Measure.restrict_apply measurableSet_Ioc, Ioc_inter_Iic,
-      stieltjesMeasureOfMono_Ioc hV_mono hV_rc]
-    rcases le_total a t with hat | hta
-    · rw [min_eq_left hat]
-    · rw [min_eq_right hta, min_eq_right (hta.trans hab.le), sub_self, ENNReal.ofReal_zero,
-        eq_comm, ENNReal.ofReal_eq_zero, sub_nonpos]
-      exact hV_mono hta
 
 /-- The **Cauchy-Schwarz inequality** for the Stieltjes integral against a path of a process `X`
 with finite variation: `‖∫_{(⊥, t]} B (v, dX)‖² ≤ ‖B‖² |X|_t ∫_{(⊥, t]} ‖v‖² d|X|`, where `|X|` is

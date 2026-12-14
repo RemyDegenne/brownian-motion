@@ -32,6 +32,16 @@ converge to `0` uniformly on compacts in probability, uniformly in the predictab
   topology implies convergence uniformly on compacts in probability.
 * `ProbabilityTheory.TendstoEmery.cauchyEmery`: a sequence of semimartingales converging in the
   Émery topology is a Cauchy sequence.
+* `ProbabilityTheory.IsSemimartingale.cauchyEmery_of_isDecompositionIntegrable`: the integrals of
+  the truncations of a process integrable for a decomposition form a Cauchy sequence.
+* `ProbabilityTheory.CauchyEmery.tendsto_measure_iSup_sub` and
+  `ProbabilityTheory.exists_subseq_ae_uniformCauchySeqOn`: a Cauchy sequence in the Émery topology
+  is Cauchy for the convergence uniformly on compacts in probability, up to the initial values, and
+  has a subsequence which is almost surely uniformly Cauchy on compacts.
+* `ProbabilityTheory.IsSemimartingale.exists_measure_le_iSup_stochIntegral_le` and
+  `ProbabilityTheory.CauchyEmery.exists_measure_le_iSup_stochIntegral_le`: the integrals of the
+  predictable processes bounded by `1` against a semimartingale, or along a Cauchy sequence, are
+  bounded in probability.
 
 ## Implementation notes
 
@@ -87,6 +97,23 @@ def CauchyEmery (𝓕 : Filtration ι mΩ) (P : Measure Ω) (Y : ℕ → ι → 
       (_ : ∀ t ω, |K t ω| ≤ 1), P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
         ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
           (fun t ω ↦ Y p.1 t ω - Y p.2 t ω) 𝓕 P t ω‖ₑ}) atTop (𝓝 0)
+
+-- TODO: unused
+/-- A subsequence (or any reindexing tending to infinity) of a Cauchy sequence in the Émery
+topology is Cauchy. -/
+lemma CauchyEmery.comp {𝓕 : Filtration ι mΩ} {P : Measure Ω} {Y : ℕ → ι → Ω → G}
+    (h : CauchyEmery 𝓕 P Y) {g : ℕ → ℕ} (hg : Tendsto g atTop atTop) :
+    CauchyEmery 𝓕 P fun n ↦ Y (g n) := by
+  have hgg : Tendsto (fun p : ℕ × ℕ ↦ (g p.1, g p.2)) atTop atTop := by
+    rw [← prod_atTop_atTop_eq]
+    exact hg.prodMap hg
+  refine ⟨fun ε hε ↦ ?_, fun T ε hε ↦ ?_⟩
+  · have h₁ := (h.1 ε hε).comp hgg
+    simp only [Function.comp_def] at h₁
+    exact h₁
+  · have h₂ := (h.2 T ε hε).comp hgg
+    simp only [Function.comp_def] at h₂
+    exact h₂
 
 end Definition
 
@@ -754,6 +781,7 @@ lemma TendstoEmery.cauchyEmery {Y : ℕ → ι → Ω → G} {Y' : ι → Ω →
     apply le_iSup_of_le hK1
     exact le_rfl
 
+-- TODO: unused
 /-- **The integrals of the truncations of an integrable process form a Cauchy sequence in the Émery
 topology**, for a semimartingale with values in a Hilbert space: they converge to `∫ V dX`
 (`IsSemimartingale.tendstoEmery_decompositionIntegral`). -/
@@ -778,5 +806,250 @@ theorem IsSemimartingale.cauchyEmery_of_isDecompositionIntegrable (hX : IsSemima
       (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) (hV.ite_abs_le n)
       fun ω t ↦ ⟨n, fun _ ⟨s, _, hs⟩ ↦ hs ▸ Real.norm_ite_abs_le_le n.cast_nonneg⟩] with ω h1 h2 t
     rw [h1 t, h2 t]
+
+/-! ### Boundedness and Cauchy sequences in ucp -/
+
+/-- **Boundedness of the integrals against a semimartingale**: for every `T` and `δ > 0` there is
+`a < ∞` such that `P(sup_{t ≤ T} ‖(∫ K dZ)_t‖ ≥ a) ≤ δ` for every predictable real process `K`
+with `|K| ≤ 1`. This follows from the inequality of Lenglart type
+`ProbabilityTheory.measure_le_iSup_stochIntegral_le` for a control process of `Z`. -/
+lemma IsSemimartingale.exists_measure_le_iSup_stochIntegral_le {Z : ι → Ω → G}
+    (hZ : IsSemimartingale Z 𝓕 P) (T : ι) {δ : ℝ≥0∞} (hδ : 0 < δ) :
+    ∃ a : ℝ≥0∞, a ≠ ∞ ∧ ∀ K : ι → Ω → ℝ, IsStronglyPredictable 𝓕 K → (∀ t ω, |K t ω| ≤ 1) →
+      P {ω | a ≤ ⨆ (t : ι) (_ : t ≤ T),
+        ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K Z 𝓕 P t ω‖ₑ} ≤ δ := by
+  obtain ⟨C, hC⟩ := hZ.exists_isControlProcess (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] G →L[ℝ] G)
+  have hδ2 : 0 < δ / 2 := ENNReal.half_pos hδ.ne'
+  -- the control at time `T` is finite, so `P(n ≤ C_T²) → 0`
+  set f : Ω → ℝ≥0∞ := fun ω ↦ ENNReal.ofReal (C T ω) ^ 2
+  have hf_meas : Measurable f :=
+    (((hC.adapted T).mono (𝓕.le T) le_rfl).ennreal_ofReal).pow_const 2
+  have h_lim : Tendsto (fun n : ℕ ↦ P {ω | (n : ℝ≥0∞) ≤ f ω}) atTop (𝓝 0) := by
+    have h := tendsto_measure_iInter_atTop (μ := P) (s := fun n : ℕ ↦ {ω | (n : ℝ≥0∞) ≤ f ω})
+      (fun n ↦ (measurableSet_le measurable_const hf_meas).nullMeasurableSet)
+      (fun n m hnm ω (hω : (m : ℝ≥0∞) ≤ f ω) ↦ (Nat.cast_le.2 hnm).trans hω)
+      ⟨0, measure_ne_top _ _⟩
+    have h_empty : (⋂ n : ℕ, {ω | (n : ℝ≥0∞) ≤ f ω}) = ∅ := by
+      refine eq_empty_of_forall_notMem fun ω hω ↦ ?_
+      obtain ⟨n, hn⟩ := ENNReal.exists_nat_gt (ENNReal.pow_ne_top ENNReal.ofReal_ne_top :
+        f ω ≠ ∞)
+      exact absurd (mem_iInter.1 hω n) (not_le.2 hn)
+    rw [h_empty, measure_empty] at h
+    exact h
+  obtain ⟨n₀, hn₀⟩ := (ENNReal.tendsto_atTop_zero.1 h_lim) (δ / 2) hδ2
+  -- the first term of the inequality of Lenglart type
+  obtain ⟨m₀, hm₀⟩ := (ENNReal.tendsto_atTop_zero.1 (ENNReal.tendsto_div_natCast_sq_nhds_zero
+    (ENNReal.mul_ne_top (ENNReal.natCast_ne_top n₀) (measure_ne_top P univ)))) (δ / 2) hδ2
+  refine ⟨(max m₀ 1 : ℕ), ENNReal.natCast_ne_top _, fun K hK hK1 ↦ ?_⟩
+  have hK_le (t : ι) (ω : Ω) : ‖K t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK1 t ω)
+  have h_pos : ((max m₀ 1 : ℕ) : ℝ≥0∞) ≠ 0 := by simp
+  refine (ProbabilityTheory.measure_le_iSup_stochIntegral_le hZ.isRightContinuous
+    hZ.stronglyMeasurable hC (IsControlIntegrable.of_bound hK hK_le) T h_pos
+    (ENNReal.natCast_ne_top _) n₀).trans ?_
+  calc (n₀ : ℝ≥0∞) * P univ / ((max m₀ 1 : ℕ) : ℝ≥0∞) ^ 2
+        + P {ω | (n₀ : ℝ≥0∞) ≤ ENNReal.ofReal (C T ω) *
+          ∫⁻ s in Ioc ⊥ T, ‖K s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (C · ω))}
+      ≤ δ / 2 + δ / 2 := by
+        refine add_le_add (hm₀ _ (le_max_left _ _)) ?_
+        · refine (measure_mono fun ω hω ↦ ?_).trans (hn₀ n₀ le_rfl)
+          refine (show (n₀ : ℝ≥0∞) ≤ _ from hω).trans ?_
+          change _ ≤ ENNReal.ofReal (C T ω) ^ 2
+          rw [sq]
+          gcongr
+          calc ∫⁻ s in Ioc ⊥ T, ‖K s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (C · ω))
+              ≤ ∫⁻ s in Ioc ⊥ T, 1 ∂(stieltjesMeasureOfMono (C · ω)) := by
+                refine lintegral_mono fun s ↦ ?_
+                rw [← one_pow (M := ℝ≥0∞) 2]
+                refine pow_le_pow_left₀ zero_le ?_ 2
+                rw [← ofReal_norm]
+                exact ENNReal.ofReal_le_one.2 (hK_le s ω)
+            _ ≤ ENNReal.ofReal (C T ω) := by
+                rw [setLIntegral_const, one_mul,
+                  stieltjesMeasureOfMono_Ioc (hC.monotone ω) (hC.isRightContinuous ω)]
+                exact ENNReal.ofReal_le_ofReal (sub_le_self _ (hC.nonneg ⊥ ω))
+    _ = δ := ENNReal.add_halves δ
+
+-- TODO: unused
+/-- **Boundedness along a Cauchy sequence in the Émery topology**: if the semimartingales `Y n`
+form a Cauchy sequence in the Émery topology, then for every `T` and `δ > 0` there is `a < ∞` such
+that `P(sup_{t ≤ T} ‖(∫ K dY n)_t‖ ≥ a) ≤ δ` for every `n` and every predictable real process `K`
+with `|K| ≤ 1`. -/
+lemma CauchyEmery.exists_measure_le_iSup_stochIntegral_le {Y : ℕ → ι → Ω → G}
+    (h : CauchyEmery 𝓕 P Y) (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P) (T : ι) {δ : ℝ≥0∞}
+    (hδ : 0 < δ) :
+    ∃ a : ℝ≥0∞, a ≠ ∞ ∧ ∀ n, ∀ K : ι → Ω → ℝ, IsStronglyPredictable 𝓕 K →
+      (∀ t ω, |K t ω| ≤ 1) → P {ω | a ≤ ⨆ (t : ι) (_ : t ≤ T),
+        ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y n) 𝓕 P t ω‖ₑ} ≤ δ := by
+  have hδ2 : 0 < δ / 2 := ENNReal.half_pos hδ.ne'
+  -- a rank after which the integrals against the differences are small
+  obtain ⟨N, hN⟩ := eventually_atTop.1 ((h.2 T 1 one_pos).eventually (ge_mem_nhds hδ2))
+  set N₀ := max N.1 N.2
+  -- bounds for each process
+  choose a ha_top ha using fun n ↦ (hY n).exists_measure_le_iSup_stochIntegral_le T hδ2
+  set A := (Finset.range (N₀ + 1)).sup a
+  have hA_top : A ≠ ∞ :=
+    ((Finset.sup_lt_iff (bot_lt_top : (⊥ : ℝ≥0∞) < ⊤)).2
+      fun n _ ↦ (ha_top n).lt_top).ne
+  refine ⟨A + 1, ENNReal.add_ne_top.2 ⟨hA_top, ENNReal.one_ne_top⟩, fun n K hK hK1 ↦ ?_⟩
+  have hK_le (t : ι) (ω : Ω) : ‖K t ω‖ ≤ 1 := (Real.norm_eq_abs _).trans_le (hK1 t ω)
+  have hK_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω‖) '' Iic t) :=
+    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_le s ω⟩
+  have ha_le {m : ℕ} (hm : m ≤ N₀) : a m ≤ A := Finset.le_sup (Finset.mem_range.2 (by omega))
+  by_cases hn : n ≤ N₀
+  · refine (measure_mono ?_).trans ((ha n K hK hK1).trans ENNReal.half_le_self)
+    intro ω hω
+    exact ((ha_le hn).trans le_self_add).trans hω
+  rw [not_le] at hn
+  -- the integral against `Y n` is the sum of the integrals against `Y n - Y N₀` and `Y N₀`
+  have h_diff : P {ω | 1 ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral
+      (ContinuousLinearMap.lsmul ℝ ℝ) K (fun t ω ↦ Y n t ω - Y N₀ t ω) 𝓕 P t ω‖ₑ} ≤ δ / 2 := by
+    have := hN (n, N₀) ⟨(le_max_left _ _).trans hn.le, le_max_right _ _⟩
+    simp only at this
+    refine le_trans ?_ this
+    apply le_iSup₂_of_le K hK
+    apply le_iSup_of_le hK1
+    exact le_rfl
+  have hD : IsSemimartingale (fun t ω ↦ Y n t ω - Y N₀ t ω) 𝓕 P := (hY n).sub (hY N₀)
+  have h_add := hD.stochIntegral_add_right (B := ContinuousLinearMap.lsmul ℝ ℝ) (hY N₀) hK hK_bdd
+  have h_eq : (fun t ω ↦ Y n t ω - Y N₀ t ω) + Y N₀ = Y n := by
+    ext t ω
+    simp
+  rw [h_eq] at h_add
+  have h_sub : ∀ᵐ ω ∂P, ω ∈ {ω | A + 1 ≤ ⨆ (t : ι) (_ : t ≤ T),
+      ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y n) 𝓕 P t ω‖ₑ} →
+      ω ∈ {ω | 1 ≤ ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+          (fun t ω ↦ Y n t ω - Y N₀ t ω) 𝓕 P t ω‖ₑ}
+        ∪ {ω | a N₀ ≤ ⨆ (t : ι) (_ : t ≤ T),
+          ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y N₀) 𝓕 P t ω‖ₑ} := by
+    filter_upwards [h_add] with ω hω hmem
+    by_contra h_not
+    simp only [mem_union, mem_ofPred_eq, not_or, not_le] at h_not hmem
+    refine absurd hmem (not_le.2 ?_)
+    calc ⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y n) 𝓕 P t ω‖ₑ
+        ≤ (⨆ (t : ι) (_ : t ≤ T), ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+            (fun t ω ↦ Y n t ω - Y N₀ t ω) 𝓕 P t ω‖ₑ)
+          + ⨆ (t : ι) (_ : t ≤ T),
+            ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y N₀) 𝓕 P t ω‖ₑ := by
+          refine iSup₂_le fun t ht ↦ ?_
+          rw [hω t]
+          exact (eNorm_add_le _ _).trans (add_le_add (le_iSup₂ (f := fun t (_ : t ≤ T) ↦
+            ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K
+              (fun t ω ↦ Y n t ω - Y N₀ t ω) 𝓕 P t ω‖ₑ) t ht)
+            (le_iSup₂ (f := fun t (_ : t ≤ T) ↦
+              ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y N₀) 𝓕 P t ω‖ₑ) t ht))
+      _ < 1 + a N₀ := ENNReal.add_lt_add h_not.1 h_not.2
+      _ ≤ A + 1 := by
+          rw [add_comm]
+          exact add_le_add_left (ha_le (le_refl _)) _
+  calc P {ω | A + 1 ≤ ⨆ (t : ι) (_ : t ≤ T),
+        ‖stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K (Y n) 𝓕 P t ω‖ₑ}
+      ≤ δ / 2 + δ / 2 := (measure_mono_ae h_sub).trans ((measure_union_le _ _).trans
+        (add_le_add h_diff (ha N₀ K hK hK1)))
+    _ = δ := ENNReal.add_halves δ
+
+/-- Along a Cauchy sequence of semimartingales in the Émery topology, the increments
+`Y n - Y n ⊥` form a Cauchy sequence for the convergence uniformly on compacts in probability. -/
+lemma CauchyEmery.tendsto_measure_iSup_sub {Y : ℕ → ι → Ω → G} (h : CauchyEmery 𝓕 P Y)
+    (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P) (T : ι) {ε : ℝ≥0∞} (hε : 0 < ε) :
+    Tendsto (fun p : ℕ × ℕ ↦ P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T),
+      ‖(Y p.1 t ω - Y p.1 ⊥ ω) - (Y p.2 t ω - Y p.2 ⊥ ω)‖ₑ}) atTop (𝓝 0) := by
+  set K₁ : ι → Ω → ℝ := fun s _ ↦ if (s : WithTop ι) ≤ ⊥ then 0 else 1 with hK₁_def
+  have h_eq : uncurry K₁ = (({⊥} : Set ι) ×ˢ (univ : Set Ω))ᶜ.indicator 1 := by
+    ext ⟨s, ω⟩
+    by_cases hs : s = ⊥ <;> simp [hK₁_def, hs]
+  have hK₁ : IsStronglyPredictable 𝓕 K₁ := by
+    rw [IsStronglyPredictable, h_eq]
+    exact stronglyMeasurable_one.indicator
+      (measurableSet_predictable_singleton_bot_prod MeasurableSet.univ).compl
+  have hK₁1 (t : ι) (ω : Ω) : |K₁ t ω| ≤ 1 := by
+    simp only [hK₁_def]
+    split_ifs <;> simp
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds (h.2 T ε hε)
+    (fun _ ↦ zero_le) fun p ↦ ?_
+  refine (measure_mono_ae ?_).trans (le_iSup₂_of_le K₁ hK₁ (le_iSup_of_le hK₁1 le_rfl))
+  filter_upwards [((hY p.1).sub (hY p.2)).ae_stochIntegral_const
+    (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] G →L[ℝ] G)) (1 : ℝ)] with ω hω hmem
+  refine (show ε ≤ _ from hmem).trans (le_of_eq (iSup_congr fun t ↦ iSup_congr fun _ ↦ ?_))
+  have hω' : stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) K₁
+      (fun t ω ↦ Y p.1 t ω - Y p.2 t ω) 𝓕 P t ω
+      = ContinuousLinearMap.lsmul ℝ ℝ (1 : ℝ) ((Y p.1 - Y p.2) t ω - (Y p.1 - Y p.2) ⊥ ω) :=
+    hω t
+  rw [hω']
+  simp only [Pi.sub_apply, ContinuousLinearMap.lsmul_apply, one_smul]
+  congr 1
+  abel
+
+omit [MeasurableSpace ι] [BorelSpace ι] [InnerProductSpace ℝ G] [CompleteSpace G]
+  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
+/-- A sequence of processes which is Cauchy for the convergence uniformly on compacts in
+probability has a subsequence which is almost surely uniformly Cauchy on every `Iic T`. -/
+lemma exists_subseq_ae_uniformCauchySeqOn {Z : ℕ → ι → Ω → G}
+    (h : ∀ (T : ι) (ε : ℝ≥0∞), 0 < ε → Tendsto (fun p : ℕ × ℕ ↦
+      P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖Z p.1 t ω - Z p.2 t ω‖ₑ}) atTop (𝓝 0)) :
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧
+      ∀ᵐ ω ∂P, ∀ T, UniformCauchySeqOn (fun k t ↦ Z (φ k) t ω) atTop (Iic T) := by
+  have : Nonempty ι := ⟨⊥⟩
+  obtain ⟨u, hu_mono, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
+  set e : ℕ → ℝ≥0∞ := fun k ↦ ENNReal.ofReal ((1 / 2) ^ k) with he_def
+  have he_pos (k : ℕ) : 0 < e k := ENNReal.ofReal_pos.2 (by positivity)
+  -- ranks after which the processes are close on `Iic (u k)` with high probability
+  have hN (k : ℕ) : ∃ N : ℕ, ∀ n m, N ≤ n → N ≤ m →
+      P {ω | e k ≤ ⨆ (t : ι) (_ : t ≤ u k), ‖Z n t ω - Z m t ω‖ₑ} ≤ e k := by
+    obtain ⟨N, hN⟩ := eventually_atTop.1
+      ((h (u k) (e k) (he_pos k)).eventually (ge_mem_nhds (he_pos k)))
+    exact ⟨max N.1 N.2, fun n m hn hm ↦
+      hN (n, m) ⟨(le_max_left _ _).trans hn, (le_max_right _ _).trans hm⟩⟩
+  choose N hN using hN
+  set φ : ℕ → ℕ := fun k ↦ Nat.rec (N 0) (fun k φk ↦ max (N (k + 1)) (φk + 1)) k
+  have hφ_succ (k : ℕ) : φ (k + 1) = max (N (k + 1)) (φ k + 1) := rfl
+  have hφ_ge (k : ℕ) : N k ≤ φ k := by
+    cases k with
+    | zero => exact le_rfl
+    | succ k => exact le_max_left _ _
+  have hφ_mono : StrictMono φ := strictMono_nat_of_lt_succ fun k ↦ by
+    rw [hφ_succ]
+    exact lt_of_lt_of_le (Nat.lt_succ_self _) (le_max_right _ _)
+  -- Borel-Cantelli
+  set E : ℕ → Set Ω :=
+    fun k ↦ {ω | e k ≤ ⨆ (t : ι) (_ : t ≤ u k), ‖Z (φ (k + 1)) t ω - Z (φ k) t ω‖ₑ}
+  have hE (k : ℕ) : P (E k) ≤ e k :=
+    hN k _ _ ((hφ_ge k).trans (hφ_mono.monotone (Nat.le_succ k))) (hφ_ge k)
+  have h_sum : ∑' k, P (E k) ≠ ∞ := by
+    refine ne_top_of_le_ne_top ?_ (tsum_le_tsum hE)
+    rw [he_def, ← ENNReal.ofReal_tsum_of_nonneg (fun k ↦ by positivity) summable_geometric_two]
+    exact ENNReal.ofReal_ne_top
+  refine ⟨φ, hφ_mono, ?_⟩
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 (measure_limsup_atTop_eq_zero h_sum)]
+    with ω hω T
+  rw [mem_limsup_iff_frequently_mem, not_frequently] at hω
+  obtain ⟨k₀, hk₀⟩ := eventually_atTop.1 (hω.and (hu.eventually_ge_atTop T))
+  -- the increments are small after `k₀`
+  have h_step (k : ℕ) (hk : k₀ ≤ k) (t : ι) (ht : t ≤ T) :
+      dist (Z (φ k) t ω) (Z (φ (k + 1)) t ω) < (1 / 2) ^ k := by
+    obtain ⟨hk_E, hk_T⟩ := hk₀ k hk
+    have h_lt : ‖Z (φ (k + 1)) t ω - Z (φ k) t ω‖ₑ < e k :=
+      lt_of_le_of_lt (le_iSup₂ (f := fun t (_ : t ≤ u k) ↦
+        ‖Z (φ (k + 1)) t ω - Z (φ k) t ω‖ₑ) t (ht.trans hk_T)) (not_le.1 hk_E)
+    rw [dist_comm, ← edist_lt_ofReal, eDist_eq_eNorm_sub]
+    exact h_lt
+  rw [Metric.uniformCauchySeqOn_iff]
+  intro ε hε
+  obtain ⟨n₀, hn₀⟩ := exists_pow_lt_of_lt_one (half_pos hε) (by norm_num : (1 / 2 : ℝ) < 1)
+  have h_bound {m n : ℕ} (hmn : m ≤ n) (hm : max k₀ n₀ ≤ m) (t : ι) (ht : t ≤ T) :
+      dist (Z (φ m) t ω) (Z (φ n) t ω) < ε := by
+    calc dist (Z (φ m) t ω) (Z (φ n) t ω)
+        ≤ ∑ i ∈ Finset.Ico m n, dist (Z (φ i) t ω) (Z (φ (i + 1)) t ω) :=
+          dist_le_Ico_sum_dist (fun k ↦ Z (φ k) t ω) hmn
+      _ ≤ ∑ i ∈ Finset.Ico m n, (1 / 2 : ℝ) ^ i := Finset.sum_le_sum fun i hi ↦
+          (h_step i ((le_max_left _ _).trans (hm.trans (Finset.mem_Ico.1 hi).1)) t ht).le
+      _ ≤ 2 * (1 / 2) ^ m := sum_Ico_geometric_two_le m n
+      _ ≤ 2 * (1 / 2) ^ n₀ := mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one (by norm_num)
+          (by norm_num) ((le_max_right _ _).trans hm)) (by norm_num)
+      _ < ε := by linarith
+  refine ⟨max k₀ n₀, fun m hm n hn t ht ↦ ?_⟩
+  rcases le_total m n with hmn | hnm
+  · exact h_bound hmn hm t ht
+  · rw [dist_comm]
+    exact h_bound hnm hn t ht
 
 end ProbabilityTheory

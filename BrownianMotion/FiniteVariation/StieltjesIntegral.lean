@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Auxiliary.StieltjesMeasure
 public import BrownianMotion.FiniteVariation.VectorMeasure
 public import BrownianMotion.StochasticIntegral.Cadlag
 public import BrownianMotion.StochasticIntegral.Jump
@@ -51,10 +52,15 @@ and the integral is `∑_{0 < k ≤ n} B (v k) (f k - f (k - 1))`.
   measure with density `v` with respect to `df`.
 * `stieltjesIntegral_assoc`: associativity, `∫ B₁ (w, d(∫ B₂ (v, df))) = ∫ B₄ (B₃ (w, v), df)`.
 * `stieltjesIntegral_continuousLinearMap_comp_right`, `stieltjesIntegral_apply_comp_right`:
-  integrals against the image of the integrator by a continuous linear map.
+  integrals against the image of the integrator by a continuous linear map;
+  `stieltjesIntegral_apply_smul_const`: `∫ ⟨φ y, dA⟩ = ∫ φ d⟨y, A⟩`.
 * `stieltjesIntegral_comp_min`, `stieltjesIntegral_indicator_Iic`: stopping the integral is the
   same as stopping the integrator or restricting the integrand.
 * `stieltjesIntegral_nat`: on `ℕ`, the integral is `∑_{0 < k ≤ n} B (v k) (f k - f (k - 1))`.
+* `StieltjesFunction.stieltjesMeasureIic_eq_toSignedMeasure`,
+  `StieltjesFunction.stieltjesIntegral_eq_setIntegral_measure`,
+  `stieltjesIntegral_eq_setIntegral_of_monotone`: for an increasing right-continuous function, the
+  Stieltjes measure and the Stieltjes integral are given by its (positive) Stieltjes measure.
 * Linearity in `v` (`stieltjesIntegral_add`, ...), in `f` (`stieltjesIntegral_add_right`, ...)
   and in `B` (`stieltjesIntegral_add_cbm`).
 
@@ -661,6 +667,71 @@ end RightContinuous
 
 end Integral
 
+/-! ### Increasing integrators -/
+
+section MonotoneIntegrator
+
+variable {ι F : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι]
+
+namespace StieltjesFunction
+
+omit [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι] [CompactIccSpace ι]
+  [MeasurableSpace ι] [BorelSpace ι] in
+/-- A Stieltjes function has locally bounded variation. -/
+lemma locallyBoundedVariationOn (f : StieltjesFunction ι) :
+    LocallyBoundedVariationOn f univ :=
+  (f.mono.monotoneOn univ).locallyBoundedVariationOn
+
+omit [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι] [CompactIccSpace ι]
+  [MeasurableSpace ι] [BorelSpace ι] in
+/-- A Stieltjes function is right-continuous. -/
+lemma isRightContinuous (f : StieltjesFunction ι) : IsRightContinuous f :=
+  fun x ↦ continuousWithinAt_Ioi_iff_Ici.2 (f.right_continuous x)
+
+/-- The Stieltjes measure on `Iic t` of an increasing right-continuous function `f` is the
+restriction to `Iic t` of the Stieltjes measure of `f`. -/
+lemma stieltjesMeasureIic_eq_toSignedMeasure (f : StieltjesFunction ι) (t : ι) :
+    stieltjesMeasureIic f t = (f.measure.restrict (Iic t)).toSignedMeasure := by
+  refine VectorMeasure.ext_of_Ioc (fun a b hab ↦ ?_) ?_
+  · rw [stieltjesMeasureIic_Ioc f.locallyBoundedVariationOn f.isRightContinuous hab,
+      Measure.toSignedMeasure_apply_measurable measurableSet_Ioc, measureReal_def,
+      Measure.restrict_apply measurableSet_Ioc, Ioc_inter_Iic, measure_Ioc]
+    rcases le_total a t with hat | hta
+    · rw [min_eq_left hat, ENNReal.toReal_ofReal (sub_nonneg.2 (f.mono (le_min hab hat)))]
+    · rw [min_eq_right hta, min_eq_right (hta.trans hab), sub_self,
+        ENNReal.ofReal_eq_zero.2 (sub_nonpos.2 (f.mono hta)), ENNReal.toReal_zero]
+  · rw [stieltjesMeasureIic_botSet f.locallyBoundedVariationOn f.isRightContinuous,
+      Measure.toSignedMeasure_apply_measurable measurableSet_botSet, measureReal_def,
+      Measure.restrict_apply measurableSet_botSet,
+      measure_mono_null inter_subset_left (measure_botSet _), ENNReal.toReal_zero]
+
+/-- The Stieltjes integral of a function with values in a normed space against an increasing
+right-continuous function `f` is the integral against the Stieltjes measure of `f`. -/
+lemma stieltjesIntegral_eq_setIntegral_measure [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (f : StieltjesFunction ι) (v : ι → F) (t : ι) :
+    stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip v f t
+      = ∫ s in Ioc ⊥ t, v s ∂f.measure := by
+  rw [stieltjesIntegral, f.stieltjesMeasureIic_eq_toSignedMeasure,
+    VectorMeasure.setIntegral_toSignedMeasure measurableSet_Ioc,
+    Measure.restrict_restrict measurableSet_Ioc, Ioc_inter_Iic, min_self]
+
+end StieltjesFunction
+
+open ProbabilityTheory in
+/-- For an increasing right-continuous function `g`, the Stieltjes integral against `g` of a
+function with values in a normed space is the integral against the (positive) Stieltjes measure of
+`g`. -/
+lemma stieltjesIntegral_eq_setIntegral_of_monotone [NormedAddCommGroup F] [NormedSpace ℝ F]
+    {g : ι → ℝ} (hg : Monotone g) (hg_rc : IsRightContinuous g) (v : ι → F) (t : ι) :
+    stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip v g t
+      = ∫ s in Ioc ⊥ t, v s ∂(stieltjesMeasureOfMono g) := by
+  rw [stieltjesMeasureOfMono_eq hg hg_rc]
+  exact (StieltjesFunction.mk g hg fun x ↦ continuousWithinAt_Ioi_iff_Ici.1 (hg_rc x))
+    |>.stieltjesIntegral_eq_setIntegral_measure v t
+
+end MonotoneIntegrator
+
 section ConstIntegrator
 
 variable {ι E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
@@ -952,6 +1023,36 @@ lemma stieltjesIntegral_apply_comp_right {A : ι → E →L[ℝ] ℝ} (L : E' �
     rfl
   rw [stieltjesIntegral_continuousLinearMap_comp _ _ hv, hM,
     stieltjesIntegral_continuousLinearMap_comp_right _ _ hA hA_rc hv, hB]
+
+/-- **Stieltjes integrals of the multiples of a fixed vector**: for an integrator `A` with values in
+the continuous dual of `E`, a vector `y : E` and a function `φ` bounded on `(⊥, t]`,
+`∫_{(⊥, t]} ⟨φ y, dA⟩ = ∫_{(⊥, t]} φ d⟨y, A⟩`. -/
+lemma stieltjesIntegral_apply_smul_const {A : ι → E →L[ℝ] ℝ}
+    (hA : LocallyBoundedVariationOn A univ) (hA_rc : IsRightContinuous A) {φ : ι → ℝ}
+    (hφ : StronglyMeasurable φ) {K : ℝ} (hK : ∀ s ∈ Ioc ⊥ t, ‖φ s‖ ≤ K) (y : E) :
+    stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ) (fun s ↦ φ s • y) A t
+      = stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) φ (fun s ↦ A s y) t := by
+  have hAy : LocallyBoundedVariationOn (fun s ↦ A s y) univ :=
+    (ContinuousLinearMap.apply ℝ ℝ y).lipschitzWith.comp_locallyBoundedVariationOn hA
+  have hAy_rc : IsRightContinuous fun s ↦ A s y := fun s ↦
+    (ContinuousLinearMap.apply ℝ ℝ y).continuous.continuousAt.comp_continuousWithinAt (hA_rc s)
+  have h₁ := stieltjesIntegral_apply_comp_right (ContinuousLinearMap.toSpanSingleton ℝ y) hA hA_rc
+    (integrable_stieltjesMeasureIic_of_norm_le hA hA_rc hφ hK)
+  have h₂ := stieltjesIntegral_continuousLinearMap_comp_right (ContinuousLinearMap.apply ℝ ℝ)
+    (ContinuousLinearMap.toSpanSingleton ℝ (ContinuousLinearMap.id ℝ ℝ)) hAy hAy_rc
+    (integrable_stieltjesMeasureIic_of_norm_le hAy hAy_rc hφ hK)
+  have hM : (fun s ↦ (A s).comp (ContinuousLinearMap.toSpanSingleton ℝ y))
+      = fun s ↦ ContinuousLinearMap.toSpanSingleton ℝ (ContinuousLinearMap.id ℝ ℝ) (A s y) := by
+    ext s
+    simp
+  have hB : ((ContinuousLinearMap.apply ℝ ℝ).flip.comp
+      (ContinuousLinearMap.toSpanSingleton ℝ (ContinuousLinearMap.id ℝ ℝ))).flip
+      = ContinuousLinearMap.mul ℝ ℝ := by
+    ext
+    simp
+  simp only [ContinuousLinearMap.toSpanSingleton_apply] at h₁
+  rw [← h₁, hM, ← hB]
+  exact h₂
 
 end StieltjesComp
 

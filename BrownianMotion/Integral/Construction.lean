@@ -191,8 +191,7 @@ theorem exists_isApproxSeq [IsFiniteMeasure P] (hA : IsControlProcess B X A 𝓕
     ∃ W : ℕ → SimpleProcess E 𝓕, IsApproxSeq B X A V W P := by
   set τ := controlTime A V
   have hτ := hV.isStoppingTime_controlTime hA
-  set ν : ℕ → Measure (ι × Ω) := fun k ↦
-    controlMeasure P A hA.adapted hA.isRightContinuous hA.monotone (τ k)
+  set ν : ℕ → Measure (ι × Ω) := fun k ↦ controlMeasure P A (τ k)
   have hV_meas : Measurable fun p : ι × Ω ↦ ‖V p.1 p.2‖ₑ ^ 2 :=
     (hV.isStronglyPredictable.mono 𝓕.predictable_le_prod).eNorm.pow_const 2
   -- the weights of the measures `ν k`
@@ -400,6 +399,42 @@ theorem IsApproxSeq.ae_tendsto [SFinite P] {W : ℕ → SimpleProcess E 𝓕}
 end Convergence
 
 
+section Fatou
+
+variable {ι Ω G : Type*} [Preorder ι] {mΩ : MeasurableSpace Ω} {P : Measure Ω}
+  [NormedAddCommGroup G]
+
+/-- If processes `Y n` converge pointwise to `Y'` before a random time `τ` and the expectations of
+`sup_{t < τ} ‖Y n t - Z t‖²` tend to `0`, then `Y' = Z` before `τ`, almost surely. -/
+lemma ae_eq_of_tendsto_lintegral_iSup {Y : ℕ → ι → Ω → G} {Y' Z : ι → Ω → G}
+    {τ : Ω → WithTop ι}
+    (h_meas : ∀ n, AEMeasurable (fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
+      ‖Y n t ω - Z t ω‖ₑ ^ 2) P)
+    (hY : ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) < τ ω →
+      Tendsto (fun n ↦ Y n t ω) atTop (𝓝 (Y' t ω)))
+    (h : Tendsto (fun n ↦ ∫⁻ ω, ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
+      ‖Y n t ω - Z t ω‖ₑ ^ 2 ∂P) atTop (𝓝 0)) :
+    ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) < τ ω → Y' t ω = Z t ω := by
+  set f : ℕ → Ω → ℝ≥0∞ := fun n ω ↦
+    ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y n t ω - Z t ω‖ₑ ^ 2
+  have hg : ∫⁻ ω, liminf (fun n ↦ f n ω) atTop ∂P = 0 := by
+    refine le_antisymm ?_ zero_le
+    refine (lintegral_liminf_le' h_meas).trans ?_
+    rw [h.liminf_eq]
+  filter_upwards [(lintegral_eq_zero_iff' (AEMeasurable.liminf h_meas)).1 hg, hY]
+    with ω hω hY t ht
+  have h_lim : Tendsto (fun n ↦ ‖Y n t ω - Z t ω‖ₑ ^ 2) atTop (𝓝 (‖Y' t ω - Z t ω‖ₑ ^ 2)) :=
+    ((ENNReal.continuous_pow 2).tendsto _).comp
+      ((continuous_eNorm.tendsto _).comp ((hY t ht).sub tendsto_const_nhds))
+  have h_le : ‖Y' t ω - Z t ω‖ₑ ^ 2 ≤ liminf (fun n ↦ f n ω) atTop := by
+    rw [← h_lim.liminf_eq]
+    exact liminf_le_liminf (Eventually.of_forall fun n ↦ le_iSup₂ (f := fun (t : ι)
+      (_ : (t : WithTop ι) < τ ω) ↦ ‖Y n t ω - Z t ω‖ₑ ^ 2) t ht)
+  rwa [hω, Pi.zero_apply, nonpos_iff_eq_zero, pow_eq_zero_iff two_ne_zero, eNorm_eq_zero,
+    sub_eq_zero] at h_le
+
+end Fatou
+
 section Uniqueness
 
 /-! ### Uniqueness of the limit -/
@@ -435,36 +470,22 @@ lemma ae_eq_of_tendsto_controlNormSq (hX_rc : ∀ ω, IsRightContinuous (X · ω
       Tendsto (fun n ↦ (W' n ●[B] X) t ω) atTop (𝓝 (Y' t ω)))
     (h : Tendsto (fun n ↦ controlNormSq P A τ (fun t ω ↦ W n t ω - W' n t ω)) atTop (𝓝 0)) :
     ∀ᵐ ω ∂P, ∀ t : ι, (t : WithTop ι) < τ ω → Y t ω = Y' t ω := by
-  set g : Ω → ℝ≥0∞ := fun ω ↦ liminf (fun n ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
-    ‖((W n - W' n) ●[B] X) t ω‖ₑ ^ 2) atTop
-  have h_meas (n : ℕ) : Measurable fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω),
-      ‖((W n - W' n) ●[B] X) t ω‖ₑ ^ 2 := by
-    have h := (W n - W' n).measurable_iSup_lt_eNorm_integral (B := B) hX_rc hX hτ
-    simp_rw [← ENNReal.iSup_pow_of_ne_zero two_ne_zero]
-    exact h.pow_const 2
-  have hg_meas : Measurable g := Measurable.liminf h_meas
-  have hg : ∫⁻ ω, g ω ∂P = 0 := by
-    refine le_antisymm ?_ zero_le
-    refine (lintegral_liminf_le' fun n ↦ (h_meas n).aemeasurable).trans ?_
-    rw [← h.liminf_eq]
-    refine liminf_le_liminf (Eventually.of_forall fun n ↦ ?_)
+  have h_lim := ae_eq_of_tendsto_lintegral_iSup (P := P) (τ := τ)
+    (Y := fun n ↦ (W n - W' n) ●[B] X) (Y' := Y - Y') (Z := 0) (fun n ↦ ?_) ?_ ?_
+  · filter_upwards [h_lim] with ω hω t ht
+    simpa [sub_eq_zero] using hω t ht
+  · have h := (W n - W' n).measurable_iSup_lt_eNorm_integral (B := B) hX_rc hX hτ
+    simp_rw [Pi.zero_apply, sub_zero, ← ENNReal.iSup_pow_of_ne_zero two_ne_zero]
+    exact (h.pow_const 2).aemeasurable
+  · filter_upwards [hY, hY'] with ω h1 h2 t ht
+    simp_rw [SimpleProcess.integral_sub_left, Pi.sub_apply]
+    exact (h1 t ht).sub (h2 t ht)
+  · simp_rw [Pi.zero_apply, sub_zero]
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds h (fun _ ↦ zero_le)
+      fun n ↦ ?_
     have h_le := hA.lintegral_iSup_le (W n - W' n) hτ
     simp_rw [SimpleProcess.coe_sub, Pi.sub_apply] at h_le
     exact h_le
-  have hg_ae := (lintegral_eq_zero_iff hg_meas).1 hg
-  filter_upwards [hg_ae, hY, hY'] with ω hω h1 h2 t ht
-  have h_lim : Tendsto (fun n ↦ ‖((W n - W' n) ●[B] X) t ω‖ₑ ^ 2) atTop
-      (𝓝 (‖Y t ω - Y' t ω‖ₑ ^ 2)) := by
-    simp_rw [SimpleProcess.integral_sub_left, Pi.sub_apply]
-    exact ((ENNReal.continuous_pow 2).tendsto _).comp
-      ((continuous_eNorm.tendsto _).comp ((h1 t ht).sub (h2 t ht)))
-  have h_le : ‖Y t ω - Y' t ω‖ₑ ^ 2 ≤ g ω := by
-    rw [← h_lim.liminf_eq]
-    exact liminf_le_liminf (Eventually.of_forall fun n ↦ le_iSup₂ (f := fun (t : ι)
-      (_ : (t : WithTop ι) < τ ω) ↦ ‖((W n - W' n) ●[B] X) t ω‖ₑ ^ 2) t ht)
-  rw [hω, Pi.zero_apply, nonpos_iff_eq_zero, pow_eq_zero_iff two_ne_zero, eNorm_eq_zero,
-    sub_eq_zero] at h_le
-  exact h_le
 
 /-- Two approximating sequences for `V`, with respect to control processes `A ≤ A'` with
 `dA ≤ dA'`, give the same limit, up to indistinguishability. -/

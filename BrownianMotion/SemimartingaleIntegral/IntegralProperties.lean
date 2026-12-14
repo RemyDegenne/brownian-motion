@@ -50,7 +50,8 @@ values and of the integrator, associativity and dominated convergence for scalar
 * `ProbabilityTheory.IsSemimartingale.ae_stochIntegral_compL_comp_of_norm_le`,
   `ProbabilityTheory.IsSemimartingale.ae_stochIntegral_continuousLinearMap_comp_right_of_norm_le`,
   `ProbabilityTheory.IsSemimartingale.ae_stochIntegral_continuousLinearMap_comp_of_norm_le`: the
-  same identities for bounded integrands, by the associativity of the decomposition integral.
+  same identities for bounded integrands and the integral with respect to control processes, by
+  its associativity (`ProbabilityTheory.IsSemimartingale.ae_stochIntegral_stochIntegral`).
 * `ProbabilityTheory.TendstoEmery.continuousLinearMap_comp`,
   `ProbabilityTheory.CauchyEmery.continuousLinearMap_comp`,
   `ProbabilityTheory.TendstoEmery.stoppedProcess`: continuous linear maps and stopping preserve the
@@ -66,6 +67,8 @@ values and of the integrator, associativity and dominated convergence for scalar
   `∫ K d(∫ B (V, dX)) = ∫ B (K V, dX)`.
 * `ProbabilityTheory.IsSemimartIntegrable.tendstoEmery_semimartIntegral_smul`: dominated
   convergence for scalar multipliers.
+* `ProbabilityTheory.IsSemimartIntegrable.tendstoEmery_of_abs_le`: dominated convergence for real
+  integrands, in the Émery topology.
 
 ## Implementation notes
 
@@ -435,8 +438,8 @@ theorem IsSemimartingale.isSemimartIntegrable_of_ite_le (hX : IsSemimartingale X
   obtain ⟨Z, hZ_ad, hZ_cadlag, hZ⟩ := exists_stopIndicator_eq_of_compatible hσ.tendsto_top
     (fun k ↦ (hXk k).stronglyAdapted) (fun k ↦ (hXk k).isCadlag) h_cons
   have hZs : IsSemimartingale Z 𝓕 P := by
-    refine isSemimartingale_of_locally hZ_ad hZ_cadlag ⟨σ, hσ, fun k ↦ ?_⟩
-    simp only [stoppedProcess_indicator_eq_stopIndicator]
+    refine isSemimartingale_of_locally hZ_ad hZ_cadlag
+      (locally_iff_stopIndicator.2 ⟨σ, hσ, fun k ↦ ?_⟩)
     exact (hXk k).of_indistinguishable (stronglyAdapted_stopIndicator hZ_ad
       (fun ω ↦ (hZ_cadlag ω).isRightContinuous) (hσ.isStoppingTime k))
       (isCadlag_stopIndicator hZ_cadlag (hσ.isStoppingTime k)) (hZ k)
@@ -526,51 +529,34 @@ theorem IsSemimartingale.ae_stochIntegral_compL_comp_of_norm_le (hX : IsSemimart
   have hU : IsStronglyPredictable 𝓕 U :=
     StronglyMeasurable.ite (isStoppingTime_const' 𝓕 ⊥).measurableSet_predictable_setOf_le
       stronglyMeasurable_const stronglyMeasurable_const
-  have hU_le (t : ι) (ω : Ω) : ‖U t ω‖ ≤ 1 := by
-    simp only [hU_def]
-    split_ifs <;> simp
   have hU_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖U s ω‖) '' Iic t) :=
-    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hU_le s ω⟩
+    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ by simp only [hU_def]; split_ifs <;> simp⟩
   have hW_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖W s ω‖) '' Iic t) :=
     ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hW_le s ω⟩
-  have hWX : IsDecompositionIntegrable W X 𝓕 P :=
-    hX.isDecompositionIntegrable_of_bddAbove hW hW_bdd
-  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_decompositionIntegral (B := B) hWX
+  obtain ⟨Y, hY, hY_eq⟩ := hX.exists_isSemimartingale_stochIntegral (B := B) hW hW_le
   -- `∫ B_M (U, dY) = ∫ (M ∘ B) (U W, dX)`
-  have h₁ := hX.ae_decompositionIntegral_decompositionIntegral_of_norm_le (B := B) (B₁ := B_M)
+  have h₁ := hX.ae_stochIntegral_stochIntegral (B := B) (B₁ := B_M)
     (B₃ := ContinuousLinearMap.lsmul ℝ ℝ) (B₄ := (ContinuousLinearMap.compL ℝ F G G' M).comp B)
-    (fun x y z ↦ by simp [hB_M]) hWX hY hY_eq hU hU_le
-  -- `∫ B_M (U, dY) = M ∘ Y`
-  have h₂ : ∀ᵐ ω ∂P, ∀ t, (U ●ᵈ[B_M; 𝓕, P] Y) t ω = M (Y t ω) := by
-    filter_upwards [hY.ae_stochIntegral_const (B := B_M) (1 : ℝ),
-      hY.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B_M) hU hU_bdd, hY_eq]
-      with ω e₁ e₂ e₃ t
-    rw [e₂ t, e₁ t, e₃ ⊥, decompositionIntegral_bot, hB_M, one_smul, Pi.zero_apply, sub_zero]
+    (fun x y z ↦ by simp [hB_M]) hW hW_bdd hY.isRightContinuous hY.stronglyMeasurable hY_eq hU
+    hU_bdd
   -- `U W = W` on `(⊥, ∞)`
-  set UW : ι → Ω → E := fun t ω ↦ ContinuousLinearMap.lsmul ℝ ℝ (U t ω) (W t ω) with hUW_def
-  have hUW : IsStronglyPredictable 𝓕 UW :=
-    (ContinuousLinearMap.lsmul ℝ ℝ).continuous₂.comp_stronglyMeasurable (hU.prodMk hW)
-  have hUW_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖UW s ω‖) '' Iic t) :=
-    ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ by
-      simp only [hUW_def, ContinuousLinearMap.lsmul_apply, norm_smul]
-      exact (mul_le_of_le_one_left (norm_nonneg _) (hU_le s ω)).trans (hW_le s ω)⟩
-  have h₃ := stochIntegral_congr_of_bot_lt hX.isRightContinuous hX.stronglyMeasurable
-    (hX.isStochIntegrable_of_bddAbove (B := (ContinuousLinearMap.compL ℝ F G G' M).comp B) hUW
-      hUW_bdd) hW fun t ht ω ↦ by
-      simp [hUW_def, hU_def, ht.ne']
-  filter_upwards [h₁, h₂, h₃.2, hY_eq,
-    hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B) hW hW_bdd,
-    hX.decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := (ContinuousLinearMap.compL ℝ F G G' M).comp B) hUW hUW_bdd]
-    with ω e₁ e₂ e₃ e₄ e₅ e₆ t
-  rw [e₃ t, ← e₆ t, ← e₁ t, e₂ t, e₄ t, e₅ t]
+  have h₂ := stochIntegral_congr_of_bot_lt hX.isRightContinuous hX.stronglyMeasurable
+    (hX.isStochIntegrable_of_bddAbove (B := (ContinuousLinearMap.compL ℝ F G G' M).comp B) hW
+      hW_bdd) (V' := fun s ω ↦ ContinuousLinearMap.lsmul ℝ ℝ (U s ω) (W s ω))
+    ((ContinuousLinearMap.lsmul ℝ ℝ).continuous₂.comp_stronglyMeasurable (hU.prodMk hW))
+    fun t ht ω ↦ by simp [hU_def, ht.ne']
+  -- `∫ B_M (U, dY) = M ∘ Y`
+  filter_upwards [h₁, hY.ae_stochIntegral_const (B := B_M) (1 : ℝ), h₂.2, hY_eq]
+    with ω e₁ e₂ e₃ e₄ t
+  rw [← e₃ t, ← e₁ t, e₂ t, e₄ t, e₄ ⊥, stochIntegral_bot, Pi.zero_apply, sub_zero, hB_M,
+    one_smul]
 
 /-- **The integral against the image of the integrator by a continuous linear map**, for a
 bounded predictable integrand `W`: `∫ B (W, d(L ∘ X)) = ∫ B_L (W, dX)` with
 `B_L (w, x) = B (w, L x)`, up to indistinguishability.
 
 For `B_L' (r, x) = r L x` and `U = 1_{(⊥, ∞)}`, `L ∘ X - L X_⊥ = ∫ B_L' (U, dX)`, and the
-associativity of the integral gives `∫ B (W, d(L ∘ X)) = ∫ B_L (U W, dX)`. -/
+associativity of the integral gives `∫ B (W, d(L ∘ X)) = ∫ B_L (W U, dX)`. -/
 theorem IsSemimartingale.ae_stochIntegral_continuousLinearMap_comp_right_of_norm_le
     (hX : IsSemimartingale X 𝓕 P) (L : F →L[ℝ] F') {B : E →L[ℝ] F' →L[ℝ] G} {W : ι → Ω → E}
     (hW : IsStronglyPredictable 𝓕 W) {C : ℝ} (hW_le : ∀ t ω, ‖W t ω‖ ≤ C) :
@@ -582,55 +568,37 @@ theorem IsSemimartingale.ae_stochIntegral_continuousLinearMap_comp_right_of_norm
   have hU : IsStronglyPredictable 𝓕 U :=
     StronglyMeasurable.ite (isStoppingTime_const' 𝓕 ⊥).measurableSet_predictable_setOf_le
       stronglyMeasurable_const stronglyMeasurable_const
-  have hU_le (t : ι) (ω : Ω) : ‖U t ω‖ ≤ 1 := by
-    simp only [hU_def]
-    split_ifs <;> simp
   have hU_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖U s ω‖) '' Iic t) :=
-    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hU_le s ω⟩
+    ⟨1, fun _ ⟨s, _, hs⟩ ↦ hs ▸ by simp only [hU_def]; split_ifs <;> simp⟩
   have hW_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖W s ω‖) '' Iic t) :=
     ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hW_le s ω⟩
   -- `Y₁ = L ∘ X - L X_⊥ = ∫ B_L' (U, dX)`
   set c : Ω → F' := fun ω ↦ L (X ⊥ ω)
   set Y₁ : ι → Ω → F' := fun t ω ↦ L (X t ω) - c ω with hY₁_def
-  have hc : StronglyMeasurable[𝓕 ⊥] c :=
-    L.continuous.comp_stronglyMeasurable (hX.stronglyAdapted ⊥)
   have hc_semi : IsSemimartingale (fun (_ : ι) ↦ c) 𝓕 P :=
-    (hasFiniteVariation_const_fun c).isSemimartingale fun t ↦ hc.mono (𝓕.mono bot_le)
-  have hY₁ : IsSemimartingale Y₁ 𝓕 P := (hX.continuousLinearMap_comp L).sub hc_semi
-  have hY₁_eq : ∀ᵐ ω ∂P, ∀ t, Y₁ t ω = (U ●ᵈ[B_L; 𝓕, P] X) t ω := by
-    filter_upwards [hX.ae_stochIntegral_const (B := B_L) (1 : ℝ),
-      hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := B_L) hU hU_bdd] with ω e₁ e₂ t
-    rw [e₂ t, e₁ t, hB_L, one_smul, map_sub]
-  have h_eq : (fun t ω ↦ L (X t ω)) = Y₁ + fun _ ↦ c := by
-    ext t ω
-    simp [hY₁_def]
+    (hasFiniteVariation_const_fun c).isSemimartingale fun t ↦
+      (L.continuous.comp_stronglyMeasurable (hX.stronglyAdapted ⊥)).mono (𝓕.mono bot_le)
+  have hLX := hX.continuousLinearMap_comp L
+  have hY₁ : IsSemimartingale Y₁ 𝓕 P := hLX.sub hc_semi
+  have hY₁_eq : ∀ᵐ ω ∂P, ∀ t, Y₁ t ω = stochIntegral B_L U X 𝓕 P t ω := by
+    filter_upwards [hX.ae_stochIntegral_const (B := B_L) (1 : ℝ)] with ω e t
+    rw [e t, hB_L, one_smul, map_sub]
   -- `∫ B (W, d(L ∘ X)) = ∫ B (W, dY₁) = ∫ B_L (W U, dX)`
-  have h₀ := hY₁.ae_decompositionIntegral_add_const (B := B)
-    (hY₁.isDecompositionIntegrable_of_bddAbove hW hW_bdd) hc
-  have h₁ := hX.ae_decompositionIntegral_decompositionIntegral_of_norm_le (B := B_L) (B₁ := B)
+  have h₀ := stochIntegral_congr hY₁.isRightContinuous hY₁.stronglyMeasurable
+    hLX.isRightContinuous hLX.stronglyMeasurable (hY₁.isStochIntegrable_of_bddAbove (B := B) hW
+      hW_bdd) (ae_of_all _ fun ω t ↦ by simp [hY₁_def])
+  have h₁ := hX.ae_stochIntegral_stochIntegral (B := B_L) (B₁ := B)
     (B₃ := (ContinuousLinearMap.lsmul ℝ ℝ).flip) (B₄ := (B.flip.comp L).flip)
-    (fun x y z ↦ by simp [hB_L]) (hX.isDecompositionIntegrable_of_bddAbove hU hU_bdd) hY₁ hY₁_eq
-    hW hW_le
+    (fun x y z ↦ by simp [hB_L]) hU hU_bdd hY₁.isRightContinuous hY₁.stronglyMeasurable hY₁_eq
+    hW hW_bdd
   -- `W U = W` on `(⊥, ∞)`
-  set WU : ι → Ω → E := fun t ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ).flip (W t ω) (U t ω)
-    with hWU_def
-  have hWU : IsStronglyPredictable 𝓕 WU :=
-    (ContinuousLinearMap.lsmul ℝ ℝ).flip.continuous₂.comp_stronglyMeasurable (hW.prodMk hU)
-  have hWU_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖WU s ω‖) '' Iic t) :=
-    ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ by
-      simp only [hWU_def, ContinuousLinearMap.flip_apply, ContinuousLinearMap.lsmul_apply,
-        norm_smul]
-      exact (mul_le_of_le_one_left (norm_nonneg _) (hU_le s ω)).trans (hW_le s ω)⟩
-  have h₃ := stochIntegral_congr_of_bot_lt hX.isRightContinuous hX.stronglyMeasurable
-    (hX.isStochIntegrable_of_bddAbove (B := (B.flip.comp L).flip) hWU hWU_bdd) hW
-    fun t ht ω ↦ by
-      simp [hWU_def, hU_def, ht.ne']
-  rw [h_eq]
-  filter_upwards [h₀, h₁, h₃.2, (hY₁.add hc_semi).decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := B) hW hW_bdd,
-    hX.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := (B.flip.comp L).flip) hWU hWU_bdd]
-    with ω e₀ e₁ e₃ e₄ e₅ t
-  rw [← e₄ t, e₀ t, e₁ t, e₅ t, e₃ t]
+  have h₂ := stochIntegral_congr_of_bot_lt hX.isRightContinuous hX.stronglyMeasurable
+    (hX.isStochIntegrable_of_bddAbove (B := (B.flip.comp L).flip) hW hW_bdd)
+    (V' := fun s ω ↦ (ContinuousLinearMap.lsmul ℝ ℝ).flip (W s ω) (U s ω))
+    ((ContinuousLinearMap.lsmul ℝ ℝ).flip.continuous₂.comp_stronglyMeasurable (hW.prodMk hU))
+    fun t ht ω ↦ by simp [hU_def, ht.ne']
+  filter_upwards [h₀, h₁, h₂.2] with ω e₀ e₁ e₂ t
+  rw [e₀ t, e₁ t, e₂ t]
 
 end ContinuousLinearMapBounded
 
@@ -656,22 +624,6 @@ theorem IsSemimartingale.ae_stochIntegral_continuousLinearMap_comp_of_norm_le
     hZ.ae_stochIntegral_compL_comp_of_norm_le (B := ContinuousLinearMap.lsmul ℝ ℝ) L hK hK_le]
     with ω h₁ h₂ t
   rw [h₁ t, hB, h₂ t]
-
-/-- **The integral commutes with continuous linear maps of the integrator**, for a bounded
-predictable real process `K` and the decomposition integral: `∫ K d(L ∘ Z) = L (∫ K dZ)`, up to
-indistinguishability. -/
-theorem IsSemimartingale.ae_decompositionIntegral_continuousLinearMap_comp_of_norm_le
-    {Z : ι → Ω → F} (hZ : IsSemimartingale Z 𝓕 P) (L : F →L[ℝ] F') {K : ι → Ω → ℝ}
-    (hK : IsStronglyPredictable 𝓕 K) {C : ℝ} (hK_le : ∀ t ω, ‖K t ω‖ ≤ C) :
-    ∀ᵐ ω ∂P, ∀ t, (K ●ᵈ[𝓕, P] (fun t ω ↦ L (Z t ω))) t ω = L ((K ●ᵈ[𝓕, P] Z) t ω) := by
-  have hK_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖K s ω‖) '' Iic t) :=
-    ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hK_le s ω⟩
-  filter_upwards [hZ.ae_stochIntegral_continuousLinearMap_comp_of_norm_le L hK hK_le,
-    hZ.decompositionIntegral_eq_stochIntegral_of_bddAbove (B := ContinuousLinearMap.lsmul ℝ ℝ) hK
-      hK_bdd,
-    (hZ.continuousLinearMap_comp L).decompositionIntegral_eq_stochIntegral_of_bddAbove
-      (B := ContinuousLinearMap.lsmul ℝ ℝ) hK hK_bdd] with ω h₁ h₂ h₃ t
-  rw [h₃ t, h₁ t, h₂ t]
 
 /-- **The image of a Cauchy sequence in the Émery topology by a continuous linear map** is a
 Cauchy sequence in the Émery topology, for semimartingales: the integrals against the image are
@@ -1063,6 +1015,45 @@ theorem IsSemimartIntegrable.tendstoEmery_semimartIntegral_smul (hX : IsSemimart
   exact hJ.tendstoEmery_stochIntegral_lsmul hK hK₀ hK_le hK_lim
     (fun n ↦ isSemimartingale_semimartIntegral) (fun n ↦ (hV.smul_left hX (hK n) (hK_le n)).2)
     isSemimartingale_semimartIntegral (hV.smul_left hX hK₀ hK₀_le).2
+
+/-- **Dominated convergence for real integrands**: for `Φ ∈ L(X)` and predictable real processes
+`V' n` with `|V' n| ≤ |Φ|` converging pointwise to `V`, `V ∈ L(X)` and the integrals `∫ V' n dX`
+converge to `∫ V dX` in the Émery topology. The multipliers `K n = V' n / Φ`, bounded by `1`,
+converge to `V / Φ`, and `V' n = K n Φ`: this is the dominated convergence for scalar multipliers
+(`IsSemimartIntegrable.tendstoEmery_semimartIntegral_smul`). For vector integrands, `L(X)` depends
+on `B` and is not stable under domination by the norm. -/
+theorem IsSemimartIntegrable.tendstoEmery_of_abs_le (hX : IsSemimartingale X 𝓕 P)
+    {Φ : ι → Ω → ℝ} (hΦ : IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) Φ X 𝓕 P)
+    {V' : ℕ → ι → Ω → ℝ} {V : ι → Ω → ℝ} (hV' : ∀ n, IsStronglyPredictable 𝓕 (V' n))
+    (h_le : ∀ n t ω, |V' n t ω| ≤ |Φ t ω|)
+    (h_lim : ∀ t ω, Tendsto (fun n ↦ V' n t ω) atTop (𝓝 (V t ω))) :
+    IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P ∧
+      TendstoEmery 𝓕 P (fun n ↦ V' n ●[𝓕, P] X) (V ●[𝓕, P] X) := by
+  have hΦ_pred := hΦ.isStronglyPredictable
+  have hV : IsStronglyPredictable 𝓕 V :=
+    stronglyMeasurable_of_tendsto atTop hV' (tendsto_pi_nhds.2 fun p ↦ h_lim p.1 p.2)
+  have hV_le (t : ι) (ω : Ω) : |V t ω| ≤ |Φ t ω| :=
+    le_of_tendsto' (h_lim t ω).abs fun n ↦ h_le n t ω
+  -- a process dominated by `|Φ|` is `(U / Φ) Φ`, with `|U / Φ| ≤ 1`
+  have h_abs {U : ι → Ω → ℝ} (hU : ∀ t ω, |U t ω| ≤ |Φ t ω|) (t : ι) (ω : Ω) :
+      |U t ω / Φ t ω| ≤ 1 := by
+    rw [abs_div]
+    exact div_le_one_of_le₀ (hU t ω) (abs_nonneg _)
+  have h_eq {U : ι → Ω → ℝ} (hU : ∀ t ω, |U t ω| ≤ |Φ t ω|) :
+      U = fun t ω ↦ (U t ω / Φ t ω) • Φ t ω := by
+    ext t ω
+    rcases eq_or_ne (Φ t ω) 0 with h | h
+    · simpa [h] using hU t ω
+    · rw [smul_eq_mul, div_mul_cancel₀ _ h]
+  have hK (n : ℕ) : IsStronglyPredictable 𝓕 (fun t ω ↦ V' n t ω / Φ t ω) :=
+    ((hV' n).measurable.div hΦ_pred.measurable).stronglyMeasurable
+  have hK₀ : IsStronglyPredictable 𝓕 (fun t ω ↦ V t ω / Φ t ω) :=
+    (hV.measurable.div hΦ_pred.measurable).stronglyMeasurable
+  have h := hΦ.tendstoEmery_semimartIntegral_smul hX hK hK₀ (fun n ↦ h_abs (h_le n))
+    fun t ω ↦ (h_lim t ω).div_const _
+  rw [h_eq hV_le, show V' = fun n t ω ↦ (V' n t ω / Φ t ω) • Φ t ω from
+    funext fun n ↦ h_eq (h_le n)]
+  exact ⟨(hΦ.smul_left_of_abs_le_one hX hK₀ (h_abs hV_le)).1, h⟩
 
 end Associativity
 

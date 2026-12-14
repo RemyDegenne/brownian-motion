@@ -157,11 +157,9 @@ lemma SimpleProcess.enorm_integral_sq_le_of_orthogonal (V : SimpleProcess ℝ �
       · exact absurd ((min_eq_right hts) ▸ hu.1) (not_lt.2 hut)
     simp only [w]
     rw [V.apply_of_mem_Ioc_gridNext hG hsu (hu.2.trans (min_le_left _ _))]
-  have h_disj : (G : Set ι).PairwiseDisjoint I := by
-    intro s hs s' hs' hne
-    rcases lt_or_gt_of_ne hne with hlt | hlt
-    · exact Set.Ioc_disjoint_Ioc_of_le (min_le_min_right t (gridNext_le hs' hlt))
-    · exact (Set.Ioc_disjoint_Ioc_of_le (min_le_min_right t (gridNext_le hs hlt))).symm
+  have h_disj : (G : Set ι).PairwiseDisjoint I := (pairwiseDisjoint_Ioc_gridNext G).mono
+    fun s u hu ↦ ⟨(min_lt_iff.1 hu.1).resolve_right (hu.2.trans (min_le_right _ _)).not_gt,
+      hu.2.trans (min_le_left _ _)⟩
   have h_sub : (⋃ s ∈ G, I s) ⊆ Set.Ioc ⊥ t :=
     Set.iUnion₂_subset fun s _ u hu ↦ ⟨bot_le.trans_lt hu.1, hu.2.trans (min_le_right _ _)⟩
   calc ‖(V ●[ContinuousLinearMap.lsmul ℝ ℝ] X) t ω‖ₑ ^ 2

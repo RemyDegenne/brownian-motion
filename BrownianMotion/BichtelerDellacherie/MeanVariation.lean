@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Auxiliary.Analysis
 public import BrownianMotion.BichtelerDellacherie.Grid
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 public import Mathlib.Probability.Notation
@@ -43,7 +44,7 @@ the signs of the conditional increments.
 @[expose] public section
 
 open MeasureTheory Finset
-open scoped ENNReal RealInnerProductSpace
+open scoped ENNReal
 
 namespace ProbabilityTheory
 
@@ -330,20 +331,14 @@ lemma stronglyMeasurable_condIncrDir {s : ι} :
       stronglyMeasurable_condExp)
 
 omit [CompleteSpace H] in
-lemma norm_condIncrDir_le {s : ι} (ω : Ω) : ‖condIncrDir Y 𝓕 P G s ω‖ ≤ 1 := by
-  rw [condIncrDir, innerSL_apply_norm, norm_smul, norm_inv, norm_norm]
-  rcases eq_or_ne ‖P[Y (gridNext G s) - Y s | 𝓕 s] ω‖ 0 with h | h
-  · simp [h]
-  · rw [inv_mul_cancel₀ h]
+lemma norm_condIncrDir_le {s : ι} (ω : Ω) : ‖condIncrDir Y 𝓕 P G s ω‖ ≤ 1 :=
+  norm_innerSL_inv_norm_smul_le_one _
 
 omit [CompleteSpace H] in
 lemma condIncrDir_apply_condExp {s : ι} (ω : Ω) :
     condIncrDir Y 𝓕 P G s ω (P[Y (gridNext G s) - Y s | 𝓕 s] ω)
-      = ‖P[Y (gridNext G s) - Y s | 𝓕 s] ω‖ := by
-  rw [condIncrDir, innerSL_apply_apply, real_inner_smul_left, real_inner_self_eq_norm_sq]
-  rcases eq_or_ne ‖P[Y (gridNext G s) - Y s | 𝓕 s] ω‖ 0 with h | h
-  · simp [h]
-  · field_simp
+      = ‖P[Y (gridNext G s) - Y s | 𝓕 s] ω‖ :=
+  innerSL_inv_norm_smul_apply_self _
 
 variable [OrderBot ι]
 

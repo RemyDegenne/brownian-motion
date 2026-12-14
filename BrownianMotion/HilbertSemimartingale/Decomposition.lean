@@ -262,8 +262,7 @@ lemma IsLocalMartingale.martingale_of_norm_le {E : Type*} [NormedAddCommGroup E]
     (hM_adapted : StronglyAdapted 𝓕 M)
     (hG : ∀ t, ∃ G : Ω → ℝ, Integrable G P ∧ ∀ s ≤ t, ∀ ω, ‖M s ω‖ ≤ G ω) :
     Martingale M 𝓕 P := by
-  obtain ⟨τ, hτ, hτM⟩ := hM
-  simp_rw [stoppedProcess_indicator_eq_stopIndicator] at hτM
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 hM
   refine ⟨hM_adapted, fun s t hst ↦ ?_⟩
   obtain ⟨G, hG_int, hG⟩ := hG t
   have hM_int (u : ι) (hu : u ≤ t) : Integrable (M u) P :=
@@ -445,16 +444,13 @@ theorem IsQuasimartingale.isSemimartingale {X : ι → Ω → H} (hX : IsQuasima
   set ρ : ℕ → Ω → WithTop ι := min σ π
   have hρ : IsLocalizingSequence 𝓕 ρ P := hσ.min hπ
   have hM : IsLocalMartingale M 𝓕 P := by
-    refine ⟨ρ, hρ, fun n ↦ ?_⟩
-    rw [stoppedProcess_indicator_eq_stopIndicator]
+    refine locally_iff_stopIndicator.2 ⟨ρ, hρ, fun n ↦ ?_⟩
     have hρn := hρ.isStoppingTime n
     have hσn := hσ.isStoppingTime n
     have hρ_def (ω : Ω) : ρ n ω = min (σ n ω) (π n ω) := rfl
     set N := MeasureTheory.stopIndicator (ρ n) M
     set Bn := MeasureTheory.stopIndicator (σ n) B
-    have hBn : HasIntegrableSup Bn P := by
-      have := hσB n
-      rwa [stoppedProcess_indicator_eq_stopIndicator] at this
+    have hBn : HasIntegrableSup Bn P := hσB n
     have hBn_adapted : StronglyAdapted 𝓕 Bn :=
       stronglyAdapted_stopIndicator hB_pred.stronglyAdapted hB_rc hσn
     have hBn_int (t : ι) : Integrable (Bn t) P := by
@@ -573,8 +569,7 @@ theorem IsQuasimartingale.hasLocallyIntegrableSup {X : ι → Ω → H} (hX : Is
   have hY_cadlag (ω : Ω) : IsCadlag (Y · ω) := (hX_cadlag ω).sub IsCadlag.const
   have hτ := isLocalizingSequence_leastGE (P := P) 𝓕 (fun t ↦ (hY t).norm)
     fun ω ↦ (hY_cadlag ω).norm
-  refine ⟨_, hτ, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator]
+  refine locally_iff_stopIndicator.2 ⟨_, hτ, fun n ↦ ?_⟩
   set ρ : Ω → WithTop ι := leastGE (fun t ω ↦ ‖Y t ω‖) (n : ℝ)
   have hρ : IsStoppingTime 𝓕 ρ := hτ.isStoppingTime n
   have hρ_lt (ω : Ω) (s : ι) (hs : (s : WithTop ι) < ρ ω) : ‖Y s ω‖ ≤ n := by

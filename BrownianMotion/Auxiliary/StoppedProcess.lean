@@ -47,20 +47,6 @@ lemma stoppedProcess_indicator_sub [AddGroup E] {s : Set Ω} :
   ext t ω
   by_cases hω : ω ∈ s <;> simp [stoppedProcess, hω]
 
-/-- Stopping at `τ` and then at a smaller time `σ` is the same as stopping at `σ`, for the
-stopped processes used in the definition of local properties. -/
-lemma stoppedProcess_indicator_stoppedProcess_indicator_of_le [OrderBot ι] [Zero E]
-    {σ : Ω → WithTop ι} (h : σ ≤ τ) :
-    stoppedProcess (fun i ↦ {ω | ⊥ < σ ω}.indicator
-        (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ i)) σ
-      = stoppedProcess (fun i ↦ {ω | ⊥ < σ ω}.indicator (X i)) σ := by
-  simp_rw [stoppedProcess_indicator_comm', stoppedProcess_stoppedProcess_of_le_right h]
-  ext t ω
-  by_cases hω : ⊥ < σ ω
-  · have hω' : ⊥ < τ ω := hω.trans_le (h ω)
-    simp [hω, hω']
-  · simp [hω]
-
 /-- If a trajectory of a process is monotone, then the corresponding trajectory of the stopped
 process is also monotone. -/
 lemma _root_.Monotone.stoppedProcess_indicator [Preorder E] [Zero E] (hX : Monotone (X · ω))
@@ -140,8 +126,9 @@ namespace MeasureTheory
 
 /-! ### Stopping a process and killing it where the stopping time is `⊥`
 
-The process `stopIndicator τ X = 1_{τ > ⊥} X^τ` is the stopped process in the definition of
-`ProbabilityTheory.Locally`. -/
+The process `stopIndicator τ X = 1_{τ > ⊥} X^τ` is the stopped process in the definitions of
+`ProbabilityTheory.Locally` and `ProbabilityTheory.IsStable`, which are restated with it in
+`ProbabilityTheory.locally_iff_stopIndicator` and `ProbabilityTheory.isStable_iff_stopIndicator`. -/
 
 variable {ι Ω E : Type*} {mΩ : MeasurableSpace Ω} [LinearOrder ι] [OrderBot ι]
   {τ : Ω → WithTop ι} {X Y : ι → Ω → E}
@@ -153,10 +140,6 @@ variable [Zero E]
 /-- The process `1_{τ > ⊥} X^τ`: the process `X` stopped at `τ` and set to `0` where `τ = ⊥`. -/
 noncomputable def stopIndicator (τ : Ω → WithTop ι) (X : ι → Ω → E) : ι → Ω → E :=
   stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ
-
-/-- The stopped process in the definition of `ProbabilityTheory.Locally` is `stopIndicator`. -/
-lemma stoppedProcess_indicator_eq_stopIndicator (τ : Ω → WithTop ι) (X : ι → Ω → E) :
-    stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ = stopIndicator τ X := rfl
 
 lemma stopIndicator_apply (τ : Ω → WithTop ι) (X : ι → Ω → E) (t : ι) (ω : Ω) :
     stopIndicator τ X t ω = if ⊥ < τ ω then X (min (t : WithTop ι) (τ ω)).untopA ω else 0 := by

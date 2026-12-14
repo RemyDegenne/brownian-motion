@@ -24,11 +24,46 @@ namespace ProbabilityTheory
 
 variable {ι Ω E : Type*} {mΩ : MeasurableSpace Ω} {P : Measure Ω}
 
-section LinearOrder
+section StopIndicator
 
-variable [LinearOrder ι] {𝓕 : Filtration ι mΩ} {X : ι → Ω → E} {p q : (ι → Ω → E) → Prop}
+/-! ### Local properties in terms of `stopIndicator`
 
-end LinearOrder
+Mathlib states `IsStable` and `Locally` with the process
+`stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ`, which is `stopIndicator τ X`. The
+following lemmas restate them with `stopIndicator`. -/
+
+variable [LinearOrder ι] [OrderBot ι] [Zero E] {𝓕 : Filtration ι mΩ} {X : ι → Ω → E}
+  {p : (ι → Ω → E) → Prop}
+
+/-- A property is stable if and only if it is preserved by `X ↦ 1_{τ > ⊥} X^τ` for every stopping
+time `τ`. -/
+lemma isStable_iff_stopIndicator :
+    IsStable 𝓕 p ↔ ∀ X, p X → ∀ τ : Ω → WithTop ι, IsStoppingTime 𝓕 τ → p (stopIndicator τ X) :=
+  Iff.rfl
+
+/-- If a stable property holds for `1_{σ > ⊥} X^σ`, then it holds for `1_{τ > ⊥} X^τ` for every
+stopping time `τ ≤ σ`. -/
+lemma IsStable.stopIndicator_of_le (hp : IsStable 𝓕 p) {σ τ : Ω → WithTop ι}
+    (hX : p (stopIndicator σ X)) (hτ : IsStoppingTime 𝓕 τ) (hτσ : τ ≤ σ) :
+    p (stopIndicator τ X) := by
+  have h : p (stopIndicator τ (stopIndicator σ X)) := hp _ hX τ hτ
+  rwa [stopIndicator_stopIndicator, inf_of_le_left hτσ] at h
+
+variable [TopologicalSpace ι] [OrderTopology ι]
+
+/-- A process `X` satisfies `p` locally if and only if there is a localizing sequence `τ` such that
+`1_{τ n > ⊥} X^{τ n}` satisfies `p` for all `n`. -/
+lemma locally_iff_stopIndicator :
+    Locally p 𝓕 X P ↔ ∃ τ : ℕ → Ω → WithTop ι, IsLocalizingSequence 𝓕 τ P ∧
+      ∀ n, p (stopIndicator (τ n) X) :=
+  Iff.rfl
+
+/-- `Locally.stoppedProcess_localSeq`, stated with `stopIndicator`. -/
+lemma Locally.stopIndicator_localSeq (hX : Locally p 𝓕 X P) (n : ℕ) :
+    p (stopIndicator (hX.localSeq n) X) :=
+  hX.stoppedProcess_localSeq n
+
+end StopIndicator
 
 section ConditionallyCompleteLinearOrderBot
 
@@ -59,36 +94,27 @@ lemma isLocalizingSequence_of_isPreLocalizingSequence [FirstCountableTopology ι
   hτ.isLocalizingSequence_biInf'
 
 /-- A process `X` satisfies a stable property `p` locally if there exists a pre-localizing
-sequence `τ` for which the stopped processes of `fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)` satisfy
-`p`. -/
+sequence `τ` such that `1_{τ n > ⊥} X^{τ n}` satisfies `p` for all `n`. -/
 lemma IsStable.locally_of_isPreLocalizingSequence'
     [Zero E] [FirstCountableTopology ι] {τ : ℕ → Ω → WithTop ι}
     (hp : IsStable 𝓕 p) [IsRightContinuous 𝓕] (hτ : IsPreLocalizingSequence 𝓕 τ P)
-    (hpτ : ∀ n, p (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))) :
-    Locally p 𝓕 X P := by
-  refine ⟨_, hτ.isLocalizingSequence_biInf', fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_comm', ← stoppedProcess_stoppedProcess_of_le_right
-    (τ := fun ω ↦ τ n ω) (fun _ ↦ (iInf_le _ n).trans <| iInf_le _ le_rfl),
-    ← stoppedProcess_indicator_comm']
-  convert!
-    hp _ (hpτ n) (fun ω ↦ ⨅ j ≥ n, τ j ω) <| hτ.isLocalizingSequence_biInf'.isStoppingTime n using 2
-  ext i ω
-  rw [stoppedProcess_indicator_comm', Set.indicator_indicator]
-  congr with ω
-  exact ⟨fun h ↦ ⟨h, lt_of_lt_of_le h <| (iInf_le _ n).trans (iInf_le _ le_rfl)⟩, fun h ↦ h.1⟩
+    (hpτ : ∀ n, p (stopIndicator (τ n) X)) :
+    Locally p 𝓕 X P :=
+  ⟨_, hτ.isLocalizingSequence_biInf', fun n ↦ hp.stopIndicator_of_le (hpτ n)
+    (hτ.isLocalizingSequence_biInf'.isStoppingTime n)
+    fun _ ↦ (iInf_le _ n).trans <| iInf_le _ le_rfl⟩
 
 /-- A stable property which holds locally holds along a localizing sequence which is monotone
 everywhere, and not only almost surely. -/
 lemma IsStable.exists_monotone_localSeq [Zero E] [FirstCountableTopology ι]
     [IsRightContinuous 𝓕] (hp : IsStable 𝓕 p) (hX : Locally p 𝓕 X P) :
     ∃ τ : ℕ → Ω → WithTop ι, IsLocalizingSequence 𝓕 τ P ∧ (∀ ω, Monotone (τ · ω)) ∧
-      ∀ n, p (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n)) := by
+      ∀ n, p (stopIndicator (τ n) X) := by
   obtain ⟨τ, hτ, hpτ⟩ := hX
   have hτ' := hτ.toIsPreLocalizingSequence.isLocalizingSequence_biInf'
-  refine ⟨_, hτ', fun ω n m hnm ↦ biInf_mono fun k hk ↦ hnm.trans hk, fun n ↦ ?_⟩
-  have h_le : (fun ω ↦ ⨅ j ≥ n, τ j ω) ≤ τ n := fun _ ↦ (iInf_le _ n).trans <| iInf_le _ le_rfl
-  rw [← stoppedProcess_indicator_stoppedProcess_indicator_of_le h_le]
-  exact hp _ (hpτ n) _ (hτ'.isStoppingTime n)
+  exact ⟨_, hτ', fun ω n m hnm ↦ biInf_mono fun k hk ↦ hnm.trans hk, fun n ↦
+    hp.stopIndicator_of_le (hpτ n) (hτ'.isStoppingTime n)
+      fun _ ↦ (iInf_le _ n).trans <| iInf_le _ le_rfl⟩
 
 section
 
@@ -170,19 +196,15 @@ lemma IsStable.locally_locally_iff' [IsRightContinuous 𝓕] (hp : IsStable 𝓕
     Locally (fun Y ↦ Locally p 𝓕 Y P) 𝓕 X P ↔ Locally p 𝓕 X P := by
   refine ⟨fun hL ↦ ?_, fun hL ↦ ⟨hL.localSeq, hL.isLocalizingSequence_localSeq,
     fun n ↦ .of_prop <| hL.stoppedProcess_localSeq n⟩⟩
-  choose τ hτ₁ hτ₂ using hL.stoppedProcess_localSeq
+  choose τ hτ₁ hτ₂ using fun n ↦ locally_iff_stopIndicator.1 (hL.stopIndicator_localSeq n)
   obtain ⟨nk, hnk, hpre⟩ :=
     hL.isLocalizingSequence_localSeq.isPrelocalizingSequence_inf_extraction' hτ₁
-  refine hp.locally_of_isPreLocalizingSequence' hpre <| fun n ↦ ?_
-  convert! hτ₂ n (nk n) using 1 with
-  ext i ω
-  rw [stoppedProcess_indicator_comm', stoppedProcess_indicator_comm',
-    stoppedProcess_stoppedProcess, stoppedProcess_indicator_comm']
-  simp only [lt_inf_iff, Set.indicator_indicator]
-  congr 1
-  · ext; grind
-  · simp_rw [inf_comm]
-    rfl
+  refine hp.locally_of_isPreLocalizingSequence' hpre fun n ↦ ?_
+  have h := hτ₂ n (nk n)
+  rw [stopIndicator_stopIndicator] at h
+  convert h using 2
+  ext ω
+  exact inf_comm _ _
 
 /-- If `q` is a stable property and `p` implies `q` locally, then `p` locally implies
 `q` locally. -/

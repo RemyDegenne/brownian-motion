@@ -173,13 +173,13 @@ lemma doleansMeasureOfMono_congr (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightC
     (hA_mono : ∀ ω, Monotone (A · ω)) (hB : Adapted 𝓕 B)
     (hB_rc : ∀ ω, IsRightContinuous (B · ω)) (hB_mono : ∀ ω, Monotone (B · ω))
     (hAB : ∀ᵐ ω ∂P, ∀ t, A t ω = B t ω) :
-    doleansMeasureOfMono P A hA hA_rc hA_mono = doleansMeasureOfMono P B hB hB_rc hB_mono := by
+    doleansMeasureOfMono P A = doleansMeasureOfMono P B := by
   unfold doleansMeasureOfMono
   congr 1
   refine Measure.compProd_congr ?_
   filter_upwards [hAB] with ω hω
-  rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-    StieltjesFunction.kernelOfRightContAdaptedMono_apply]
+  rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono,
+    StieltjesFunction.kernelOfRightContAdaptedMono_apply hB hB_rc hB_mono]
   congr 1
   ext t
   simp [hω t]
@@ -215,12 +215,13 @@ variable (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω))
   (hA'_rc : ∀ ω, IsRightContinuous ((A - stoppedProcess A τ) · ω))
   (hA'_mono : ∀ ω, Monotone ((A - stoppedProcess A τ) · ω))
 
+include hA_rc hA_mono hA'_rc hA'_mono in
 /-- The Stieltjes measure of a path of `A - A^τ` is the restriction of the Stieltjes measure of the
 path of `A` to `{t | τ ω < t}`. -/
-lemma kernelOfRightContAdaptedMono_sub_stoppedProcess (ω : Ω) :
-    kernelOfRightContAdaptedMono hA' hA'_rc hA'_mono ω
-      = (kernelOfRightContAdaptedMono hA hA_rc hA_mono ω).restrict {t | τ ω < t} := by
-  rw [kernelOfRightContAdaptedMono_apply, kernelOfRightContAdaptedMono_apply]
+lemma stieltjesMeasureOfMono_sub_stoppedProcess (ω : Ω) :
+    stieltjesMeasureOfMono ((A - stoppedProcess A τ) · ω)
+      = (stieltjesMeasureOfMono (A · ω)).restrict {t | τ ω < t} := by
+  rw [← measure_rightContMono hA'_rc hA'_mono, ← measure_rightContMono hA_rc hA_mono]
   symm
   refine eq_measure_of_measure_Ioc _ (fun a b hab ↦ ?_) ?_
   · rw [Measure.restrict_apply measurableSet_Ioc, rightContMono_apply, rightContMono_apply]
@@ -253,23 +254,21 @@ lemma kernelOfRightContAdaptedMono_sub_stoppedProcess (ω : Ω) :
 
 variable [SFinite P]
 
+include hA hA_rc hA_mono hA' hA'_rc hA'_mono in
 /-- The Doléans measure of `A - A^τ` is the restriction of the Doléans measure of `A` to
 `{(t, ω) | τ ω < t}`. -/
 lemma doleansMeasureOfMono_sub_stoppedProcess (hτ : Measurable τ) :
-    doleansMeasureOfMono P (A - stoppedProcess A τ) hA' hA'_rc hA'_mono
-      = (doleansMeasureOfMono P A hA hA_rc hA_mono).restrict
-        {p : ι × Ω | τ p.2 < (p.1 : WithTop ι)} := by
+    doleansMeasureOfMono P (A - stoppedProcess A τ)
+      = (doleansMeasureOfMono P A).restrict {p : ι × Ω | τ p.2 < (p.1 : WithTop ι)} := by
   have hR : MeasurableSet {p : ι × Ω | τ p.2 < (p.1 : WithTop ι)} :=
     measurableSet_lt (hτ.comp measurable_snd) (WithTop.measurable_coe.comp measurable_fst)
   ext T hT
-  rw [Measure.restrict_apply hT, doleansMeasureOfMono, doleansMeasureOfMono,
-    Measure.map_apply measurable_swap hT, Measure.map_apply measurable_swap (hT.inter hR),
-    Measure.compProd_apply (measurable_swap hT),
-    Measure.compProd_apply (measurable_swap (hT.inter hR))]
+  rw [Measure.restrict_apply hT, doleansMeasureOfMono_apply hA' hA'_rc hA'_mono hT,
+    doleansMeasureOfMono_apply hA hA_rc hA_mono (hT.inter hR)]
   refine lintegral_congr fun ω ↦ ?_
-  rw [kernelOfRightContAdaptedMono_sub_stoppedProcess hA hA_rc hA_mono hA' hA'_rc hA'_mono,
-    Measure.restrict_apply (measurable_prodMk_left (measurable_swap hT))]
-  congr 1
+  rw [stieltjesMeasureOfMono_sub_stoppedProcess hA_rc hA_mono hA'_rc hA'_mono,
+    Measure.restrict_apply (measurable_prodMk_right hT)]
+  rfl
 
 end SubStopped
 
@@ -495,7 +494,9 @@ theorem predQuadVariationMeasure_stoppedProcess (hM : IsSquareIntegrable M 𝓕 
     ← doleansMeasureOfMono_stopIndicator (adapted_predQuadVariation M P 𝓕)
       (isRightContinuous_predQuadVariation M P 𝓕) monotone_predQuadVariation hA'.adapted hA'_rc
       hA'_mono hτ.measurable']
-  refine doleansMeasureOfMono_congr _ _ _ _ _ _ ?_
+  refine doleansMeasureOfMono_congr (adapted_predQuadVariation _ P 𝓕)
+    (isRightContinuous_predQuadVariation _ P 𝓕) monotone_predQuadVariation hA'.adapted hA'_rc
+    hA'_mono ?_
   rw [← h_stop]
   exact h_ind
 
@@ -519,7 +520,9 @@ theorem IsLocallySquareIntegrable.predQuadVariationMeasure_stopIndicator
     ← doleansMeasureOfMono_stopIndicator (adapted_predQuadVariation M P 𝓕)
       (isRightContinuous_predQuadVariation M P 𝓕) monotone_predQuadVariation hA'.adapted hA'_rc
       hA'_mono hτ.measurable']
-  exact doleansMeasureOfMono_congr _ _ _ _ _ _ (predQuadVariation_stopIndicator hM hM_cadlag hτ)
+  exact doleansMeasureOfMono_congr (adapted_predQuadVariation _ P 𝓕)
+    (isRightContinuous_predQuadVariation _ P 𝓕) monotone_predQuadVariation hA'.adapted hA'_rc
+    hA'_mono (predQuadVariation_stopIndicator hM hM_cadlag hτ)
 
 /-- The trimmed Doléans measure of `⟨M^τ⟩` is at most the trimmed Doléans measure of `⟨M⟩`. -/
 lemma trim_predQuadVariationMeasure_stoppedProcess_le (hM : IsSquareIntegrable M 𝓕 P)
@@ -651,7 +654,10 @@ theorem predQuadVariationMeasure_sub_stoppedProcess (hM : IsSquareIntegrable M �
     ← doleansMeasureOfMono_sub_stoppedProcess (adapted_predQuadVariation M P 𝓕)
       (isRightContinuous_predQuadVariation M P 𝓕) monotone_predQuadVariation hA' hA'_rc
       (monotone_sub_stoppedProcess fun ω ↦ monotone_predQuadVariation ω) hτ.measurable']
-  exact doleansMeasureOfMono_congr _ _ _ _ _ _ (predQuadVariation_sub_stoppedProcess hM hτ)
+  exact doleansMeasureOfMono_congr (adapted_predQuadVariation _ P 𝓕)
+    (isRightContinuous_predQuadVariation _ P 𝓕) monotone_predQuadVariation hA' hA'_rc
+    (monotone_sub_stoppedProcess fun ω ↦ monotone_predQuadVariation ω)
+    (predQuadVariation_sub_stoppedProcess hM hτ)
 
 end SubStoppedHilbert
 

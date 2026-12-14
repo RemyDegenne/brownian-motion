@@ -407,21 +407,13 @@ variable [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι] [TopologicalSpace.PseudoMetrizableSpace ι] [TopologicalSpace E]
   [TopologicalSpace.PseudoMetrizableSpace E] [Zero E] {X : ι → Ω → E} {𝓕 : Filtration ι mΩ}
 
-/-- An adapted process with right-continuous paths, stopped at a stopping time `τ` and multiplied by
-`1_{τ > ⊥}`, is adapted. -/
-lemma _root_.MeasureTheory.StronglyAdapted.stoppedProcess_indicator
-    (hX : StronglyAdapted 𝓕 X) (hC : ∀ ω, IsRightContinuous (X · ω))
-    {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    StronglyAdapted 𝓕 (stoppedProcess (fun i ↦ {ω | ⊥ < τ ω}.indicator (X i)) τ) := by
-  borelize ι
-  exact (isStable_isStronglyProgressive X (hX.isStronglyProgressive_of_rightContinuous hC)
-    τ hτ).stronglyAdapted
-
 /-- An adapted process with right-continuous paths gives an adapted process `1_{τ > ⊥} X^τ`. -/
 lemma stronglyAdapted_stopIndicator (hX : StronglyAdapted 𝓕 X)
     (hXc : ∀ ω, IsRightContinuous (X · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    StronglyAdapted 𝓕 (stopIndicator τ X) :=
-  hX.stoppedProcess_indicator hXc hτ
+    StronglyAdapted 𝓕 (stopIndicator τ X) := by
+  borelize ι
+  exact (isStable_isStronglyProgressive X (hX.isStronglyProgressive_of_rightContinuous hXc)
+    τ hτ).stronglyAdapted
 
 end StronglyAdaptedStop
 
@@ -487,14 +479,14 @@ locally and `X ⊥ = 0` almost surely. -/
 lemma locally_ae_bot_eq_zero_and_iff [Zero E] {p : (ι → Ω → E) → Prop} {X : ι → Ω → E} :
     Locally (fun Y ↦ (∀ᵐ ω ∂P, Y ⊥ ω = 0) ∧ p Y) 𝓕 X P ↔
       (∀ᵐ ω ∂P, X ⊥ ω = 0) ∧ Locally p 𝓕 X P := by
-  refine ⟨fun ⟨τ, hτ, h⟩ ↦ ⟨?_, τ, hτ, fun n ↦ (h n).2⟩, fun ⟨h0, τ, hτ, h⟩ ↦
-    ⟨τ, hτ, fun n ↦ ⟨?_, h n⟩⟩⟩
-  · filter_upwards [ae_all_iff.2 fun n ↦ (h n).1, hτ.tendsto_top] with ω h1 h2
+  refine ⟨fun h ↦ ?_, fun ⟨h0, τ, hτ, h⟩ ↦ locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ⟨?_, h n⟩⟩⟩
+  · obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 h
+    refine ⟨?_, τ, hτ, fun n ↦ (h n).2⟩
+    filter_upwards [ae_all_iff.2 fun n ↦ (h n).1, hτ.tendsto_top] with ω h1 h2
     obtain ⟨n, hn⟩ := (h2.eventually (lt_mem_nhds (WithTop.coe_lt_top (⊥ : ι)))).exists
-    have h1n : stopIndicator (τ n) X ⊥ ω = 0 := h1 n
+    have h1n := h1 n
     rwa [stopIndicator_bot_apply, ite_eq_left (bot_le.trans_lt hn)] at h1n
   · filter_upwards [h0] with ω hω
-    simp only [stoppedProcess_indicator_eq_stopIndicator]
     rw [stopIndicator_bot_apply, hω, ite_self]
 
 section Gluing
@@ -512,17 +504,43 @@ lemma indistinguishable_of_stopIndicator [Zero E] (hτ : ∀ᵐ ω ∂P, Tendsto
   obtain ⟨n, hn⟩ := (hω'.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
   rw [← stopIndicator_apply_of_lt (X := X) hn, hω n t, stopIndicator_apply_of_lt hn]
 
-/-- Gluing: let `τ` be a sequence of times which tends to `⊤` almost surely, and let `X n` be
-adapted càdlàg processes such that `1_{τ n > ⊥} (X m)^{τ n}` is indistinguishable from `X n` for
-`n ≤ m`. Then there is an adapted càdlàg process `Y` such that `1_{τ n > ⊥} Y^{τ n}` is
-indistinguishable from `X n` for all `n`. -/
-lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
-    [TopologicalSpace.PseudoMetrizableSpace E] [Zero E] [𝓕.IsComplete P]
+omit [TopologicalSpace ι] [OrderTopology ι] in
+/-- If `1_{τ n > ⊥} (X (n + 1))^{τ n}` is indistinguishable from `X n` for all `n`, along a
+sequence of times which is nondecreasing almost surely, then `1_{τ n > ⊥} (X m)^{τ n}` is
+indistinguishable from `X n` for all `n ≤ m`. -/
+lemma ae_stopIndicator_eq_of_succ [Zero E] (hτ : ∀ᵐ ω ∂P, Monotone (τ · ω))
+    {X : ℕ → ι → Ω → E}
+    (h_succ : ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (X (n + 1)) t ω = X n t ω) {n m : ℕ}
+    (hnm : n ≤ m) :
+    ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω := by
+  filter_upwards [hτ, ae_all_iff.2 h_succ] with ω hω h t
+  -- stopping `X k = 1_{τ k > ⊥} (X (k + 1))^{τ k}` at `τ n ≤ τ k` is stopping `X (k + 1)` at `τ n`
+  have h_stop {k : ℕ} (hk : n ≤ k) :
+      stopIndicator (τ n) (X k) t ω = stopIndicator (τ n) (X (k + 1)) t ω := by
+    rw [stopIndicator_apply_congr rfl fun s _ ↦ (h k s).symm, stopIndicator_stopIndicator]
+    exact stopIndicator_apply_congr (inf_of_le_left (hω hk)) fun _ _ ↦ rfl
+  induction m, hnm using Nat.le_induction with
+  | base => rw [h_stop le_rfl, h n t]
+  | succ k hk ih => rw [← h_stop hk, ih]
+
+/-- Gluing, with a description of the glued process: let `τ` be a sequence of times which tends to
+`⊤` almost surely, and let `X n` be càdlàg processes such that `1_{τ n > ⊥} (X m)^{τ n}` is
+indistinguishable from `X n` for `n ≤ m`. Then there are a set `G ∈ 𝓕 ⊥` and a càdlàg process `Y`
+such that
+* for `ω ∈ G` and `t : ι`, the path of `Y` agrees with the path of `X n` up to time `t` for all
+  `n` large enough, and `Y` vanishes outside `G`; hence `Y` is the pointwise limit of `1_G X n`;
+* `1_{τ n > ⊥} Y^{τ n}` is indistinguishable from `X n` for all `n`.
+
+Measurability properties of `Y`, such as adaptedness or predictability, follow from those of the
+processes `X n`. -/
+lemma exists_eventually_eq_of_compatible [TopologicalSpace E] [Zero E] [𝓕.IsComplete P]
     (hτ : ∀ᵐ ω ∂P, Tendsto (τ · ω) atTop (𝓝 ⊤)) {X : ℕ → ι → Ω → E}
-    (hX : ∀ n, StronglyAdapted 𝓕 (X n)) (hXc : ∀ n ω, IsCadlag (X n · ω))
+    (hXc : ∀ n ω, IsCadlag (X n · ω))
     (h_cons : ∀ n m, n ≤ m → ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω) :
-    ∃ Y : ι → Ω → E, StronglyAdapted 𝓕 Y ∧ (∀ ω, IsCadlag (Y · ω)) ∧
-      ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) Y t ω = X n t ω := by
+    ∃ (Y : ι → Ω → E) (G : Set Ω), MeasurableSet[𝓕 ⊥] G ∧
+      (∀ ω ∈ G, ∀ t, ∀ᶠ n in atTop, ∀ s ≤ t, Y s ω = X n s ω) ∧ (∀ ω ∉ G, ∀ t, Y t ω = 0) ∧
+      (∀ t ω, Tendsto (fun n ↦ G.indicator (X n t) ω) atTop (𝓝 (Y t ω))) ∧
+      (∀ ω, IsCadlag (Y · ω)) ∧ ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) Y t ω = X n t ω := by
   -- the almost sure event on which we glue the processes `X n`
   let G : Set Ω := {ω | Tendsto (τ · ω) atTop (𝓝 ⊤) ∧
     ∀ n m, n ≤ m → ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω}
@@ -531,7 +549,6 @@ lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
       simp only [ae_all_iff, eventually_imp_distrib_left]
       exact h_cons
     filter_upwards [hτ, h_cons'] with ω h₁ h₂ using ⟨h₁, h₂⟩
-  have hG_meas (t : ι) : MeasurableSet[𝓕 t] G := Filtration.IsComplete.measurableSet_of_ae hG_ae t
   have h_ex {ω : Ω} (hω : ω ∈ G) (t : ι) (n : ℕ) : ∃ m, n ≤ m ∧ (t : WithTop ι) < τ m ω :=
     ((eventually_ge_atTop n).and (hω.1.eventually (lt_mem_nhds (WithTop.coe_lt_top t)))).exists
   have h_eq {ω : Ω} (hω : ω ∈ G) {n m : ℕ} (hnm : n ≤ m) {t : ι}
@@ -546,17 +563,18 @@ lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
     simp only [Y, hω, ↓reduceDIte]
     rw [← h_eq hω (le_max_left _ n) hk, h_eq hω (le_max_right _ n) ht]
   have hY_zero {ω : Ω} (hω : ω ∉ G) (t : ι) : Y t ω = 0 := by simp [Y, hω]
-  have hY : StronglyAdapted 𝓕 Y := fun t ↦ by
-    refine stronglyMeasurable_of_tendsto atTop (f := fun n ↦ G.indicator (X n t))
-      (fun n ↦ (hX n t).indicator (hG_meas t)) (tendsto_pi_nhds.2 fun ω ↦ ?_)
-    by_cases hω : ω ∈ G
-    · obtain ⟨n, -, hn⟩ := h_ex hω t 0
-      refine tendsto_atTop_of_eventually_const (i₀ := n) fun m hm ↦ ?_
-      rw [Set.indicator_of_mem hω, hY_eq hω hn, h_eq hω hm hn]
+  have hY_ev {ω : Ω} (hω : ω ∈ G) (t : ι) : ∀ᶠ n in atTop, ∀ s ≤ t, Y s ω = X n s ω := by
+    filter_upwards [hω.1.eventually (lt_mem_nhds (WithTop.coe_lt_top t))] with n hn s hs
+    exact hY_eq hω ((WithTop.coe_le_coe.2 hs).trans_lt hn)
+  refine ⟨Y, G, Filtration.IsComplete.measurableSet_of_ae hG_ae ⊥, fun ω hω ↦ hY_ev hω,
+    fun ω hω ↦ hY_zero hω, fun t ω ↦ ?_, fun ω ↦ ?_, fun n ↦ ?_⟩
+  · by_cases hω : ω ∈ G
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [hY_ev hω t] with n hn
+      rw [Set.indicator_of_mem hω, hn t le_rfl]
     · simp only [Set.indicator_of_notMem hω, hY_zero hω]
       exact tendsto_const_nhds
-  have hYc (ω : Ω) : IsCadlag (Y · ω) := by
-    by_cases hω : ω ∈ G
+  · by_cases hω : ω ∈ G
     · have h_ev (s : ι) : ∃ n, ∀ᶠ t in 𝓝 s, Y t ω = X n t ω := by
         obtain ⟨n, -, hn⟩ := h_ex hω s 0
         have h_open : IsOpen {t : ι | (t : WithTop ι) < τ n ω} :=
@@ -572,11 +590,26 @@ lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
     · have h_zero : (Y · ω) = fun _ ↦ 0 := funext fun t ↦ hY_zero hω t
       rw [h_zero]
       exact IsCadlag.const
-  refine ⟨Y, hY, hYc, fun n ↦ ?_⟩
-  filter_upwards [hG_ae] with ω hω t
-  obtain ⟨m, hnm, hm⟩ := h_ex hω t n
-  rw [← hω.2 n m hnm t]
-  exact stopIndicator_apply_congr rfl fun s hs ↦ hY_eq hω ((WithTop.coe_le_coe.2 hs).trans_lt hm)
+  · filter_upwards [hG_ae] with ω hω t
+    obtain ⟨m, hnm, hm⟩ := h_ex hω t n
+    rw [← hω.2 n m hnm t]
+    exact stopIndicator_apply_congr rfl fun s hs ↦ hY_eq hω ((WithTop.coe_le_coe.2 hs).trans_lt hm)
+
+/-- Gluing: let `τ` be a sequence of times which tends to `⊤` almost surely, and let `X n` be
+adapted càdlàg processes such that `1_{τ n > ⊥} (X m)^{τ n}` is indistinguishable from `X n` for
+`n ≤ m`. Then there is an adapted càdlàg process `Y` such that `1_{τ n > ⊥} Y^{τ n}` is
+indistinguishable from `X n` for all `n`. -/
+lemma exists_stopIndicator_eq_of_compatible [TopologicalSpace E]
+    [TopologicalSpace.PseudoMetrizableSpace E] [Zero E] [𝓕.IsComplete P]
+    (hτ : ∀ᵐ ω ∂P, Tendsto (τ · ω) atTop (𝓝 ⊤)) {X : ℕ → ι → Ω → E}
+    (hX : ∀ n, StronglyAdapted 𝓕 (X n)) (hXc : ∀ n ω, IsCadlag (X n · ω))
+    (h_cons : ∀ n m, n ≤ m → ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) (X m) t ω = X n t ω) :
+    ∃ Y : ι → Ω → E, StronglyAdapted 𝓕 Y ∧ (∀ ω, IsCadlag (Y · ω)) ∧
+      ∀ n, ∀ᵐ ω ∂P, ∀ t, stopIndicator (τ n) Y t ω = X n t ω := by
+  obtain ⟨Y, G, hG, -, -, hY_lim, hYc, hY⟩ :=
+    exists_eventually_eq_of_compatible (𝓕 := 𝓕) hτ hXc h_cons
+  exact ⟨Y, fun t ↦ stronglyMeasurable_of_tendsto atTop
+    (fun n ↦ (hX n t).indicator (𝓕.mono bot_le _ hG)) (tendsto_pi_nhds.2 (hY_lim t)), hYc, hY⟩
 
 end Gluing
 
@@ -620,11 +653,10 @@ lemma locally_const_of_stronglyMeasurable [NormedAddCommGroup E] {p : (ι → Ω
       · rw [ite_eq_left h, ite_eq_left (h.trans (Nat.cast_le.2 hmn))]
       · rw [ite_eq_right h]
         exact bot_le
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  have h_eq : stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator ((fun _ ↦ f) i)) (τ n)
-      = fun _ ↦ {ω | ‖f ω‖ ≤ n}.indicator f := by
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
+  have h_eq : stopIndicator (τ n) (fun _ ↦ f) = fun _ ↦ {ω | ‖f ω‖ ≤ n}.indicator f := by
     ext t ω
-    rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_apply]
+    rw [stopIndicator_apply]
     by_cases h : ‖f ω‖ ≤ n <;> simp [τ, h]
   rw [h_eq]
   exact hp n

@@ -197,11 +197,8 @@ theorem IsQuasimartingale.of_integral_indicator_le (hX_ad : Adapted 𝓕 X)
         obtain ⟨s, hs, rfl⟩ := Finset.mem_image.1 hp
         obtain ⟨s', hs', rfl⟩ := Finset.mem_image.1 hq
         have hss' : s ≠ s' := fun h ↦ hpq (by rw [h])
-        refine Set.disjoint_prod.2 (Or.inl ?_)
-        rcases lt_or_gt_of_ne hss' with hlt | hlt
-        · exact Set.Ioc_disjoint_Ioc_of_le (gridNext_le (Finset.mem_filter.1 hs').1 hlt)
-        · exact (Set.Ioc_disjoint_Ioc_of_le
-            (gridNext_le (Finset.mem_filter.1 hs).1 hlt)).symm }
+        exact Set.disjoint_prod.2 (Or.inl (pairwiseDisjoint_Ioc_gridNext G
+          (Finset.mem_filter.1 hs).1 (Finset.mem_filter.1 hs').1 hss')) }
   have hS_int : P[(S.indicator (1 : ℝ) ● X) t]
       = ∑ s ∈ Gt, ∫ ω, (A s).indicator (Δ s) ω ∂P := by
     have h_eq (ω : Ω) : (S.indicator (1 : ℝ) ● X) t ω

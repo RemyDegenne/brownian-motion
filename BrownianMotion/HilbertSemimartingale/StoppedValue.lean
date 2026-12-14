@@ -19,13 +19,11 @@ simple processes with values in the unit ball of the dual of `H`
 For `ρ` with values in a finite set `D`, pair the increment `X_T - X_ρ` with the direction `u` of
 `X_ρ`: the simple process `∑_{d ∈ D} 1_{ρ = d} ⟪u, ·⟫ 1_{(d, T]}` has values in the unit ball of
 the dual, and its elementary integral at `T` is `⟪u, X_T⟫ - ‖X_ρ‖`. A general `ρ` is approximated
-from above by the stopping times `gridCeil (D n) ρ`, with values in finite grids `D n`, and Fatou's
+from above by the stopping times `(D n).ceil ∘ ρ`, with values in finite grids `D n`, and Fatou's
 lemma concludes.
 
 ## Main statements
 
-* `isStoppingTime_gridCeil`: the least point of a finite grid above a stopping time is a stopping
-  time.
 * `IsQuasimartingale.integrable_stoppedValue`: the values of a right-continuous Hilbert-valued
   quasimartingale at the bounded stopping times are integrable.
 -/
@@ -33,7 +31,7 @@ lemma concludes.
 @[expose] public section
 
 open MeasureTheory Filter Finset
-open scoped ENNReal Topology RealInnerProductSpace
+open scoped ENNReal Topology
 
 namespace ProbabilityTheory
 
@@ -41,40 +39,6 @@ open scoped SimpleProcess
 
 variable {ι Ω H : Type*} [ConditionallyCompleteLinearOrderBot ι] {mΩ : MeasurableSpace Ω}
   {P : Measure Ω} {𝓕 : Filtration ι mΩ} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
-
-/-- The least point of a finite grid `D` above a stopping time `ρ ≤ T`, for `T ∈ D`, is a stopping
-time. -/
-lemma isStoppingTime_gridCeil {ρ : Ω → WithTop ι} (hρ : IsStoppingTime 𝓕 ρ) {D : Finset ι} {T : ι}
-    (hTD : T ∈ D) (hρT : ∀ ω, ρ ω ≤ T) :
-    IsStoppingTime 𝓕 (fun ω ↦ ((gridCeil D (ρ ω).untopA : ι) : WithTop ι)) := by
-  classical
-  have hρ_eq (ω : Ω) : ρ ω = ((ρ ω).untopA : WithTop ι) := by
-    obtain ⟨x, hx⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top (hρT ω))
-    rw [← hx]
-    rfl
-  have hxT (ω : Ω) : (ρ ω).untopA ≤ T := WithTop.coe_le_coe.1 ((hρ_eq ω).symm ▸ hρT ω)
-  intro t
-  by_cases h : ({d ∈ D | d ≤ t}).Nonempty
-  · set m := ({d ∈ D | d ≤ t}).max' h
-    have hm := Finset.mem_filter.1 (({d ∈ D | d ≤ t}).max'_mem h)
-    have h_eq : {ω | ((gridCeil D (ρ ω).untopA : ι) : WithTop ι) ≤ t} = {ω | ρ ω ≤ m} := by
-      ext ω
-      simp only [Set.mem_ofPred_eq]
-      rw [hρ_eq ω, WithTop.coe_le_coe, WithTop.coe_le_coe]
-      constructor
-      · intro hg
-        exact le_gridCeil.trans (Finset.le_max' _ _ (Finset.mem_filter.2
-          ⟨gridCeil_mem hTD (hxT ω), hg⟩))
-      · intro hx
-        exact (gridCeil_le hm.1 hx).trans hm.2
-    rw [h_eq]
-    exact 𝓕.mono hm.2 _ (hρ m)
-  · have h_eq : {ω | ((gridCeil D (ρ ω).untopA : ι) : WithTop ι) ≤ t} = ∅ := by
-      ext ω
-      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false, WithTop.coe_le_coe]
-      exact fun hg ↦ h ⟨_, Finset.mem_filter.2 ⟨gridCeil_mem hTD (hxT ω), hg⟩⟩
-    rw [h_eq]
-    exact @MeasurableSet.empty _ (𝓕 t)
 
 variable {X : ι → Ω → H}
 
@@ -115,16 +79,6 @@ lemma IsQuasimartingale.integrable_and_integral_norm_le_of_finite
     rw [hXρ_eq]
     exact Finset.stronglyMeasurable_fun_sum _ fun d _ ↦
       ((hX.stronglyAdapted d).mono (𝓕.le d)).indicator (𝓕.le d _ (hρd d))
-  have h_unit (x : H) : ‖‖x‖⁻¹ • x‖ ≤ 1 := by
-    rw [norm_smul, norm_inv, norm_norm]
-    rcases eq_or_ne ‖x‖ 0 with h | h
-    · simp [h]
-    · rw [inv_mul_cancel₀ h]
-  have h_inner (x : H) : ⟪‖x‖⁻¹ • x, x⟫ = ‖x‖ := by
-    rw [real_inner_smul_left, real_inner_self_eq_norm_sq]
-    rcases eq_or_ne ‖x‖ 0 with h | h
-    · simp [h]
-    · field_simp
   -- the simple process `∑_{d ∈ D} 1_{ρ = d} ⟪u, ·⟫ 1_{(d, T]}`
   set c : ι → Ω → H →L[ℝ] ℝ := fun d ω ↦
     {ω | ρ ω = d}.indicator (1 : Ω → ℝ) ω • innerSL ℝ (‖X d ω‖⁻¹ • X d ω)
@@ -133,8 +87,7 @@ lemma IsQuasimartingale.integrable_and_integral_norm_le_of_finite
       (((hX.stronglyAdapted d).norm.measurable.inv.stronglyMeasurable).smul
         (hX.stronglyAdapted d)))
   have hc_bdd (d : ι) (ω : Ω) : ‖c d ω‖ ≤ 1 :=
-    norm_indicator_one_smul_le (x := innerSL ℝ (‖X d ω‖⁻¹ • X d ω))
-      (by rw [innerSL_apply_norm]; exact h_unit _) ω
+    norm_indicator_one_smul_le (norm_innerSL_inv_norm_smul_le_one (X d ω)) ω
   have hc_zero (d : ι) (ω : Ω) (hd : ρ ω ≠ d) : c d ω = 0 := by
     simp only [c, Set.indicator_of_notMem (show ω ∉ {ω | ρ ω = d} from hd), zero_smul]
   have hc_self (ω : Ω) : c (ρ ω) ω = innerSL ℝ (‖X (ρ ω) ω‖⁻¹ • X (ρ ω) ω) := by
@@ -154,14 +107,14 @@ lemma IsQuasimartingale.integrable_and_integral_norm_le_of_finite
     simp only [V, SimpleProcess.integral_ofFamily_apply, ContinuousLinearMap.id_apply, min_self]
     rw [Finset.sum_eq_single (ρ ω) (fun d _ hd ↦ by rw [hc_zero d ω (Ne.symm hd), zero_apply])
       (fun h ↦ absurd (hρD ω) h), hc_self, min_eq_left (hDT _ (hρD ω)), map_sub]
-    simp only [coe_innerSL_apply, h_inner, smul_eq_mul]
+    simp only [innerSL_inv_norm_smul_apply_self, smul_eq_mul]
     ring
   -- `‖X_ρ‖ = ⟪u, X_T⟫ + ((-V) ●L X)_T`
   set f : Ω → ℝ := fun ω ↦ innerSL ℝ (‖X (ρ ω) ω‖⁻¹ • X (ρ ω) ω) (X T ω)
   have hf_int : Integrable f P :=
     integrable_apply_of_norm_le_one ((innerSL ℝ).continuous.comp_stronglyMeasurable
       ((hXρ_meas.norm.measurable.inv.stronglyMeasurable).smul hXρ_meas))
-      (fun ω ↦ by rw [innerSL_apply_norm]; exact h_unit _) (hX.integrable T)
+      (fun ω ↦ norm_innerSL_inv_norm_smul_le_one _) (hX.integrable T)
   have h_split (ω : Ω) : ‖X (ρ ω) ω‖ = f ω + ((-1 : ℝ) • V ●L X) T ω := by
     rw [hV_int]
     ring
@@ -180,8 +133,7 @@ lemma IsQuasimartingale.integrable_and_integral_norm_le_of_finite
         refine add_le_add (integral_mono hf_int (hX.integrable T).norm fun ω ↦ ?_)
           (hC _ hV_bdd)
         refine (Real.le_norm_self _).trans (((innerSL ℝ _).le_opNorm _).trans ?_)
-        rw [innerSL_apply_norm]
-        exact mul_le_of_le_one_left (norm_nonneg _) (h_unit _)
+        exact mul_le_of_le_one_left (norm_nonneg _) (norm_innerSL_inv_norm_smul_le_one _)
 
 variable [TopologicalSpace ι] [OrderTopology ι] [PolishSpace ι]
 
@@ -196,19 +148,21 @@ theorem IsQuasimartingale.integrable_and_integral_norm_stoppedValue_le
     Integrable (stoppedValue X ρ) P ∧ ∫ ω, ‖stoppedValue X ρ ω‖ ∂P ≤ ∫ ω, ‖X T ω‖ ∂P + C := by
   obtain ⟨D, -, hDT, hTD, hD⟩ := exists_grids T
   set x : Ω → ι := fun ω ↦ (ρ ω).untopA
-  have hxT (ω : Ω) : x ω ≤ T := by
+  have hρx (ω : Ω) : (x ω : WithTop ι) = ρ ω := by
     obtain ⟨y, hy⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top WithTop.coe_ne_top (hρT ω))
-    have h := hρT ω
-    rw [← hy, WithTop.coe_le_coe] at h
-    simp only [x, ← hy]
-    exact h
+    simp [x, ← hy]
+  have hxT (ω : Ω) : x ω ≤ T := WithTop.coe_le_coe.1 ((hρx ω).trans_le (hρT ω))
   -- the approximations from above with values in the grids
+  set ρn : ℕ → Ω → ι := fun n ω ↦ ((D n).ceil (x ω)).untopA
+  have hρn (n : ℕ) : IsStoppingTime 𝓕 (fun ω ↦ (ρn n ω : WithTop ι)) := by
+    have h_eq : (fun ω ↦ (ρn n ω : WithTop ι)) = (D n).ceil ∘ ρ := funext fun ω ↦ by
+      rw [Finset.coe_untopA_ceil (hTD n) (hxT ω), hρx, Function.comp_apply]
+    exact h_eq ▸ hρ.ceil (D n)
   have h_fin (n : ℕ) := hX.integrable_and_integral_norm_le_of_finite hC (hDT n)
-    (fun ω ↦ gridCeil_mem (hTD n) (hxT ω)) (isStoppingTime_gridCeil hρ (hTD n) hρT)
-  have h_tend (ω : Ω) : Tendsto (fun n ↦ X (gridCeil (D n) (x ω)) ω) atTop
-      (𝓝 (stoppedValue X ρ ω)) := by
-    have h1 : Tendsto (fun n ↦ gridCeil (D n) (x ω)) atTop (𝓝[≥] (x ω)) :=
-      tendsto_nhdsWithin_iff.2 ⟨hD _ (hxT ω), Eventually.of_forall fun n ↦ le_gridCeil⟩
+    (fun ω ↦ (D n).untopA_ceil_mem (hTD n) (hxT ω)) (hρn n)
+  have h_tend (ω : Ω) : Tendsto (fun n ↦ X (ρn n ω) ω) atTop (𝓝 (stoppedValue X ρ ω)) := by
+    have h1 : Tendsto (fun n ↦ ρn n ω) atTop (𝓝[≥] (x ω)) := tendsto_nhdsWithin_iff.2
+      ⟨hD _ (hxT ω), Eventually.of_forall fun n ↦ (D n).le_untopA_ceil (hTD n) (hxT ω)⟩
     exact ((continuousWithinAt_Ioi_iff_Ici.1 (hX_rc ω (x ω))).tendsto).comp h1
   have hmeas : AEStronglyMeasurable (stoppedValue X ρ) P :=
     aestronglyMeasurable_of_tendsto_ae atTop (fun n ↦ (h_fin n).1.aestronglyMeasurable)
@@ -218,9 +172,9 @@ theorem IsQuasimartingale.integrable_and_integral_norm_stoppedValue_le
   -- Fatou's lemma
   have h_le : ∫⁻ ω, ‖stoppedValue X ρ ω‖ₑ ∂P ≤ ENNReal.ofReal (∫ ω, ‖X T ω‖ ∂P + C) := by
     calc ∫⁻ ω, ‖stoppedValue X ρ ω‖ₑ ∂P
-        = ∫⁻ ω, liminf (fun n ↦ ‖X (gridCeil (D n) (x ω)) ω‖ₑ) atTop ∂P :=
+        = ∫⁻ ω, liminf (fun n ↦ ‖X (ρn n ω) ω‖ₑ) atTop ∂P :=
           lintegral_congr fun ω ↦ ((h_tend ω).eNorm.liminf_eq).symm
-      _ ≤ liminf (fun n ↦ ∫⁻ ω, ‖X (gridCeil (D n) (x ω)) ω‖ₑ ∂P) atTop :=
+      _ ≤ liminf (fun n ↦ ∫⁻ ω, ‖X (ρn n ω) ω‖ₑ ∂P) atTop :=
           lintegral_liminf_le' fun n ↦ (h_fin n).1.aestronglyMeasurable.eNorm
       _ ≤ ENNReal.ofReal (∫ ω, ‖X T ω‖ ∂P + C) := by
           refine liminf_le_of_frequently_le' (Frequently.of_forall fun n ↦ ?_)

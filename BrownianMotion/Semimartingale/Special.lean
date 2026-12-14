@@ -396,8 +396,7 @@ theorem HasLocallyIntegrableSup.hasLocallyIntegrableVariation
       (StronglyAdapted 𝓕 Z ∧ HasFiniteVariation Z) ∧ HasIntegrableSup Z P) :=
     isStable_stronglyAdapted_hasFiniteVariation.and isStable_hasIntegrableSup
   have hq : IsStable 𝓕 (fun Z : ι → Ω → E ↦ HasIntegrableSup (variationProcess Z ⊥) P) := by
-    intro Z hZ τ hτ
-    simp only [stoppedProcess_indicator_eq_stopIndicator]
+    refine isStable_iff_stopIndicator.2 fun Z hZ τ hτ ↦ ?_
     rw [variationProcess_stopIndicator]
     exact isStable_hasIntegrableSup _ hZ τ hτ
   -- the variation process of `A` has locally integrable supremum
@@ -406,20 +405,18 @@ theorem HasLocallyIntegrableSup.hasLocallyIntegrableVariation
         hZ.2.locally_hasIntegrableSup_variationProcess hZ.1.1 hZ.1.2)
       (locally_and_of_isStable isStable_stronglyAdapted_hasFiniteVariation ⟨hA, hA_fv⟩ hA_sup)
   have hV_sup : HasLocallyIntegrableSup (variationProcess A ⊥) 𝓕 P := by
-    obtain ⟨τ, hτ, h⟩ := h_loc
-    refine ⟨τ, hτ, fun n ↦ ?_⟩
+    obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 h_loc
+    refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
     have h' := h n
-    simp only [stoppedProcess_indicator_eq_stopIndicator] at h' ⊢
     rwa [variationProcess_stopIndicator] at h'
   -- so the variation process of `A` has locally integrable variation
   have hV_int := hV_sup.hasLocallyIntegrableVariation_of_monotone
     (hA_fv.stronglyAdapted_variationProcess hA)
     hA_fv.hasFiniteVariation_variationProcess.isRightContinuous hA_fv.monotone_variationProcess
     (by ext ω; simp)
-  obtain ⟨τ, hτ, h⟩ := hV_int
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hV_int
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   have h' := h n
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h' ⊢
   rw [← variationProcess_stopIndicator] at h'
   have hZ_fv := isStable_hasFiniteVariation A hA_fv (τ n) (hτ.isStoppingTime n)
   exact ⟨hZ_fv, (lintegral_mono fun ω ↦ eVariationOn_le_eVariationOn_variationProcess
@@ -520,10 +517,9 @@ lemma IsLocalMartingale.hasLocallyIntegrableSup (hM : IsLocalMartingale M 𝓕 P
   have h_norm : IsLocalSubmartingale (fun t ω ↦ ‖M t ω‖) 𝓕 P :=
     Locally.map (g := fun x : F ↦ ‖x‖) norm_zero
       (fun _ h ↦ ⟨h.1.submartingale_norm, fun ω ↦ (h.2 ω).norm⟩) hM
-  obtain ⟨τ, hτ, h⟩ := h_norm.hasLocallyIntegrableSup
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 h_norm.hasLocallyIntegrableSup
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   have h' := h n
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h' ⊢
   rw [stopIndicator_comp (g := fun x : F ↦ ‖x‖) norm_zero] at h'
   simpa [HasIntegrableSup, HasStronglyMeasurableSupProcess] using h'
 

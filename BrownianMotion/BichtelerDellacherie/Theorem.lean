@@ -6,7 +6,8 @@ Authors: Rémy Degenne
 module
 
 public import BrownianMotion.BichtelerDellacherie.Main
-public import BrownianMotion.HilbertSemimartingale.Control
+public import BrownianMotion.HilbertSemimartingale.Decomposition
+public import BrownianMotion.SemimartingaleIntegral.StoppedProcessBefore
 
 /-!
 # The Bichteler–Dellacherie theorem
@@ -18,7 +19,8 @@ are bounded in probability. For real processes, this is the classical statement,
 processes bounded by `1`.
 
 The proof follows Beiglböck and Siorpaes:
-* semimartingales are good integrators, for every bilinear map, by the existence of control
+* processes with a control process are good integrators, for every bilinear map
+  (`IsControlProcess.isGoodIntegrator`), hence so are semimartingales, by the existence of control
   processes (`IsSemimartingale.isGoodIntegrator`);
 * a good integrator stopped strictly before the first time its norm reaches `n` is a bounded good
   integrator (by the maximal inequality on grids, `measure_exists_le_norm_integral_le`);
@@ -30,6 +32,7 @@ The proof follows Beiglböck and Siorpaes:
 
 * `IsGoodIntegrator.isSemimartingale_eval`: an adapted càdlàg good integrator with values in a
   separable Hilbert space is a semimartingale.
+* `IsControlProcess.isGoodIntegrator`: a process with a control process is a good integrator.
 * `IsSemimartingale.isGoodIntegrator`: a semimartingale with values in a Hilbert space is a good
   integrator, for every bilinear map.
 * `isSemimartingale_iff_isGoodIntegrator_eval`: the Bichteler–Dellacherie theorem, for processes
@@ -184,8 +187,7 @@ theorem isSemimartingale_of_forall_exists_isStoppingTime [𝓕.IsComplete P]
     exact (WithTop.coe_le_coe.2 hik).trans_lt hk'
   refine isSemimartingale_of_locally hX hX_cadlag
     (isStable_isSemimartingale.locally_of_isPreLocalizingSequence' h_pre fun n ↦ ?_)
-  rw [stoppedProcess_indicator_eq_stopIndicator,
-    ← stoppedProcess_eq_stopIndicator_of_bot_eq_zero hX_bot]
+  rw [← stoppedProcess_eq_stopIndicator_of_bot_eq_zero hX_bot]
   exact hσX n
 
 
@@ -323,22 +325,30 @@ theorem IsGoodIntegrator.isSemimartingale_eval (hX : StronglyAdapted 𝓕 X)
 
 end Hilbert
 
-section Semimartingale
+section Control
 
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
-  [NormedAddCommGroup E] [NormedSpace ℝ E]
-  [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
-  [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
-  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
-  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ι → Ω → F}
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [SecondCountableTopology ι]
+  [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+  [NormedAddCommGroup G] [NormedSpace ℝ G]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ} {A : ι → Ω → ℝ}
 
-/-- **Semimartingales are good integrators**: by the existence of control processes, the elementary
-integrals of the simple processes bounded by `1`, before the first time at which the control process
-reaches `k`, are bounded in `L²` by `k`. -/
-theorem IsSemimartingale.isGoodIntegrator (hX : IsSemimartingale X 𝓕 P)
-    (B : E →L[ℝ] F →L[ℝ] G) : IsGoodIntegrator B X 𝓕 P := by
-  obtain ⟨A, hA⟩ := hX.exists_isControlProcess B
+/-- The integral of `1` against `dA` on `(⊥, t]` is finite, for `A` with monotone right-continuous
+paths. -/
+lemma lintegral_one_Ioc_ne_top (hA_mono : ∀ ω, Monotone (A · ω))
+    (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (ω : Ω) (t : ι) :
+    ∫⁻ s in Set.Ioc ⊥ t, ‖(fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (A · ω)) ≠ ∞ := by
+  simp only [eNorm_one, one_pow, setLIntegral_one]
+  rw [stieltjesMeasureOfMono_Ioc (hA_mono ω) (hA_rc ω)]
+  exact ENNReal.ofReal_ne_top
+
+/-- **A process with a control process is a good integrator**: before the first time `σ_k` at
+which the control process reaches `k`, the elementary integrals of the simple processes bounded by
+`1` are bounded in `L²` by `k`, and `P(σ_k ≤ t) → 0`. -/
+theorem IsControlProcess.isGoodIntegrator [IsFiniteMeasure P] {B : E →L[ℝ] F →L[ℝ] G}
+    {X : ι → Ω → F} (hA : IsControlProcess B X A 𝓕 P) (hX : ∀ t, StronglyMeasurable (X t)) :
+    IsGoodIntegrator B X 𝓕 P := by
   intro t ε hε
   set σ : ℕ → Ω → WithTop ι := fun k ↦ controlTime A (fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) k
   have h1 := lintegral_one_Ioc_ne_top hA.monotone hA.isRightContinuous
@@ -376,28 +386,34 @@ theorem IsSemimartingale.isGoodIntegrator (hX : IsSemimartingale X 𝓕 P)
     rw [mul_comm]
     exact (ENNReal.div_le_iff_le_mul (Or.inl hε2.ne') (Or.inr hC2_ne)).1 (hN.le.trans hNC)
   refine ⟨C, fun V hV ↦ ?_⟩
-  -- the supremum of the squared integral before `σ k`
-  set F : Ω → ℝ≥0∞ := fun ω ↦ ⨆ (s : ι) (_ : (s : WithTop ι) < σ k ω), ‖(V ●[B] X) s ω‖ₑ ^ 2
-  have hF_meas : Measurable F := by
-    refine measurable_iSup_lt (fun ω a ↦ ?_) (fun s ↦ ?_) (hσ k)
-    · exact (((ENNReal.continuous_pow 2).comp continuous_eNorm).continuousAt
-        ).comp_continuousWithinAt
-        (SimpleProcess.isRightContinuous_integral hX.isRightContinuous V ω a)
-    · exact (SimpleProcess.stronglyMeasurable_integral V
-        hX.stronglyMeasurable s).eNorm.pow_const 2
+  -- the squared integral at time `t`, on the event `t < σ k`
+  set S : Set Ω := {ω | (t : WithTop ι) < σ k ω}
+  set F : Ω → ℝ≥0∞ := S.indicator fun ω ↦ ‖(V ●[B] X) t ω‖ₑ ^ 2
+  have hS : MeasurableSet S := by
+    have h := (hσ k t).compl
+    simp only [Set.compl_ofPred, not_le] at h
+    exact 𝓕.le t _ h
+  have hF_meas : Measurable F :=
+    ((V.stronglyMeasurable_integral hX t).eNorm.pow_const 2).indicator hS
   have hF_int : ∫⁻ ω, F ω ∂P ≤ M := by
-    refine (hA.lintegral_iSup_le V (hσ k)).trans (le_trans (controlNormSq_mono_process
-      (W := fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) fun s ω ↦ ?_) controlNormSq_controlTime_le)
-    rw [eNorm_one, ← ofReal_norm, ← ENNReal.ofReal_one]
-    exact ENNReal.ofReal_le_ofReal (hV s ω)
+    refine le_trans (lintegral_mono fun ω ↦ ?_) ((hA.lintegral_iSup_le V (hσ k)).trans
+      (le_trans (controlNormSq_mono_process (W := fun (_ : ι) (_ : Ω) ↦ (1 : ℝ)) fun s ω ↦ ?_)
+      controlNormSq_controlTime_le))
+    · by_cases h : (t : WithTop ι) < σ k ω
+      · simp only [F, Set.indicator_of_mem (show ω ∈ S from h)]
+        exact le_iSup₂ (f := fun (s : ι) (_ : (s : WithTop ι) < σ k ω) ↦
+          ‖(V ●[B] X) s ω‖ₑ ^ 2) t h
+      · simp only [F, Set.indicator_of_notMem (show ω ∉ S from h)]
+        exact zero_le
+    · rw [eNorm_one, ← ofReal_norm, ← ENNReal.ofReal_one]
+      exact ENNReal.ofReal_le_ofReal (hV s ω)
   have h_sub : {ω | C ≤ ‖(V ●[B] X) t ω‖} ⊆ {ω | σ k ω ≤ t} ∪ {ω | ENNReal.ofReal C ^ 2 ≤ F ω} := by
     intro ω (hω : C ≤ ‖(V ●[B] X) t ω‖)
     by_cases h : σ k ω ≤ t
     · exact Or.inl h
     · right
       change ENNReal.ofReal C ^ 2 ≤ F ω
-      refine le_trans ?_ (le_iSup₂ (f := fun (s : ι) (_ : (s : WithTop ι) < σ k ω) ↦
-        ‖(V ●[B] X) s ω‖ₑ ^ 2) t (not_le.1 h))
+      simp only [F, Set.indicator_of_mem (show ω ∈ S from not_le.1 h)]
       gcongr
       rw [← ofReal_norm]
       exact ENNReal.ofReal_le_ofReal hω
@@ -410,6 +426,24 @@ theorem IsSemimartingale.isGoodIntegrator (hX : IsSemimartingale X 𝓕 P)
         exact ENNReal.div_le_of_le_mul (hF_int.trans hC)
     _ = ε := ENNReal.add_halves ε
 
+end Control
+
+section Semimartingale
+
+variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
+  [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
+  [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P]
+  {𝓕 : Filtration ι mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X : ι → Ω → F}
+
+/-- **Semimartingales are good integrators**, for every bilinear map: a semimartingale has a
+control process (`IsSemimartingale.exists_isControlProcess`), hence is a good integrator
+(`IsControlProcess.isGoodIntegrator`). -/
+theorem IsSemimartingale.isGoodIntegrator (hX : IsSemimartingale X 𝓕 P)
+    (B : E →L[ℝ] F →L[ℝ] G) : IsGoodIntegrator B X 𝓕 P :=
+  (hX.exists_isControlProcess B).choose_spec.isGoodIntegrator hX.stronglyMeasurable
 
 end Semimartingale
 

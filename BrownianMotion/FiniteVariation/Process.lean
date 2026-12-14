@@ -5,6 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
+public import BrownianMotion.Auxiliary.StieltjesMeasure
 public import BrownianMotion.FiniteVariation.StieltjesIntegral
 public import BrownianMotion.StochasticIntegral.Locally
 public import BrownianMotion.StochasticIntegral.VariationProcess
@@ -39,6 +40,13 @@ We define the classes of processes with finite variation used in the theory of s
   `ProbabilityTheory.HasFiniteVariation.stronglyAdapted_variationProcess`: the variation process of
   a process with finite variation is right-continuous, monotone and adapted
   (Métivier, 23.2).
+* `ProbabilityTheory.HasFiniteVariation.variation_stieltjesMeasureIic_eq`: the variation of the
+  Stieltjes measure of a path of `X` on `Iic t` is the Stieltjes measure of the path of the
+  variation process, restricted to `Iic t`.
+* `ProbabilityTheory.HasIntegrableVariation.hasIntegrableVariation_of_le_variationProcess`: a
+  process with monotone paths vanishing at `⊥` and bounded by the variation process of a process of
+  `𝒜` is in `𝒜`. In particular the variation process of a process of `𝒜` (or `𝒜_loc`) is in `𝒜`
+  (or `𝒜_loc`).
 
 ## References
 
@@ -230,8 +238,7 @@ lemma stopIndicator_path_cases [Zero E] (τ : Ω → WithTop ι) (X : ι → Ω 
 /-- The class of processes with finite variation is stable under stopping. -/
 lemma isStable_hasFiniteVariation [NormedAddCommGroup E] :
     IsStable 𝓕 (HasFiniteVariation (E := E) (Ω := Ω) (ι := ι)) := by
-  intro X hX τ _
-  rw [stoppedProcess_indicator_eq_stopIndicator]
+  refine isStable_iff_stopIndicator.2 fun X hX τ _ ↦ ?_
   constructor
   · intro ω
     rcases stopIndicator_path_cases τ X ω with h | h | ⟨a, h⟩ <;> rw [h]
@@ -259,11 +266,9 @@ lemma eVariationOn_stopIndicator_le [NormedAddCommGroup E] (τ : Ω → WithTop 
 
 /-- The class of processes with integrable variation is stable under stopping. -/
 lemma isStable_hasIntegrableVariation [NormedAddCommGroup E] :
-    IsStable 𝓕 (HasIntegrableVariation (E := E) (Ω := Ω) (ι := ι) · P) := by
-  intro X hX τ hτ
-  refine ⟨isStable_hasFiniteVariation X hX.1 τ hτ, lt_of_le_of_lt ?_ hX.2⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator]
-  exact lintegral_mono fun ω ↦ eVariationOn_stopIndicator_le τ X ω univ
+    IsStable 𝓕 (HasIntegrableVariation (E := E) (Ω := Ω) (ι := ι) · P) :=
+  isStable_iff_stopIndicator.2 fun X hX τ hτ ↦ ⟨isStable_hasFiniteVariation X hX.1 τ hτ,
+    (lintegral_mono fun ω ↦ eVariationOn_stopIndicator_le τ X ω univ).trans_lt hX.2⟩
 
 /-- The class `𝒱` of adapted processes with finite variation is stable under stopping. -/
 lemma isStable_stronglyAdapted_hasFiniteVariation [NormedAddCommGroup E]
@@ -348,9 +353,9 @@ locally integrable variation. -/
 lemma HasLocallyIntegrableVariation.continuousLinearMap_comp [OrderBot ι] [OrderTopology ι]
     {𝓕 : Filtration ι mΩ} (hX : HasLocallyIntegrableVariation X 𝓕 P) (L : E →L[ℝ] F) :
     HasLocallyIntegrableVariation (fun t ω ↦ L (X t ω)) 𝓕 P := by
-  refine ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_comp (map_zero L)]
-  exact (hX.stoppedProcess_localSeq n).continuousLinearMap_comp L
+  refine locally_iff_stopIndicator.2 ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  rw [stopIndicator_comp (map_zero L)]
+  exact (hX.stopIndicator_localSeq n).continuousLinearMap_comp L
 
 end ContinuousLinearMap
 
@@ -388,6 +393,60 @@ lemma variationProcess_bot_eq_toReal_eVariationOn_Iic [PseudoEMetricSpace E] (t 
     variationProcess X ⊥ t ω = (eVariationOn (X · ω) (Iic t)).toReal := by
   rw [variationProcess_eq_toReal_eVariationOn_Icc X bot_le, Icc_bot]
 
+omit [TopologicalSpace ι] [OrderTopology ι] in
+/-- The variation process at time `t` is at most the total variation of the path. -/
+lemma ofReal_variationProcess_le_eVariationOn [PseudoEMetricSpace E] (t : ι) (ω : Ω) :
+    ENNReal.ofReal (variationProcess X ⊥ t ω) ≤ eVariationOn (X · ω) univ := by
+  rw [variationProcess_eq_toReal_eVariationOn_Icc _ bot_le]
+  exact ENNReal.ofReal_toReal_le.trans (eVariationOn.mono _ (subset_univ _))
+
+omit [TopologicalSpace ι] [OrderTopology ι] in
+/-- A monotone real path vanishing at `⊥` has total variation at most its supremum. -/
+lemma eVariationOn_univ_le_iSup_enorm_of_monotone {f : ι → ℝ} (hf : Monotone f) (hf0 : f ⊥ = 0) :
+    eVariationOn f univ ≤ ⨆ t, ‖f t‖ₑ := by
+  rw [eVariationOn.eq_biSup_inter_Icc]
+  refine iSup₂_le fun p _ ↦ ?_
+  rw [(hf.monotoneOn univ).eVariationOn_eq (mem_univ _) (mem_univ _)]
+  have h1 := hf (bot_le (a := p.1))
+  have h2 := hf (bot_le (a := p.2))
+  rw [hf0] at h1 h2
+  refine le_iSup_of_le p.2 ?_
+  rw [Real.eNorm_of_nonneg h2]
+  exact ENNReal.ofReal_le_ofReal (by linarith)
+
+omit [OrderTopology ι] in
+/-- A process with monotone right-continuous paths, vanishing at `⊥` and bounded by the variation
+process of a process with integrable variation, has integrable variation. -/
+lemma HasIntegrableVariation.hasIntegrableVariation_of_le_variationProcess [PseudoEMetricSpace E]
+    {A : ι → Ω → E} {B : ι → Ω → ℝ} (hA : HasIntegrableVariation A P)
+    (hB_rc : ∀ ω, IsRightContinuous (B · ω)) (hB_mono : ∀ ω, Monotone (B · ω)) (hB_bot : B ⊥ = 0)
+    (hBA : ∀ t ω, B t ω ≤ variationProcess A ⊥ t ω) :
+    HasIntegrableVariation B P := by
+  refine ⟨hasFiniteVariation_of_monotone hB_rc hB_mono, (lintegral_mono fun ω ↦ ?_).trans_lt hA.2⟩
+  refine (eVariationOn_univ_le_iSup_enorm_of_monotone (hB_mono ω) (congr_fun hB_bot ω)).trans
+    (iSup_le fun t ↦ ?_)
+  have h_nonneg : 0 ≤ B t ω := by simpa [congr_fun hB_bot ω] using hB_mono ω (bot_le (a := t))
+  rw [Real.eNorm_of_nonneg h_nonneg]
+  exact (ENNReal.ofReal_le_ofReal (hBA t ω)).trans (ofReal_variationProcess_le_eVariationOn t ω)
+
+/-- The variation process of a process with integrable variation has integrable variation. -/
+lemma HasIntegrableVariation.hasIntegrableVariation_variationProcess [PseudoEMetricSpace E]
+    {A : ι → Ω → E} (hA : HasIntegrableVariation A P) :
+    HasIntegrableVariation (variationProcess A ⊥) P :=
+  hA.hasIntegrableVariation_of_le_variationProcess
+    hA.1.hasFiniteVariation_variationProcess.isRightContinuous hA.1.monotone_variationProcess
+    (funext fun ω ↦ variationProcess_self A ⊥ ω) fun _ _ ↦ le_rfl
+
+/-- The variation process of a process with locally integrable variation has locally integrable
+variation. -/
+lemma HasLocallyIntegrableVariation.hasLocallyIntegrableVariation_variationProcess
+    [NormedAddCommGroup E] {A : ι → Ω → E} (hA : HasLocallyIntegrableVariation A 𝓕 P) :
+    HasLocallyIntegrableVariation (variationProcess A ⊥) 𝓕 P := by
+  obtain ⟨τ, hτ, h⟩ := locally_iff_stopIndicator.1 hA
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
+  rw [← variationProcess_stopIndicator]
+  exact (h n).hasIntegrableVariation_variationProcess
+
 variable [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   [NormedAddCommGroup E] [CompleteSpace E]
 
@@ -400,6 +459,30 @@ lemma HasFiniteVariation.variation_stieltjesMeasureIic_univ (hX : HasFiniteVaria
   rw [_root_.variation_stieltjesMeasureIic_univ (hX.locallyBoundedVariationOn ω)
     (hX.isRightContinuous ω), variationProcess_bot_eq_toReal_eVariationOn_Iic,
     ENNReal.ofReal_toReal (hX.boundedVariationOn_Iic ω t)]
+
+/-- The variation of the Stieltjes measure of a path of a process `X` with finite variation on
+`Iic t` is the Stieltjes measure of the path of the variation process `|X|`, restricted to
+`Iic t`. -/
+lemma HasFiniteVariation.variation_stieltjesMeasureIic_eq (hX : HasFiniteVariation X) (ω : Ω)
+    (t : ι) :
+    (stieltjesMeasureIic (X · ω) t).variation =
+      (stieltjesMeasureOfMono (variationProcess X ⊥ · ω)).restrict (Iic t) := by
+  have hf := hX.locallyBoundedVariationOn ω
+  have hf_rc := hX.isRightContinuous ω
+  have hV_mono := hX.monotone_variationProcess ω
+  have hV_rc := hX.hasFiniteVariation_variationProcess.isRightContinuous ω
+  refine Measure.ext_of_Ioc_finite _ _ ?_ fun a b hab ↦ ?_
+  · rw [hX.variation_stieltjesMeasureIic_univ ω t, Measure.restrict_apply_univ,
+      stieltjesMeasureOfMono_Iic hV_mono hV_rc, variationProcess_self, sub_zero]
+  · rw [variation_stieltjesMeasureIic_Ioc hf hf_rc hab.le,
+      eVariationOn_Icc_eq_ofReal_variationProcess_sub hf ⊥ (min_le_min_right t hab.le),
+      Measure.restrict_apply measurableSet_Ioc, Ioc_inter_Iic,
+      stieltjesMeasureOfMono_Ioc hV_mono hV_rc]
+    rcases le_total a t with hat | hta
+    · rw [min_eq_left hat]
+    · rw [min_eq_right hta, min_eq_right (hta.trans hab.le), sub_self, ENNReal.ofReal_zero,
+        eq_comm, ENNReal.ofReal_eq_zero, sub_nonpos]
+      exact hV_mono hta
 
 end VariationProcess
 

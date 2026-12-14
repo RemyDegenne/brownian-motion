@@ -27,6 +27,10 @@ continuous martingale part of `∫ V dX` is `∫ V dXᶜ`.
   square-integrable martingale without jumps, vanishing at `⊥`, is its own continuous part.
 * `ProbabilityTheory.IsSemimartingale.semimartContinuousPart_eq_zero`: a semimartingale with
   `[Y] = ∑ ‖ΔY‖²` has no continuous martingale part.
+* `ProbabilityTheory.IsSemimartingale.semimartContinuousPart_sub_semimartContinuousPart_eq_zero`:
+  `(X - Xᶜ)ᶜ = 0`.
+* `ProbabilityTheory.IsSemimartingale.semimartContinuousPart_eq_of_ae_eq_add`: if `Y = C + R` with
+  `Cᶜ = C` and `Rᶜ = 0`, then `Yᶜ = C`.
 
 ## Implementation notes
 
@@ -57,8 +61,7 @@ theorem IsLocallySquareIntegrable.ae_eq_zero_of_predQuadVariation
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_cadlag : ∀ ω, IsCadlag (M · ω))
     (hM_bot : ∀ᵐ ω ∂P, M ⊥ ω = 0) (h : ∀ t, ∀ᵐ ω ∂P, predQuadVariation M P 𝓕 t ω = 0) :
     ∀ᵐ ω ∂P, ∀ t, M t ω = 0 := by
-  obtain ⟨τ, hτ, hτM⟩ := id hM
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτM
+  obtain ⟨τ, hτ, hτM⟩ := locally_iff_stopIndicator.1 hM
   -- the stopped processes vanish at each time
   have h_n (n : ℕ) (t : ι) : ∀ᵐ ω ∂P, stopIndicator (τ n) M t ω = 0 := by
     have hX := hτM n
@@ -206,6 +209,45 @@ theorem IsSemimartingale.semimartContinuousPart_eq_zero (hY : IsSemimartingale Y
   filter_upwards [hY.ae_semimartQuadVariation_eq, h t] with ω h₁ h₂
   linarith [h₁ t]
 
+/-- **The continuous martingale part is a semimartingale**, being a local martingale. -/
+theorem IsSemimartingale.isSemimartingale_semimartContinuousPart (hX : IsSemimartingale X 𝓕 P) :
+    IsSemimartingale (semimartContinuousPart X 𝓕 P) 𝓕 P := by
+  obtain ⟨hc, hc_ad, hc_cadlag, -, -⟩ := hX.isLocallySquareIntegrable_semimartContinuousPart
+  exact IsLocalMartingale.isSemimartingale (hc.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hc_ad
+    hc_cadlag
+
+/-- **A semimartingale minus its continuous martingale part has no continuous martingale part**:
+`(X - Xᶜ)ᶜ = 0` up to indistinguishability. The process `Xᶜ` is its own continuous part, and the
+continuous part is additive. -/
+theorem IsSemimartingale.semimartContinuousPart_sub_semimartContinuousPart_eq_zero
+    (hX : IsSemimartingale X 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart (X - semimartContinuousPart X 𝓕 P) 𝓕 P t ω = 0 := by
+  obtain ⟨hc, hc_ad, hc_cadlag, hc_jump, hc_bot⟩ :=
+    hX.isLocallySquareIntegrable_semimartContinuousPart
+  have hcc := hc.semimartContinuousPart_of_jump_eq_zero hc_ad hc_cadlag hc_jump
+    (by filter_upwards [hc_bot] with ω hω using hω)
+  have hXcs := hX.isSemimartingale_semimartContinuousPart
+  -- an opaque name for `Xᶜ`
+  obtain ⟨Xc, hXc_def⟩ : ∃ Xc, Xc = semimartContinuousPart X 𝓕 P := ⟨_, rfl⟩
+  rw [← hXc_def] at hcc hXcs ⊢
+  have h_add := (hX.sub hXcs).semimartContinuousPart_add hXcs
+  rw [sub_add_cancel, ← hXc_def] at h_add
+  filter_upwards [h_add, hcc] with ω h₁ h₂ t
+  have := h₁ t
+  rw [Pi.add_apply, Pi.add_apply, h₂ t] at this
+  linear_combination (norm := abel_nf) -this
+
+/-- **The continuous martingale part of a sum**: if `Y` is indistinguishable from `C + R`, where `C`
+is its own continuous martingale part and `R` has none, then `Yᶜ = C` up to indistinguishability. -/
+theorem IsSemimartingale.semimartContinuousPart_eq_of_ae_eq_add (hY : IsSemimartingale Y 𝓕 P)
+    {C R : ι → Ω → F} (hC : IsSemimartingale C 𝓕 P) (hR : IsSemimartingale R 𝓕 P)
+    (hYCR : ∀ᵐ ω ∂P, ∀ t, Y t ω = C t ω + R t ω) (hCc : semimartContinuousPart C 𝓕 P ≡ᵐ[P] C)
+    (hRc : ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart R 𝓕 P t ω = 0) :
+    ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart Y 𝓕 P t ω = C t ω := by
+  filter_upwards [hY.semimartContinuousPart_congr (Z := C + R) hYCR,
+    hC.semimartContinuousPart_add hR, hCc, hRc] with ω e₁ e₂ e₃ e₄ t
+  rw [e₁ t, e₂ t, Pi.add_apply, Pi.add_apply, e₃ t, e₄ t, add_zero]
+
 /-- **The continuous martingale part of a stochastic integral**: for a real process `V ∈ L(X)`,
 `V ∈ L(Xᶜ)` and `(∫ V dX)ᶜ = ∫ V dXᶜ` up to indistinguishability. The integral `∫ V dXᶜ` is a
 locally square-integrable martingale without jumps, since `∫ V² d⟨Xᶜ⟩ ≤ ∫ V² d[X] < ∞`, hence its
@@ -216,16 +258,14 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral (hX : IsSem
     IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V (semimartContinuousPart X 𝓕 P) 𝓕 P ∧
       ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart (V ●[𝓕, P] X) 𝓕 P t ω
         = (V ●[𝓕, P] semimartContinuousPart X 𝓕 P) t ω := by
-  obtain ⟨hc, hc_ad, hc_cadlag, hc_jump, hc_bot⟩ :=
+  obtain ⟨hc, hc_ad, hc_cadlag, hc_jump, -⟩ :=
     hX.isLocallySquareIntegrable_semimartContinuousPart
-  have hcc := hc.semimartContinuousPart_of_jump_eq_zero hc_ad hc_cadlag hc_jump
-    (by filter_upwards [hc_bot] with ω hω using hω)
+  have hXcs := hX.isSemimartingale_semimartContinuousPart
+  have hZc := hX.semimartContinuousPart_sub_semimartContinuousPart_eq_zero
   have hq := hX.ae_semimartQuadVariation_eq
   -- an opaque name for `Xᶜ`
   obtain ⟨Xc, hXc_def⟩ : ∃ Xc, Xc = semimartContinuousPart X 𝓕 P := ⟨_, rfl⟩
-  rw [← hXc_def] at hc hc_ad hc_cadlag hc_jump hc_bot hcc hq ⊢
-  have hXcs : IsSemimartingale Xc 𝓕 P :=
-    IsLocalMartingale.isSemimartingale (hc.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hc_ad hc_cadlag
+  rw [← hXc_def] at hc hc_ad hc_cadlag hc_jump hXcs hZc hq ⊢
   have hV_pred := hV.isStronglyPredictable
   -- `∫ V² d⟨Xᶜ⟩ ≤ ∫ V² d[X] < ∞`
   obtain ⟨u, -, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
@@ -270,20 +310,15 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral (hX : IsSem
     rw [h₁ t, h₂ t, map_zero]
   have hCc := hC_loc.semimartContinuousPart_of_jump_eq_zero hCs₀.stronglyAdapted hCs₀.isCadlag
     hC_jump (ae_of_all _ fun ω ↦ by rw [hC_def, semimartIntegral_bot, Pi.zero_apply])
-  -- `Z = X - Xᶜ` has no continuous part
-  have hZs : IsSemimartingale (X + (-1 : ℝ) • Xc) 𝓕 P := hX.add (hXcs.const_smul (-1))
-  obtain ⟨Z, hZ_def⟩ : ∃ Z, Z = X + (-1 : ℝ) • Xc := ⟨_, rfl⟩
-  rw [← hZ_def] at hZs
-  have hXZ : X = Z + Xc := by
-    ext t ω
-    simp [hZ_def]
-  have hZc : ∀ᵐ ω ∂P, ∀ t, semimartContinuousPart Z 𝓕 P t ω = 0 := by
-    have h_add := hZs.semimartContinuousPart_add hXcs
-    rw [← hXZ, ← hXc_def] at h_add
-    filter_upwards [h_add, hcc] with ω h₁ h₂ t
-    have := h₁ t
-    rw [Pi.add_apply, Pi.add_apply, h₂ t] at this
-    linear_combination (norm := abel_nf) -this
+  -- `Z = X - Xᶜ` has no continuous part, and `V ∈ L(Z)`
+  have hZs : IsSemimartingale (X - Xc) 𝓕 P := hX.sub hXcs
+  obtain ⟨hVZ, hVZ_eq⟩ := hV.add_right hX (hXcs.const_smul (-1)) (hVcI.smul_right hXcs (-1)).1
+  have hVZ_smul := (hVcI.smul_right hXcs (-1)).2
+  have hXZ : X + (-1 : ℝ) • Xc = X - Xc := by rw [neg_one_smul, sub_eq_add_neg]
+  rw [hXZ] at hVZ hVZ_eq
+  obtain ⟨Z, hZ_def⟩ : ∃ Z, Z = X - Xc := ⟨_, rfl⟩
+  rw [← hZ_def] at hZs hZc hVZ hVZ_eq
+  rw [← hC_def] at hVZ_smul
   -- `[Z] = ∑ ‖ΔZ‖²`
   have hZq : ∀ᵐ ω ∂P, ∀ t, semimartQuadVariation Z 𝓕 P t ω = (jumpSqSum Z t ω).toReal := by
     obtain ⟨hZc_loc, -, hZc_cadlag, -, -⟩ := hZs.isLocallySquareIntegrable_semimartContinuousPart
@@ -293,10 +328,6 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral (hX : IsSem
       ae_predQuadVariation_zero (E := F) (P := P) (𝓕 := 𝓕)] with ω h₁ h₂ h₃ t
     rw [h₁ t, h₂ t, h₃ t, zero_add]
   -- `R = ∫ V dZ` has no continuous part
-  obtain ⟨hVZ, hVZ_eq⟩ := hV.add_right hX (hXcs.const_smul (-1)) (hVcI.smul_right hXcs (-1)).1
-  have hVZ_smul := (hVcI.smul_right hXcs (-1)).2
-  rw [← hZ_def] at hVZ hVZ_eq
-  rw [← hC_def] at hVZ_smul
   have hRs₀ : IsSemimartingale (V ●[𝓕, P] Z) 𝓕 P := isSemimartingale_semimartIntegral
   have hR_jump₀ := hVZ.ae_jump_semimartIntegral hZs
   have hRq₀ (t : ι) := hZs.ae_ofReal_semimartQuadVariation_semimartIntegral hVZ t
@@ -320,13 +351,10 @@ theorem IsSemimartIntegrable.semimartContinuousPart_semimartIntegral (hX : IsSem
     rw [← h₁, ENNReal.toReal_ofReal (h₅ t)]
   have hRc := hRs₀.semimartContinuousPart_eq_zero hRq
   -- `∫ V dX = ∫ V dXᶜ + R`
-  have hVXs : IsSemimartingale (V ●[𝓕, P] X) 𝓕 P := isSemimartingale_semimartIntegral
-  have hVX : ∀ᵐ ω ∂P, ∀ t, (V ●[𝓕, P] X) t ω = (C + R) t ω := by
-    filter_upwards [hVZ_eq, hVZ_smul] with ω e₁ e₂ t
-    rw [Pi.add_apply, Pi.add_apply, e₁ t, e₂ t]
-    simp
-  filter_upwards [hVXs.semimartContinuousPart_congr hVX, hCs₀.semimartContinuousPart_add hRs₀, hCc,
-    hRc] with ω e₁ e₂ e₃ e₄ t
-  rw [e₁ t, e₂ t, Pi.add_apply, Pi.add_apply, e₃ t, e₄ t, add_zero]
+  refine isSemimartingale_semimartIntegral.semimartContinuousPart_eq_of_ae_eq_add hCs₀ hRs₀ ?_ hCc
+    hRc
+  filter_upwards [hVZ_eq, hVZ_smul] with ω e₁ e₂ t
+  rw [e₁ t, e₂ t]
+  simp
 
 end ProbabilityTheory

@@ -439,9 +439,8 @@ lemma IsLocallySquareIntegrable.congr_of_ae [NormedSpace ℝ G] {X Y : ι → Ω
     (hX : IsLocallySquareIntegrable X 𝓕 P) (hY : StronglyAdapted 𝓕 Y)
     (hY_cadlag : ∀ ω, IsCadlag (Y · ω)) (hXY : ∀ᵐ ω ∂P, ∀ t, X t ω = Y t ω) :
     IsLocallySquareIntegrable Y 𝓕 P := by
-  obtain ⟨τ, hτ, hτX⟩ := hX
-  refine ⟨τ, hτ, fun n ↦ ?_⟩
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hτX ⊢
+  obtain ⟨τ, hτ, hτX⟩ := locally_iff_stopIndicator.1 hX
+  refine locally_iff_stopIndicator.2 ⟨τ, hτ, fun n ↦ ?_⟩
   exact (hτX n).congr (stronglyAdapted_stopIndicator hY
     (fun ω ↦ (hY_cadlag ω).isRightContinuous) (hτ.isStoppingTime n))
     (isCadlag_stopIndicator hY_cadlag (hτ.isStoppingTime n))
@@ -450,7 +449,9 @@ lemma IsLocallySquareIntegrable.congr_of_ae [NormedSpace ℝ G] {X Y : ι → Ω
 /-- **The stochastic integral of a locally bounded integrand against a locally square-integrable
 martingale** (Métivier, 24.4 (4°)): for an adapted locally square-integrable martingale `M` with
 càdlàg paths and an adapted process `Y` with càdlàg paths, `∫ B (Y₋, dM)` is indistinguishable from
-an adapted locally square-integrable martingale with càdlàg paths. -/
+an adapted locally square-integrable martingale with càdlàg paths. This is a special case of
+`IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_of_ae`, since `Y₋` is
+locally bounded. -/
 theorem IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_leftLimProcess
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_adapted : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) {Y : ι → Ω → E} (hY : StronglyAdapted 𝓕 Y)
@@ -458,28 +459,13 @@ theorem IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral
     ∃ Z : ι → Ω → G, IsLocallySquareIntegrable Z 𝓕 P ∧ StronglyAdapted 𝓕 Z ∧
       (∀ ω, IsCadlag (Z · ω)) ∧
       ∀ᵐ ω ∂P, ∀ t, Z t ω = stochIntegral B (leftLimProcess Y) M 𝓕 P t ω := by
-  have hMs : IsSemimartingale M 𝓕 P := IsLocalMartingale.isSemimartingale
-    (hM.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hM_adapted hM_cadlag
-  have hV := hMs.isStochIntegrable_leftLimProcess hY hY_cadlag B
-  -- an adapted càdlàg version of the integral
-  obtain ⟨Z, hZ, hZ_cadlag, hZI⟩ := exists_stronglyAdapted_isCadlag_ae_eq
-    (stronglyAdapted_stochIntegral (B := B) (V := leftLimProcess Y) (P := P) hM_adapted)
-    (hMs.ae_isCadlag_stochIntegral hV)
-  refine ⟨Z, ?_, hZ, hZ_cadlag, hZI⟩
-  -- localization along `τ_n = inf {t | ‖Y_t‖ ≥ n}`
-  have hτ := isLocalizingSequence_leastGE 𝓕 (fun t ↦ (hY t).norm)
-    (fun ω ↦ (hY_cadlag ω).continuous_comp continuous_norm) (P := P)
-  refine isStable_isSquareIntegrable.locally_locally_iff'.1 ⟨_, hτ, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator]
-  obtain ⟨W, hW_pred, hW_le, hW⟩ :=
-    hMs.exists_stochIntegral_eq_stopIndicator_leftLimProcess hY hY_cadlag B hZI n
-  obtain ⟨Ψ, hΨ, -, -, -, hΨW⟩ :=
-    hM.exists_isLocallySquareIntegrable_stochIntegral hM_adapted hM_cadlag (B := B) hW_pred hW_le
-  refine hΨ.congr_of_ae (stronglyAdapted_stopIndicator hZ
-    (fun ω ↦ (hZ_cadlag ω).isRightContinuous) (hτ.isStoppingTime n))
-    (isCadlag_stopIndicator hZ_cadlag (hτ.isStoppingTime n)) ?_
-  filter_upwards [hW, hΨW] with ω hWω hΨω t
-  rw [hΨω t, hWω t]
+  have hV := hY.isStronglyPredictable_leftLimProcess_of_isCadlag hY_cadlag
+  obtain ⟨Φ, -, hΦ_bdd, -, hΦ_le⟩ := exists_isStronglyPredictable_norm_comp_leftStep_le hY hY_cadlag
+  obtain ⟨Z, hZ, hZ_ad, hZ_cadlag, -, hZI⟩ :=
+    hM.exists_isLocallySquareIntegrable_stochIntegral_of_ae hM_adapted hM_cadlag (B := B) hV
+      (ae_of_all _ fun ω t ↦ (IsControlIntegrable.of_bddAbove (A := ⟨M; P, 𝓕⟩ₘ) hV
+        (bddAbove_image_norm_of_le hΦ_bdd hΦ_le)).lintegral_ne_top ω t)
+  exact ⟨Z, hZ, hZ_ad, hZ_cadlag, hZI⟩
 
 end MartingaleIntegral
 
@@ -602,9 +588,8 @@ theorem IsLocalContinuousPart.add (hY₁ : IsLocalContinuousPart M₁ Y₁ 𝓕 
     IsLocalContinuousPart (M₁ + M₂) (Y₁ + Y₂) 𝓕 P := by
   refine ⟨hY₁.stronglyAdapted.add hY₂.stronglyAdapted,
     fun ω ↦ (hY₁.isCadlag ω).add (hY₂.isCadlag ω), fun σ hσ hσM ↦ ?_⟩
-  obtain ⟨τ₁, hτ₁, h₁⟩ := hM₁.sub_bot hM₁_adapted
-  obtain ⟨τ₂, hτ₂, h₂⟩ := hM₂.sub_bot hM₂_adapted
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at h₁ h₂
+  obtain ⟨τ₁, hτ₁, h₁⟩ := locally_iff_stopIndicator.1 (hM₁.sub_bot hM₁_adapted)
+  obtain ⟨τ₂, hτ₂, h₂⟩ := locally_iff_stopIndicator.1 (hM₂.sub_bot hM₂_adapted)
   have hτ := hτ₁.min hτ₂
   have hM₀ : (M₁ + M₂) - (fun _ ↦ (M₁ + M₂) ⊥)
       = (M₁ - fun _ ↦ M₁ ⊥) + (M₂ - fun _ ↦ M₂ ⊥) := by
@@ -614,18 +599,14 @@ theorem IsLocalContinuousPart.add (hY₁ : IsLocalContinuousPart M₁ Y₁ 𝓕 
   refine indistinguishable_of_stopIndicator hτ.tendsto_top fun n ↦ ?_
   set ρ : Ω → WithTop ι := min τ₁ τ₂ n ⊓ σ
   have hρ : IsStoppingTime 𝓕 ρ := (hτ.isStoppingTime n).min hσ
-  have hρ_le₁ : ρ ⊓ τ₁ n = ρ := funext fun ω ↦ inf_eq_left.2
-    ((inf_le_left (a := min τ₁ τ₂ n ω)).trans (min_le_left _ _))
-  have hρ_le₂ : ρ ⊓ τ₂ n = ρ := funext fun ω ↦ inf_eq_left.2
-    ((inf_le_left (a := min τ₁ τ₂ n ω)).trans (min_le_right _ _))
   have hρσ : ρ ⊓ σ = ρ := by simp only [ρ, inf_assoc, inf_idem]
   -- the stopped processes are square integrable
-  have hρ₁ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ (M₁ - fun _ ↦ M₁ ⊥)) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (h₁ n) ρ hρ
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ_le₁] at this
-  have hρ₂ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ (M₂ - fun _ ↦ M₂ ⊥)) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (h₂ n) ρ hρ
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hρ_le₂] at this
+  have hρ₁ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ (M₁ - fun _ ↦ M₁ ⊥)) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (h₁ n) hρ
+      fun ω ↦ (inf_le_left (a := min τ₁ τ₂ n ω)).trans (min_le_left _ _)
+  have hρ₂ : IsSquareIntegrable (MeasureTheory.stopIndicator ρ (M₂ - fun _ ↦ M₂ ⊥)) 𝓕 P :=
+    isStable_isSquareIntegrable.stopIndicator_of_le (h₂ n) hρ
+      fun ω ↦ (inf_le_left (a := min τ₁ τ₂ n ω)).trans (min_le_right _ _)
   -- the continuous parts commute with stopping
   have h_key := stopIndicator_continuousPart hσM.isAESquareIntegrable
     (stopIndicator_sub_bot_bot σ (M₁ + M₂)) hρ
@@ -679,9 +660,8 @@ a continuous martingale part of a process `M` of finite variation. -/
 theorem HasFiniteVariation.isLocalContinuousPart_zero (hM_fv : HasFiniteVariation M) :
     IsLocalContinuousPart M 0 𝓕 P := by
   refine ⟨fun _ ↦ stronglyMeasurable_const, fun _ ↦ IsCadlag.const, fun τ hτ hK ↦ ?_⟩
-  have hK_fv : HasFiniteVariation (stopIndicator τ (M - fun _ ↦ M ⊥)) := by
-    have := isStable_hasFiniteVariation _ hM_fv.sub_bot τ hτ
-    rwa [stoppedProcess_indicator_eq_stopIndicator] at this
+  have hK_fv : HasFiniteVariation (stopIndicator τ (M - fun _ ↦ M ⊥)) :=
+    isStable_hasFiniteVariation _ hM_fv.sub_bot τ hτ
   have hK_pd := hK.isPurelyDiscontinuous_of_hasFiniteVariation hK_fv
     (ae_of_all _ fun ω ↦ by rw [stopIndicator_sub_bot_bot]; rfl)
   have h0 : IsAESquareIntegrable (0 : ι → Ω → F) 𝓕 P := by

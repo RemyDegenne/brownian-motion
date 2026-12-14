@@ -28,6 +28,8 @@ contains the points isolated from the right, which are exactly the predecessors.
 
 ## Main statements
 
+* `tendsto_leftStep_denseFinset`: the values of a function with left limits at the left steps
+  `leftStep (denseFinset ι n) t` converge to its left value `f t - Δ f t`.
 * `StronglyAdapted.isStronglyPredictable_leftLimProcess`: the left-limit process of an adapted
   process whose paths have left limits is predictable.
 
@@ -87,50 +89,57 @@ lemma tendsto_leftLimProcess_of_not_covBy (ht : t ≠ ⊥) (h : ∀ s, ¬ s ⋖ 
 
 variable [SecondCountableTopology ι] {𝓕 : Filtration ι mΩ}
 
-/-- The left-limit process of an adapted process whose paths have left limits is predictable.
-
-The proof approximates `X₋ t` by `X (leftStep Dₙ t)` for finite sets `Dₙ` increasing to a
-countable dense set containing the points isolated from the right: at a time that covers some `s`,
-`s` is isolated from the right, so `leftStep Dₙ t = s` for `n` large; at any other time
-`t ≠ ⊥`, `leftStep Dₙ t` increases to `t` strictly from the left. -/
-lemma _root_.MeasureTheory.StronglyAdapted.isStronglyPredictable_leftLimProcess
-    (hX : StronglyAdapted 𝓕 X) (hX_lim : ∀ ω t, ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) :
-    IsStronglyPredictable 𝓕 (leftLimProcess X) := by
-  set e := enumerateCountable (denseSet_countable ι) ⊥ with he
-  set D : ℕ → Finset ι := fun n ↦ (Finset.range n).image e with hD
-  have hD_mem {d : ι} (hd : d ∈ denseSet ι) : ∃ k, ∀ n, k < n → d ∈ D n := by
-    obtain ⟨k, hk⟩ := mem_range.mp (subset_range_enumerate (denseSet_countable ι) ⊥ hd)
-    exact ⟨k, fun n hn ↦ Finset.mem_image.2 ⟨k, Finset.mem_range.2 hn, hk⟩⟩
-  rw [IsStronglyPredictable]
-  refine stronglyMeasurable_of_tendsto atTop
-    (f := fun n (x : ι × Ω) ↦ X (leftStep (D n) x.1) x.2)
-    (fun n ↦ hX.isStronglyPredictable_comp_leftStep (D n)) ?_
-  rw [tendsto_pi_nhds]
-  rintro ⟨t, ω⟩
-  simp only [uncurry_apply_pair]
+/-- The values of a function `f` with a left limit at `t` at the left steps
+`leftStep (denseFinset ι n) t`, along the finite sets `denseFinset ι n` increasing to the countable
+dense set `denseSet ι`, converge to its left value `f t - Δ f t`: at a time `t` that covers some
+`s`, `s` is isolated from the right, so `leftStep (denseFinset ι n) t = s` for `n` large; at any
+other time `t ≠ ⊥`, the left steps increase to `t` strictly from the left. -/
+lemma tendsto_leftStep_denseFinset {f : ι → E}
+    (hf : ∃ l, Tendsto f (𝓝[<] t) (𝓝 l)) :
+    Tendsto (fun n ↦ f (leftStep (denseFinset ι n) t)) atTop (𝓝 (f t - Δ f t)) := by
   rcases eq_or_ne t ⊥ with rfl | ht
   · simp
   by_cases h_cov : ∃ s, s ⋖ t
-  · -- `t` covers `s`, which is isolated from the right: eventually `leftStep (D n) t = s`
-    obtain ⟨s, hs⟩ := h_cov
-    obtain ⟨k, hk⟩ := hD_mem (mem_denseSet_of_nhdsGT_eq_bot (nhdsGT_eq_bot_iff.2 (.inr ⟨t, hs⟩)))
-    rw [leftLimProcess_of_covBy hs]
+  · obtain ⟨s, hs⟩ := h_cov
+    rw [jump_of_covBy hs, sub_sub_cancel]
     refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_gt_atTop k] with n hn
-    rw [le_antisymm (hs.le_of_lt (leftStep_lt ht)) (le_leftStep (hk n hn) hs.lt)]
-  · -- otherwise `leftStep (D n) t` increases to `t` strictly from the left
-    simp only [not_exists] at h_cov
-    obtain ⟨l, hl⟩ := hX_lim ω t
-    rw [tendsto_leftLimProcess_of_not_covBy ht h_cov hl]
+    filter_upwards [eventually_mem_denseFinset
+      (mem_denseSet_of_nhdsGT_eq_bot (nhdsGT_eq_bot_iff.2 (.inr ⟨t, hs⟩)))] with n hn
+    rw [le_antisymm (hs.le_of_lt (leftStep_lt ht)) (le_leftStep hn hs.lt)]
+  · simp only [not_exists] at h_cov
+    obtain ⟨l, hl⟩ := hf
+    have : (𝓝[<] t).NeBot := by
+      rw [neBot_iff, ne_eq, nhdsLT_eq_bot_iff, not_or, not_exists]
+      exact ⟨fun h_bot ↦ ht h_bot.eq_bot, h_cov⟩
+    rw [jump_of_not_covBy h_cov, sub_sub_cancel, leftLim_eq_of_tendsto hl]
     refine hl.comp (tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall fun n ↦ leftStep_lt ht⟩)
     refine tendsto_order.2 ⟨fun u hu ↦ ?_, fun u hu ↦ .of_forall fun n ↦ (leftStep_lt ht).trans hu⟩
     obtain ⟨c, huc, hct⟩ : ∃ c, u < c ∧ c < t := by
       by_contra! h
       exact h_cov u ⟨hu, fun c huc hct ↦ (h c huc).not_gt hct⟩
     obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo ⟨c, huc, hct⟩
-    obtain ⟨k, hk⟩ := hD_mem hd_mem
-    filter_upwards [eventually_gt_atTop k] with n hn
-    exact hd.1.trans_le (le_leftStep (hk n hn) hd.2)
+    filter_upwards [eventually_mem_denseFinset hd_mem] with n hn
+    exact hd.1.trans_le (le_leftStep hn hd.2)
+
+/-- The step processes `X (leftStep (denseFinset ι n) ·)` converge pointwise to the left-limit
+process, for paths with left limits. -/
+lemma tendsto_comp_leftStep_denseFinset
+    (hX_lim : ∀ ω t, ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) (t : ι) (ω : Ω) :
+    Tendsto (fun n ↦ X (leftStep (denseFinset ι n) t) ω) atTop (𝓝 (leftLimProcess X t ω)) :=
+  tendsto_leftStep_denseFinset (hX_lim ω t)
+
+/-- The left-limit process of an adapted process whose paths have left limits is predictable: it
+is the pointwise limit of the predictable step processes `X (leftStep (denseFinset ι n) ·)`. -/
+lemma _root_.MeasureTheory.StronglyAdapted.isStronglyPredictable_leftLimProcess
+    (hX : StronglyAdapted 𝓕 X) (hX_lim : ∀ ω t, ∃ l, Tendsto (X · ω) (𝓝[<] t) (𝓝 l)) :
+    IsStronglyPredictable 𝓕 (leftLimProcess X) := by
+  rw [IsStronglyPredictable]
+  refine stronglyMeasurable_of_tendsto atTop
+    (f := fun n (x : ι × Ω) ↦ X (leftStep (denseFinset ι n) x.1) x.2)
+    (fun n ↦ hX.isStronglyPredictable_comp_leftStep (denseFinset ι n)) ?_
+  rw [tendsto_pi_nhds]
+  rintro ⟨t, ω⟩
+  exact tendsto_comp_leftStep_denseFinset hX_lim t ω
 
 /-- The left-limit process of an adapted càdlàg process is predictable. -/
 lemma _root_.MeasureTheory.StronglyAdapted.isStronglyPredictable_leftLimProcess_of_isCadlag

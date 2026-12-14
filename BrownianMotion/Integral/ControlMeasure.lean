@@ -23,7 +23,7 @@ integrable with respect to `ν_{τ_k}` (Métivier, 24.1, Lemma 2).
 ## Main definitions
 
 * `ProbabilityTheory.controlNormSq P A τ V`: the quantity `E[A_{τ-} ∫_{(⊥, τ)} ‖V‖² dA]`.
-* `ProbabilityTheory.controlMeasure P A hA hA_rc hA_mono τ`: the measure `ν_τ` on `ι × Ω`.
+* `ProbabilityTheory.controlMeasure P A τ`: the measure `ν_τ` on `ι × Ω`.
 * `ProbabilityTheory.controlBound A V`: the process `t ↦ A_t ∨ ∫_{(⊥, t]} ‖V‖² dA`, with values in
   `ℝ≥0∞`.
 * `ProbabilityTheory.controlTime A V k`: the stopping time `τ_k`, first time at which
@@ -57,24 +57,6 @@ section Countable
 variable {ι : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι]
 
-/-- For `t < s` in `WithTop ι`, there is a point `d` of the countable set `denseSet ι` with
-`t ≤ d < s`. -/
-lemma exists_mem_denseSet_le_coe_lt {t : ι} {s : WithTop ι} (hts : (t : WithTop ι) < s) :
-    ∃ d ∈ denseSet ι, t ≤ d ∧ (d : WithTop ι) < s := by
-  cases s with
-  | coe s =>
-    obtain ⟨d, hd, htd, hds⟩ := exists_mem_denseSet_Ico (WithTop.coe_lt_coe.1 hts)
-    exact ⟨d, hd, htd, WithTop.coe_lt_coe.2 hds⟩
-  | top =>
-    by_cases ht : ∃ u, t < u
-    · obtain ⟨u, htu⟩ := ht
-      obtain ⟨d, hd, htd, -⟩ := exists_mem_denseSet_Ico htu
-      exact ⟨d, hd, htd, WithTop.coe_lt_top d⟩
-    · simp only [not_exists, not_lt] at ht
-      refine ⟨t, mem_denseSet_of_nhdsGT_eq_bot ?_, le_rfl, hts⟩
-      rw [nhdsGT_eq_bot_iff]
-      exact Or.inl ht
-
 /-- The set of times before `s` with values in `(⊥, s)` is the union of the intervals `(⊥, d]` for
 `d` in the countable set `denseSet ι` with `d < s`. -/
 lemma setOf_bot_lt_coe_lt_eq_biUnion [OrderBot ι] (s : WithTop ι) :
@@ -84,8 +66,8 @@ lemma setOf_bot_lt_coe_lt_eq_biUnion [OrderBot ι] (s : WithTop ι) :
   simp only [mem_ofPred_eq, mem_iUnion, mem_Ioc, exists_prop]
   constructor
   · rintro ⟨hx, hxs⟩
-    obtain ⟨d, hd, hxd, hds⟩ := exists_mem_denseSet_le_coe_lt hxs
-    exact ⟨d, ⟨hd, hds⟩, hx, hxd⟩
+    obtain ⟨d, hd, hxd, hds⟩ := exists_mem_denseSet_coe_Ico hxs
+    exact ⟨d, ⟨hd, hds⟩, hx, WithTop.coe_le_coe.1 hxd⟩
   · rintro ⟨d, ⟨-, hds⟩, hx, hxd⟩
     exact ⟨hx, (WithTop.coe_le_coe.2 hxd).trans_lt hds⟩
 
@@ -125,8 +107,8 @@ lemma _root_.MeasureTheory.IsStoppingTime.measurableSet_setOf_coe_lt (hτ : IsSt
     simp only [mem_ofPred_eq, mem_iUnion, mem_prod, mem_Iic, exists_prop]
     constructor
     · intro hp
-      obtain ⟨d, hd, hpd, hdτ⟩ := exists_mem_denseSet_le_coe_lt hp
-      exact ⟨d, hd, hpd, hdτ⟩
+      obtain ⟨d, hd, hpd, hdτ⟩ := exists_mem_denseSet_coe_Ico hp
+      exact ⟨d, hd, WithTop.coe_le_coe.1 hpd, hdτ⟩
     · rintro ⟨d, -, hpd, hdτ⟩
       exact (WithTop.coe_le_coe.2 hpd).trans_lt hdτ
   rw [h_eq]
@@ -196,13 +178,12 @@ lemma controlNormSq_mono_process {F : Type*} [NormedAddCommGroup F] {W : ι → 
     controlNormSq P A τ V ≤ controlNormSq P A τ W :=
   lintegral_mono fun ω ↦ mul_le_mul' le_rfl (lintegral_mono fun s ↦ by gcongr; exact h s ω)
 
-/-- The measure `ν_τ(S) = E[A_{τ-} ∫_{(⊥, τ)} 1_S dA]` on `ι × Ω`, for an adapted process `A` with
-right-continuous monotone paths and a random time `τ`. The integral of `‖V‖²` against it is
-`controlNormSq P A τ V` (see `lintegral_controlMeasure`). -/
-noncomputable def controlMeasure (P : Measure Ω) (A : ι → Ω → ℝ) (hA : Adapted 𝓕 A)
-    (hA_rc : ∀ ω, IsRightContinuous (A · ω)) (hA_mono : ∀ ω, Monotone (A · ω))
-    (τ : Ω → WithTop ι) : Measure (ι × Ω) :=
-  ((P ⊗ₘ StieltjesFunction.kernelOfRightContAdaptedMono hA hA_rc hA_mono).map Prod.swap).withDensity
+/-- The measure `ν_τ(S) = E[A_{τ-} ∫_{(⊥, τ)} 1_S dA]` on `ι × Ω`, for a process `A` and a random
+time `τ`. It is meant for adapted processes `A` with right-continuous monotone paths, for which the
+integral of `‖V‖²` against it is `controlNormSq P A τ V` (see `lintegral_controlMeasure`). -/
+noncomputable def controlMeasure (P : Measure Ω) (A : ι → Ω → ℝ) (τ : Ω → WithTop ι) :
+    Measure (ι × Ω) :=
+  ((P ⊗ₘ StieltjesFunction.kernelOfRightContAdaptedMono A).map Prod.swap).withDensity
     fun p ↦ leftValue A τ p.2 * {p : ι × Ω | ⊥ < p.1 ∧ (p.1 : WithTop ι) < τ p.2}.indicator 1 p
 
 /-- The mass of the stochastic interval `(⊥, τ)` for the Stieltjes measure of a nonnegative
@@ -217,10 +198,12 @@ lemma stieltjesMeasureOfMono_setOf_le_leftValue (hA_rc : ∀ ω, IsRightContinuo
 variable [SFinite P] (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω))
   (hA_mono : ∀ ω, Monotone (A · ω))
 
+include hA hA_rc hA_mono
+
 /-- The integral against the control measure `ν_τ` is `E[A_{τ-} ∫_{(⊥, τ)} f dA]`. -/
 lemma lintegral_controlMeasure (hτ : IsStoppingTime 𝓕 τ) {f : ι × Ω → ℝ≥0∞}
     (hf : Measurable f) :
-    ∫⁻ p, f p ∂(controlMeasure P A hA hA_rc hA_mono τ) =
+    ∫⁻ p, f p ∂(controlMeasure P A τ) =
       ∫⁻ ω, leftValue A τ ω * ∫⁻ s in {s | ⊥ < s ∧ (s : WithTop ι) < τ ω}, f (s, ω)
         ∂(stieltjesMeasureOfMono (A · ω)) ∂P := by
   have hJ := hτ.measurableSet_setOf_bot_lt_coe_lt
@@ -237,21 +220,20 @@ lemma lintegral_controlMeasure (hτ : IsStoppingTime 𝓕 τ) {f : ι × Ω → 
   have hfω : Measurable fun s ↦
       {s : ι | ⊥ < s ∧ (s : WithTop ι) < τ ω}.indicator (fun s ↦ f (s, ω)) s :=
     (hf.comp measurable_prodMk_right).indicator (hJω ω)
-  rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-    StieltjesFunction.measure_rightContMono, ← lintegral_indicator (hJω ω),
-    ← lintegral_const_mul _ hfω]
+  rw [StieltjesFunction.kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono,
+    ← lintegral_indicator (hJω ω), ← lintegral_const_mul _ hfω]
   refine lintegral_congr fun s ↦ ?_
   by_cases hs : ⊥ < s ∧ (s : WithTop ι) < τ ω <;> simp [Set.indicator, hs]
 
 /-- The integral of `‖V‖²` against the control measure `ν_τ` is `controlNormSq P A τ V`. -/
 lemma lintegral_controlMeasure_eq_controlNormSq (hτ : IsStoppingTime 𝓕 τ)
     (hV : Measurable fun p : ι × Ω ↦ ‖V p.1 p.2‖ₑ ^ 2) :
-    ∫⁻ p, ‖V p.1 p.2‖ₑ ^ 2 ∂(controlMeasure P A hA hA_rc hA_mono τ) = controlNormSq P A τ V :=
+    ∫⁻ p, ‖V p.1 p.2‖ₑ ^ 2 ∂(controlMeasure P A τ) = controlNormSq P A τ V :=
   lintegral_controlMeasure hA hA_rc hA_mono hτ hV
 
 /-- The total mass of the control measure `ν_τ` is at most `E[A_{τ-}²]`. -/
 lemma controlMeasure_univ_le (hτ : IsStoppingTime 𝓕 τ) (hA_nonneg : ∀ t ω, 0 ≤ A t ω) :
-    controlMeasure P A hA hA_rc hA_mono τ univ ≤ ∫⁻ ω, leftValue A τ ω ^ 2 ∂P := by
+    controlMeasure P A τ univ ≤ ∫⁻ ω, leftValue A τ ω ^ 2 ∂P := by
   rw [← setLIntegral_one, Measure.restrict_univ,
     lintegral_controlMeasure hA hA_rc hA_mono hτ measurable_const]
   refine lintegral_mono fun ω ↦ ?_

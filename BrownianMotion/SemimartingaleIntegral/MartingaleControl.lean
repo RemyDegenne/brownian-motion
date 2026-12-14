@@ -260,25 +260,6 @@ lemma _root_.MeasureTheory.StronglyAdapted.jumpSqSumReal [SFinite P] [𝓕.IsCom
   exact ((hM.measurable_jumpSqSum P hM_cadlag t).ennreal_toReal.indicator
     (Filtration.IsComplete.measurableSet_of_ae h_fin t)).stronglyMeasurable
 
-omit [MeasurableSpace ι] [BorelSpace ι] in
-/-- The sums of the squared jumps of a locally square-integrable martingale are almost surely
-finite. -/
-lemma IsLocallySquareIntegrable.ae_jumpSqSum_ne_top [InnerProductSpace ℝ F] [CompleteSpace F]
-    [IsFiniteMeasure P] (hM : IsLocallySquareIntegrable M 𝓕 P) :
-    ∀ᵐ ω ∂P, ∀ t, jumpSqSum M t ω ≠ ∞ := by
-  have hσ := hM.isLocalizingSequence_localSeq
-  filter_upwards [hσ.tendsto_top, ae_all_iff.2 fun n ↦
-    (hM.stoppedProcess_localSeq n).ae_jumpSqSum_lt_top] with ω hω_top hω t
-  obtain ⟨n, hn⟩ := (hω_top.eventually (lt_mem_nhds (WithTop.coe_lt_top t))).exists
-  have h_eq : jumpSqSum M t ω = jumpSqSum (stopIndicator (hM.localSeq n) M) t ω := by
-    simp only [jumpSqSum]
-    refine tsum_congr fun s ↦ ?_
-    congr 2
-    refine jump_congr fun r hr ↦ ?_
-    rw [stopIndicator_apply_of_lt ((WithTop.coe_le_coe.2 (hr.trans s.property)).trans_lt hn)]
-  rw [h_eq]
-  exact (hω n t).ne
-
 end JumpSqSumMeasurable
 
 /-! ### A criterion for control processes -/
@@ -348,9 +329,9 @@ square-integrable martingale. -/
 lemma SimpleProcess.isLocallySquareIntegrable_integral (V : SimpleProcess E 𝓕)
     (hM : IsLocallySquareIntegrable M 𝓕 P) :
     IsLocallySquareIntegrable (V ●[B] M) 𝓕 P := by
-  refine ⟨hM.localSeq, hM.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator, ← integral_stopIndicator]
-  exact V.isSquareIntegrable_integral (hM.stoppedProcess_localSeq n)
+  refine locally_iff_stopIndicator.2 ⟨hM.localSeq, hM.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  rw [← integral_stopIndicator]
+  exact V.isSquareIntegrable_integral (hM.stopIndicator_localSeq n)
 
 omit [NormedSpace ℝ E]
   [InnerProductSpace ℝ F] [CompleteSpace F] [InnerProductSpace ℝ G] [CompleteSpace G]
@@ -362,8 +343,8 @@ lemma ofReal_stieltjesIntegral_sq_norm [SecondCountableTopology ι] {A : ι → 
     (hv : StronglyMeasurable v) {C : ℝ} (hvC : ∀ s, ‖v s‖ ≤ C) (ω : Ω) (t : ι) :
     ENNReal.ofReal (stieltjesIntegral (ContinuousLinearMap.lsmul ℝ ℝ).flip (fun s ↦ ‖v s‖ ^ 2)
       (A · ω) t) = ∫⁻ s in Ioc ⊥ t, ‖v s‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (A · ω)) := by
-  rw [stieltjesIntegral_eq_setIntegral_of_monotone hA_rc hA_mono,
-    StieltjesFunction.measure_rightContMono, ofReal_integral_eq_lintegral_ofReal]
+  rw [stieltjesIntegral_eq_setIntegral_of_monotone (hA_mono ω) (hA_rc ω),
+    ofReal_integral_eq_lintegral_ofReal]
   · congr with s
     rw [ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
   · have : IsFiniteMeasure ((stieltjesMeasureOfMono (A · ω)).restrict (Ioc ⊥ t)) :=
@@ -419,15 +400,14 @@ lemma IsSquareIntegrable.setLIntegral_enorm_integral_sub_sq_le (hM : IsSquareInt
         congr with q
         exact hW q.1 q.2
     _ = ∫⁻ ω, ∫⁻ r, (Ioc s t ×ˢ A).indicator (fun q ↦ ‖V q.1 q.2‖ₑ ^ 2) (r, ω)
-          ∂(predQuadVariationKernel M P 𝓕 ω) ∂P := lintegral_predQuadVariationMeasure hf_meas
+          ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω)) ∂P :=
+        lintegral_predQuadVariationMeasure hf_meas
     _ = ∫⁻ ω in A, ∫⁻ r in Ioc s t, ‖V r ω‖ₑ ^ 2
           ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω)) ∂P := by
         rw [← lintegral_indicator hA_meas]
         congr with ω
         by_cases hω : ω ∈ A
-        · rw [indicator_of_mem hω, predQuadVariationKernel,
-            StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-            StieltjesFunction.measure_rightContMono, ← lintegral_indicator measurableSet_Ioc]
+        · rw [indicator_of_mem hω, ← lintegral_indicator measurableSet_Ioc]
           congr with r
           by_cases hr : r ∈ Ioc s t <;> simp [hr, hω]
         · rw [indicator_of_notMem hω]
@@ -468,7 +448,7 @@ theorem IsSquareIntegrable.ae_predQuadVariation_integral_le (hM : IsSquareIntegr
     ofReal_stieltjesIntegral_sq_norm hQ_rc hQ_mono (hV_path ω) (fun s ↦ hC s ω) ω t
   have hI_nonneg (t : ι) (ω : Ω) : 0 ≤ I t ω := by
     rw [hI_def, stieltjesIntegralProcess_apply,
-      stieltjesIntegral_eq_setIntegral_of_monotone hQ_rc hQ_mono]
+      stieltjesIntegral_eq_setIntegral_of_monotone (hQ_mono ω) (hQ_rc ω)]
     exact integral_nonneg fun _ ↦ by positivity
   have hI_mono (ω : Ω) : Monotone (I · ω) := by
     intro a b hab

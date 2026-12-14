@@ -7,6 +7,7 @@ module
 
 public import BrownianMotion.Auxiliary.Filtration
 public import BrownianMotion.Auxiliary.Kernel
+public import BrownianMotion.Auxiliary.StieltjesMeasure
 public import BrownianMotion.StochasticIntegral.Cadlag
 public import Mathlib.MeasureTheory.Measure.GiryMonad
 public import Mathlib.MeasureTheory.Measure.Stieltjes
@@ -94,19 +95,13 @@ def StieltjesFunction.rightContMono (hcont : ∀ ω, IsRightContinuous (X · ω)
   fun ω => StieltjesFunction.mk (X · ω) (hmono ω)
     (fun i => continuousWithinAt_Ioi_iff_Ici.1 (hcont ω i))
 
+-- TODO: unused
 /-- If `f : Ω → StieltjesFunction ι` satisfies for each `i`, `f · i` is measurable, then `f` defines
 a kernel. -/
 noncomputable def StieltjesFunction.kernel {f : Ω → StieltjesFunction ι}
     (hf : ∀ i, Measurable (f · i)) : ProbabilityTheory.Kernel Ω ι where
   toFun ω := (f ω).measure
   measurable' := measurable_measure' hf
-
-/-- If `X : ι → Ω → ℝ` is a right continuous, adapted, and monotone process, then `X` defines a
-kernel that maps each `ω` to `(X · ω).measure`. -/
-noncomputable def StieltjesFunction.kernelOfRightContAdaptedMono
-    (ha : Adapted ℱ X) (hcont : ∀ ω, IsRightContinuous (X · ω)) (hmono : ∀ ω, Monotone (X · ω)) :
-    Kernel Ω ι :=
-  kernel (f := rightContMono hcont hmono) fun i ↦ ha.measurable (i := i)
 
 namespace StieltjesFunction
 
@@ -117,19 +112,64 @@ omit [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [CompactIccSpace ι
 lemma rightContMono_apply (hcont : ∀ ω, IsRightContinuous (X · ω)) (hmono : ∀ ω, Monotone (X · ω))
     (ω : Ω) (i : ι) : rightContMono hcont hmono ω i = X i ω := rfl
 
-variable (ha : Adapted ℱ X) (hcont : ∀ ω, IsRightContinuous (X · ω))
-  (hmono : ∀ ω, Monotone (X · ω))
+/-- The Stieltjes measure of `rightContMono hcont hmono ω` is the Stieltjes measure of the path
+`X · ω`. -/
+lemma measure_rightContMono (hcont : ∀ ω, IsRightContinuous (X · ω))
+    (hmono : ∀ ω, Monotone (X · ω)) (ω : Ω) :
+    (rightContMono hcont hmono ω).measure = stieltjesMeasureOfMono (X · ω) :=
+  (stieltjesMeasureOfMono_eq (hmono ω) (hcont ω)).symm
 
-/-- The Stieltjes kernel of `X` at `ω` is the Stieltjes measure of the path `X · ω`. -/
-lemma kernelOfRightContAdaptedMono_apply (ω : Ω) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω = (rightContMono hcont hmono ω).measure :=
+end StieltjesFunction
+
+/-- The Stieltjes measure of the path `X · ω` of a process with measurable values and monotone
+right-continuous paths depends measurably on `ω`. -/
+lemma ProbabilityTheory.measurable_stieltjesMeasureOfMono (hX : ∀ i, Measurable (X i))
+    (hcont : ∀ ω, IsRightContinuous (X · ω)) (hmono : ∀ ω, Monotone (X · ω)) :
+    Measurable fun ω ↦ stieltjesMeasureOfMono (X · ω) := by
+  simp_rw [← StieltjesFunction.measure_rightContMono hcont hmono]
+  exact StieltjesFunction.measurable_measure' hX
+
+open scoped Classical in
+/-- The kernel mapping `ω` to the Stieltjes measure `stieltjesMeasureOfMono (X · ω)` of the path
+of `X`. It is meant for adapted processes `X` with monotone right-continuous paths, for which
+`ω ↦ stieltjesMeasureOfMono (X · ω)` is measurable (see `kernelOfRightContAdaptedMono_apply`), and
+it is the zero kernel if that map is not measurable. -/
+noncomputable def StieltjesFunction.kernelOfRightContAdaptedMono [MeasurableSpace Ω]
+    (X : ι → Ω → ℝ) : Kernel Ω ι :=
+  if h : Measurable fun ω ↦ stieltjesMeasureOfMono (X · ω) then
+    ⟨fun ω ↦ stieltjesMeasureOfMono (X · ω), h⟩
+  else 0
+
+namespace StieltjesFunction
+
+/-- The Stieltjes kernel of an adapted process `X` with monotone right-continuous paths maps `ω` to
+the Stieltjes measure of the path `X · ω`. -/
+lemma kernelOfRightContAdaptedMono_apply (ha : Adapted ℱ X)
+    (hcont : ∀ ω, IsRightContinuous (X · ω)) (hmono : ∀ ω, Monotone (X · ω)) (ω : Ω) :
+    kernelOfRightContAdaptedMono X ω = stieltjesMeasureOfMono (X · ω) := by
+  rw [kernelOfRightContAdaptedMono,
+    dite_eq_left (measurable_stieltjesMeasureOfMono (fun _ ↦ ha.measurable) hcont hmono)]
   rfl
 
-/-- The Stieltjes kernel of `X` gives mass `X b ω - X a ω` to `(a, b]`. -/
-lemma kernelOfRightContAdaptedMono_Ioc (ω : Ω) (a b : ι) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω (Set.Ioc a b)
-      = ENNReal.ofReal (X b ω - X a ω) := by
-  simp [kernelOfRightContAdaptedMono_apply, measure_Ioc]
+/-- The Stieltjes kernel of `X` at `ω` is at most the Stieltjes measure of the path `X · ω`, with
+equality if `X` is adapted with monotone right-continuous paths. -/
+lemma kernelOfRightContAdaptedMono_apply_le (X : ι → Ω → ℝ) (ω : Ω) :
+    kernelOfRightContAdaptedMono X ω ≤ stieltjesMeasureOfMono (X · ω) := by
+  by_cases h : Measurable fun ω ↦ stieltjesMeasureOfMono (X · ω)
+  · simp only [kernelOfRightContAdaptedMono, dite_eq_left h]
+    exact le_rfl
+  · simp only [kernelOfRightContAdaptedMono, dite_eq_right h, zero_apply]
+    exact Measure.zero_le _
+
+/-- The Stieltjes kernels of two processes whose paths have the same Stieltjes measures are
+equal. -/
+lemma kernelOfRightContAdaptedMono_congr {X' : ι → Ω → ℝ}
+    (h : ∀ ω, stieltjesMeasureOfMono (X · ω) = stieltjesMeasureOfMono (X' · ω)) :
+    kernelOfRightContAdaptedMono X = kernelOfRightContAdaptedMono X' := by
+  have h' : (fun ω ↦ stieltjesMeasureOfMono (X · ω)) = fun ω ↦ stieltjesMeasureOfMono (X' · ω) :=
+    funext h
+  unfold kernelOfRightContAdaptedMono
+  rw [h']
 
 section OrderBot
 
@@ -137,69 +177,25 @@ variable [OrderBot ι]
 
 /-- The Stieltjes kernel of `X` gives mass zero to `{⊥}`. -/
 @[simp]
-lemma kernelOfRightContAdaptedMono_singleton_bot (ω : Ω) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω {⊥} = 0 := by
-  rw [kernelOfRightContAdaptedMono_apply, ← botSet_eq_singleton_of_isBot isBot_bot,
-    measure_botSet]
+lemma kernelOfRightContAdaptedMono_singleton_bot (X : ι → Ω → ℝ) (ω : Ω) :
+    kernelOfRightContAdaptedMono X ω {⊥} = 0 :=
+  nonpos_iff_eq_zero.1 ((Measure.le_iff'.1 (kernelOfRightContAdaptedMono_apply_le X ω) _).trans
+    stieltjesMeasureOfMono_singleton_bot.le)
 
-/-- The Stieltjes kernel of `X` gives mass `X b ω - X ⊥ ω` to `[⊥, b]`. -/
-lemma kernelOfRightContAdaptedMono_Iic (ω : Ω) (b : ι) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω (Set.Iic b)
-      = ENNReal.ofReal (X b ω - X ⊥ ω) := by
-  have h_eq : Set.Iic b = {⊥} ∪ Set.Ioc ⊥ b := by
-    ext x
-    simp only [Set.mem_Iic, Set.mem_union, Set.mem_singleton_iff, Set.mem_Ioc]
-    refine ⟨fun h ↦ ?_, ?_⟩
-    · by_cases hx : x = ⊥
-      · exact Or.inl hx
-      · exact Or.inr ⟨bot_lt_iff_ne_bot.2 hx, h⟩
-    · rintro (rfl | h)
-      exacts [bot_le, h.2]
-  refine le_antisymm ?_ ?_
-  · rw [h_eq]
-    refine (measure_union_le _ _).trans ?_
-    simp [kernelOfRightContAdaptedMono_Ioc]
-  · rw [← kernelOfRightContAdaptedMono_Ioc ha hcont hmono]
-    exact measure_mono Set.Ioc_subset_Iic_self
-
-/-- The Stieltjes kernel of `X` is s-finite: its measures are finite on the intervals `[⊥, b]`. -/
+/-- The Stieltjes kernel of `X` is s-finite: its measures are finite on the intervals `Iic b`. -/
 instance isSFiniteKernel_kernelOfRightContAdaptedMono :
-    IsSFiniteKernel (kernelOfRightContAdaptedMono ha hcont hmono) := by
+    IsSFiniteKernel (kernelOfRightContAdaptedMono X) := by
   obtain ⟨u, -, hu⟩ := exists_seq_monotone_tendsto_atTop_atTop ι
   refine Kernel.isSFiniteKernel_of_measure_lt_top _ (s := fun n ↦ Set.Iic (u n))
     (fun n ↦ measurableSet_Iic) ?_ fun ω n ↦ ?_
   · ext x
     simp only [Set.mem_iUnion, Set.mem_Iic, Set.mem_univ, iff_true]
     exact (hu.eventually_ge_atTop x).exists
-  · rw [kernelOfRightContAdaptedMono_Iic]
-    exact ENNReal.ofReal_lt_top
+  · refine (Measure.le_iff'.1 (kernelOfRightContAdaptedMono_apply_le X ω) _).trans_lt ?_
+    rw [← Set.Icc_bot]
+    exact measure_Icc_lt_top
 
 end OrderBot
-
-section OrderTop
-
-variable [OrderTop ι]
-
-/-- The Stieltjes kernel of `X` gives mass `X ⊤ ω - X a ω` to `(a, ⊤]`. -/
-lemma kernelOfRightContAdaptedMono_Ioi (ω : Ω) (a : ι) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω (Set.Ioi a)
-      = ENNReal.ofReal (X ⊤ ω - X a ω) := by
-  rw [← Set.Ioc_top, kernelOfRightContAdaptedMono_Ioc]
-
-variable [OrderBot ι]
-
-/-- The total mass of the Stieltjes kernel of `X` is `X ⊤ ω - X ⊥ ω`. -/
-lemma kernelOfRightContAdaptedMono_univ (ω : Ω) :
-    kernelOfRightContAdaptedMono ha hcont hmono ω Set.univ
-      = ENNReal.ofReal (X ⊤ ω - X ⊥ ω) := by
-  rw [← Set.Iic_top, kernelOfRightContAdaptedMono_Iic]
-
-/-- The Stieltjes kernel of `X` consists of finite measures (since `ι` has a bottom and a top). -/
-instance isFiniteMeasure_kernelOfRightContAdaptedMono (ω : Ω) :
-    IsFiniteMeasure (kernelOfRightContAdaptedMono ha hcont hmono ω) :=
-  ⟨by simp [kernelOfRightContAdaptedMono_univ]⟩
-
-end OrderTop
 
 end StieltjesFunction
 

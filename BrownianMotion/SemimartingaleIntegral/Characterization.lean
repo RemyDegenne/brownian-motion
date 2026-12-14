@@ -7,7 +7,6 @@ module
 
 public import BrownianMotion.Ito.RiemannSum
 public import BrownianMotion.SemimartingaleIntegral.IntegralProperties
-public import BrownianMotion.SemimartingaleIntegral.MeminHilbert
 
 /-!
 # Characterization of the stochastic integral, maximality of `L(X)` and Riemann sums
@@ -30,8 +29,8 @@ of bounded processes extends with these properties (Chou–Meyer–Stricker, Jac
 The characterization of `IsElementaryIntegralExtension.ae_eq_semimartIntegral`, by the dominated
 convergence theorem, asks the domain of the extension to be stable under domination by the norm:
 `L(X)` is not, for vector integrands, since it depends on `B`. For real integrands it is
-(`IsSemimartingale.isElementaryIntegralExtension_semimartIntegral`), since `L(X)` is then the class
-of the processes integrable for a decomposition of `X` (Mémin's theorem).
+(`IsSemimartingale.isElementaryIntegralExtension_semimartIntegral`): a real process dominated by
+`|Φ|` is `K Φ` with `|K| ≤ 1`, and `L(X)` is stable under these multipliers.
 
 ## Main definitions
 
@@ -212,6 +211,7 @@ theorem IsSemimartingale.isSemimartIntegrable_iff_exists_isSemimartIntegralExten
   ⟨fun hV ↦ ⟨_, _, hX.isSemimartIntegralExtension_semimartIntegral, hV⟩,
     fun ⟨_, _, hI, hV⟩ ↦ (hI.isSemimartIntegrable hV).1⟩
 
+-- TODO: unused
 omit [TopologicalSpace ι] [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
   [IsFiniteMeasure P] [CompleteSpace F] [CompleteSpace G] [𝓕.IsRightContinuous]
   [𝓕.IsComplete P] in
@@ -245,20 +245,31 @@ lemma IsElementaryIntegralExtension.congr_ae {I I' : (ι → Ω → E) → ι �
 /-- **For real integrands, the integral on `L(X)` is an extension of the elementary integral**:
 it agrees with the elementary integral on simple processes, it is linear, it respects
 indistinguishability, and `L(X)` is stable under dominated limits, with the dominated convergence
-theorem. By Mémin's theorem, `L(X)` is then the class of the processes integrable for a
-decomposition of `X`. -/
+theorem (`IsSemimartIntegrable.tendstoEmery_of_abs_le`). -/
 theorem IsSemimartingale.isElementaryIntegralExtension_semimartIntegral
     (hX : IsSemimartingale X 𝓕 P) :
     IsElementaryIntegralExtension (ContinuousLinearMap.lsmul ℝ ℝ) X 𝓕 P
-      (fun V ↦ V ●[𝓕, P] X) {V | IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P} := by
-  have h_set : {V : ι → Ω → ℝ | IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P}
-      = {V | IsDecompositionIntegrable V X 𝓕 P} := by
-    ext V
-    exact hX.isSemimartIntegrable_iff_isDecompositionIntegrable
-  rw [h_set]
-  exact (hX.isElementaryIntegralExtension_decompositionIntegral
-    (B := ContinuousLinearMap.lsmul ℝ ℝ)).congr_ae fun V hV ↦
-      (hX.isSemimartIntegrable_of_isDecompositionIntegrable hV).2
+      (fun V ↦ V ●[𝓕, P] X) {V | IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P}
+    where
+  mem_simple W := by
+    obtain ⟨C, hC⟩ := W.coe_bounded
+    exact hX.isSemimartIntegrable_of_bddAbove W.isStronglyPredictable
+      fun ω t ↦ ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hC s ω⟩
+  simple W := hX.semimartIntegral_simpleProcess W
+  add_mem h₁ h₂ := (IsSemimartIntegrable.add hX h₁ h₂).1
+  add h₁ h₂ := (IsSemimartIntegrable.add hX h₁ h₂).2
+  smul_mem c h := (IsSemimartIntegrable.const_smul hX h c).1
+  smul c h := (IsSemimartIntegrable.const_smul hX h c).2
+  congr h₁ h₂ h_eq := by
+    filter_upwards [(IsSemimartIntegrable.congr hX h₁ h₂.isStronglyPredictable h_eq).2]
+      with ω hω t using (hω t).symm
+  mem_of_tendsto hV' hΦ h_le h_lim :=
+    (IsSemimartIntegrable.tendstoEmery_of_abs_le hX hΦ
+      (fun n ↦ (hV' n).isStronglyPredictable) h_le h_lim).1
+  tendstoUcp hV' hΦ h_le h_lim :=
+    (IsSemimartIntegrable.tendstoEmery_of_abs_le hX hΦ
+      (fun n ↦ (hV' n).isStronglyPredictable) h_le h_lim).2.tendstoUcp
+      (fun _ ↦ isSemimartingale_semimartIntegral) isSemimartingale_semimartIntegral
 
 /-! ### Riemann sums -/
 

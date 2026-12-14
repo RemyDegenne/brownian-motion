@@ -301,14 +301,16 @@ private lemma lintegral_mul_enorm_sub_sq (hM : IsSquareIntegrable M 𝓕 P) (V :
         congr with ω
         rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
     _ = ∫⁻ ω, ∫⁻ s, (Set.Ioc u' u ×ˢ Set.univ).indicator (fun q ↦ ‖V u q.2‖ₑ ^ 2) (s, ω)
-          ∂(predQuadVariationKernel M P 𝓕 ω) ∂P := by
+          ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω)) ∂P := by
         congr with ω
         have h_eq : (fun s ↦ (Set.Ioc u' u ×ˢ Set.univ).indicator
             (fun q : ι × Ω ↦ ‖V u q.2‖ₑ ^ 2) (s, ω))
             = (Set.Ioc u' u).indicator (fun _ ↦ ‖V u ω‖ₑ ^ 2) := by
           ext s
           simp [Set.indicator_apply]
-        rw [h_eq, lintegral_indicator_const measurableSet_Ioc, predQuadVariationKernel_Ioc]
+        rw [h_eq, lintegral_indicator_const measurableSet_Ioc,
+          stieltjesMeasureOfMono_Ioc (monotone_predQuadVariation ω)
+            (isRightContinuous_predQuadVariation M P 𝓕 ω)]
     _ = ∫⁻ q, (Set.Ioc u' u ×ˢ Set.univ).indicator (fun q ↦ ‖V u q.2‖ₑ ^ 2) q
           ∂(predQuadVariationMeasure M P 𝓕) :=
         (lintegral_predQuadVariationMeasure h_ind_meas).symm
@@ -340,7 +342,7 @@ private lemma lintegral_enorm_integral_sq_bounds (hM : IsSquareIntegrable M 𝓕
     have hD0 : D ⊥ = 0 := by
       simp only [hD, Set.Iic_bot]
       refine setLIntegral_measure_zero _ _ ?_
-      exact doleansMeasureOfMono_singleton_bot_prod _ _ _ _
+      exact doleansMeasureOfMono_singleton_bot_prod _
     simp [hD0, integral_bot]
   -- the induction step, between two consecutive endpoints
   have h_step (u' u : ι) (hu : u' < u)

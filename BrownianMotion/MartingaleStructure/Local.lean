@@ -16,8 +16,6 @@ to locally square-integrable martingales (Métivier 23.4): for a locally square-
 
 ## Main statements
 
-* `ProbabilityTheory.measurable_iSup_lt_enorm`: the supremum of the norm of a right-continuous
-  adapted process strictly before a stopping time is measurable.
 * `ProbabilityTheory.IsLocallySquareIntegrable.lintegral_iSup_lt_le`: the maximal inequality
   strictly before a stopping time for locally square-integrable martingales.
 
@@ -36,93 +34,11 @@ namespace ProbabilityTheory
 variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
   [OrderTopology ι] [NormedAddCommGroup F] {mΩ : MeasurableSpace Ω} {𝓕 : Filtration ι mΩ}
 
-section Measurability
-
-variable [SecondCountableTopology ι]
-
-/-- The supremum of the norm of a right-continuous adapted process strictly before a stopping time
-is the supremum over the times of the countable dense set `denseSet ι`. -/
-lemma iSup_lt_enorm_eq_iSup_denseSet {Y : ι → Ω → F} (hY_rc : ∀ ω, IsRightContinuous (Y · ω))
-    (τ : Ω → WithTop ι) (ω : Ω) :
-    ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y t ω‖ₑ
-      = ⨆ d : denseSet ι, {ω | ((d : ι) : WithTop ι) < τ ω}.indicator (fun ω ↦ ‖Y d ω‖ₑ) ω := by
-  refine le_antisymm (iSup₂_le fun t ht ↦ ?_) (iSup_le fun d ↦ ?_)
-  · by_cases h_iso : 𝓝[>] t = ⊥
-    · refine le_iSup_of_le ⟨t, mem_denseSet_of_nhdsGT_eq_bot h_iso⟩ (le_of_eq ?_)
-      simp [ht]
-    have hne : (𝓝[>] t).NeBot := ⟨h_iso⟩
-    -- the times of the dense set in `(t, τ)` accumulate at `t` from the right
-    set V := Ioi t ∩ {s : ι | (s : WithTop ι) < τ ω} with hV
-    have hV_mem : V ∈ 𝓝[>] t := by
-      cases hτ : τ ω with
-      | top => simp [hV, hτ, self_mem_nhdsWithin]
-      | coe u =>
-        rw [hτ, WithTop.coe_lt_coe] at ht
-        have : V = Ioo t u := by ext s; simp [hV, hτ]
-        rw [this]
-        exact Ioo_mem_nhdsGT ht
-    have h_cl : t ∈ closure (V ∩ denseSet ι) := by
-      rw [mem_closure_iff_nhds]
-      intro W hW
-      obtain ⟨u, hu⟩ := hne.nonempty_of_mem (self_mem_nhdsWithin (s := Ioi t) (a := t))
-      obtain ⟨v, hv, hv_sub⟩ := (mem_nhdsGT_iff_exists_Ioo_subset' hu).1
-        (inter_mem (nhdsWithin_le_nhds hW) hV_mem)
-      have h_ne : (Ioo t v).Nonempty := by
-        by_contra h_empty
-        refine hne.ne (nhdsGT_eq_bot_iff.2 (.inr ⟨v, hv, fun c htc hcv ↦ h_empty ⟨c, htc, hcv⟩⟩))
-      obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo h_ne
-      exact ⟨d, (hv_sub hd).1, (hv_sub hd).2, hd_mem⟩
-    have h_tendsto : Tendsto (fun s ↦ ‖Y s ω‖ₑ) (𝓝[V ∩ denseSet ι] t) (𝓝 ‖Y t ω‖ₑ) :=
-      ((hY_rc ω t).tendsto.mono_left (nhdsWithin_mono _ (inter_subset_left.trans
-        inter_subset_left))).eNorm
-    have : (𝓝[V ∩ denseSet ι] t).NeBot := mem_closure_iff_nhdsWithin_neBot.1 h_cl
-    refine le_of_tendsto h_tendsto ?_
-    filter_upwards [self_mem_nhdsWithin] with s hs
-    refine le_iSup_of_le ⟨s, hs.2⟩ (le_of_eq ?_)
-    rw [indicator_of_mem (show ω ∈ {ω | (s : WithTop ι) < τ ω} from hs.1.2)]
-  · by_cases hd : ((d : ι) : WithTop ι) < τ ω
-    · simp only [indicator_of_mem (show ω ∈ {ω | ((d : ι) : WithTop ι) < τ ω} from hd)]
-      exact le_iSup₂ (f := fun (t : ι) (_ : (t : WithTop ι) < τ ω) ↦ ‖Y t ω‖ₑ) d hd
-    · simp [hd]
-
-/-- The supremum of the norm of a right-continuous adapted process strictly before a stopping time
-is measurable. -/
-lemma measurable_iSup_lt_enorm {Y : ι → Ω → F} (hY : StronglyAdapted 𝓕 Y)
-    (hY_rc : ∀ ω, IsRightContinuous (Y · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Measurable fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y t ω‖ₑ := by
-  simp_rw [iSup_lt_enorm_eq_iSup_denseSet hY_rc τ]
-  have : Countable (denseSet ι) := (denseSet_countable ι).to_subtype
-  refine Measurable.iSup fun d ↦ ?_
-  refine Measurable.indicator ((hY d).mono (𝓕.le d)).eNorm ?_
-  have h := (hτ.measurableSet_le (d : ι)).compl
-  convert 𝓕.le d _ h using 1
-  ext ω
-  simp
-
-end Measurability
-
 section Local
 
 variable [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace ℝ F]
   [CompleteSpace F] {P : Measure Ω} [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
   [Approximable 𝓕 P] {M : ι → Ω → F}
-
-omit [MeasurableSpace ι] [BorelSpace ι] [InnerProductSpace ℝ F] [CompleteSpace F]
-  [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
-/-- The supremum of the squared norm of a right-continuous adapted process strictly before a
-stopping time is measurable. -/
-lemma measurable_iSup_lt_enorm_sq {Y : ι → Ω → F} (hY : StronglyAdapted 𝓕 Y)
-    (hY_rc : ∀ ω, IsRightContinuous (Y · ω)) {τ : Ω → WithTop ι} (hτ : IsStoppingTime 𝓕 τ) :
-    Measurable fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y t ω‖ₑ ^ 2 := by
-  have h_eq : (fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y t ω‖ₑ ^ 2)
-      = fun ω ↦ (⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y t ω‖ₑ) ^ 2 := by
-    ext ω
-    rw [ENNReal.iSup_pow_of_ne_zero two_ne_zero]
-    congr 1
-    ext t
-    rw [ENNReal.iSup_pow_of_ne_zero two_ne_zero]
-  rw [h_eq]
-  exact (measurable_iSup_lt_enorm hY hY_rc hτ).pow_const 2
 
 omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace ℝ F] [CompleteSpace F]
   [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] [Approximable 𝓕 P] in
@@ -130,7 +46,7 @@ omit [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι] [InnerProductSpace �
 /-- The jumps of `1_{τ > ⊥} X^τ` are bounded by the jumps of `X`. -/
 lemma norm_jump_stopIndicator_le (X : ι → Ω → F) (τ : Ω → WithTop ι) (ω : Ω) (t : ι) :
     ‖Δ (stopIndicator τ X · ω) t‖ ≤ ‖Δ (X · ω) t‖ := by
-  rw [← stoppedProcess_indicator_eq_stopIndicator, jump_stoppedProcess]
+  rw [stopIndicator, jump_stoppedProcess]
   split_ifs
   · by_cases hτ : ⊥ < τ ω
     · simp [indicator_of_mem (show ω ∈ {ω | ⊥ < τ ω} from hτ)]
@@ -190,7 +106,10 @@ theorem IsLocallySquareIntegrable.lintegral_iSup_lt_le (hM : IsLocallySquareInte
   -- Fatou's lemma along the localizing sequence
   have hF_meas (n : ℕ) : AEMeasurable
       (fun ω ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y n t ω‖ₑ ^ 2) P :=
-    (measurable_iSup_lt_enorm_sq (hY n).martingale.stronglyAdapted (hY n).isRightContinuous
+    (measurable_iSup_lt (f := fun t ω ↦ ‖Y n t ω‖ₑ ^ 2)
+      (fun ω ↦ ((hY n).isRightContinuous ω).continuous_comp
+        ((ENNReal.continuous_pow 2).comp continuous_eNorm))
+      (fun t ↦ (((hY n).martingale.stronglyAdapted t).mono (𝓕.le t)).eNorm.pow_const 2)
       hτ).aemeasurable
   calc ∫⁻ ω, ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖M t ω‖ₑ ^ 2 ∂P
       ≤ ∫⁻ ω, liminf (fun n ↦ ⨆ (t : ι) (_ : (t : WithTop ι) < τ ω), ‖Y n t ω‖ₑ ^ 2) atTop ∂P := by

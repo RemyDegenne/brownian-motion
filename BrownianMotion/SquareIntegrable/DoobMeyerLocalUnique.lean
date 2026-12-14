@@ -52,19 +52,8 @@ namespace ProbabilityTheory
 
 section Stable
 
-variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] {mΩ : MeasurableSpace Ω}
-  {P : Measure Ω} {𝓕 : Filtration ι mΩ}
-
-/-- If a stable property holds for `1_{σ > ⊥} X^σ`, then it holds for `1_{τ > ⊥} X^τ` for every
-stopping time `τ ≤ σ`. -/
-lemma IsStable.stopIndicator_of_le [Zero E] {p : (ι → Ω → E) → Prop} (hp : IsStable 𝓕 p)
-    {X : ι → Ω → E} {σ τ : Ω → WithTop ι} (hX : p (stopIndicator σ X))
-    (hτ : IsStoppingTime 𝓕 τ) (hτσ : τ ≤ σ) :
-    p (stopIndicator τ X) := by
-  rw [stopIndicator, ← stoppedProcess_indicator_stoppedProcess_indicator_of_le hτσ]
-  exact hp _ hX τ hτ
-
-variable [TopologicalSpace ι] [OrderTopology ι]
+variable {ι Ω E F G : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} {𝓕 : Filtration ι mΩ}
 
 /-- If `X` satisfies a property `p` locally, then `g ∘ X` satisfies locally any property implied
 by `p`, for a pointwise map `g` with `g 0 = 0`. -/
@@ -72,9 +61,9 @@ lemma Locally.map [Zero E] [Zero F] {p : (ι → Ω → E) → Prop} {r : (ι �
     {X : ι → Ω → E} {g : E → F} (hg : g 0 = 0)
     (hpr : ∀ X : ι → Ω → E, p X → r (fun t ω ↦ g (X t ω))) (hX : Locally p 𝓕 X P) :
     Locally r 𝓕 (fun t ω ↦ g (X t ω)) P := by
-  refine ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_comp hg]
-  exact hpr _ (hX.stoppedProcess_localSeq n)
+  refine locally_iff_stopIndicator.2 ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  rw [stopIndicator_comp hg]
+  exact hpr _ (hX.stopIndicator_localSeq n)
 
 /-- If `X` satisfies a stable property `p` locally and `Y` satisfies a stable property `q`
 locally, then `f (X, Y)` satisfies locally any property implied by `p` and `q`, for a pointwise
@@ -86,12 +75,12 @@ lemma Locally.map₂ [Zero E] [Zero F] [Zero G] {p : (ι → Ω → E) → Prop}
     (hX : Locally p 𝓕 X P) (hY : Locally q 𝓕 Y P) :
     Locally r 𝓕 (fun t ω ↦ f (X t ω) (Y t ω)) P := by
   have hτ := hX.isLocalizingSequence_localSeq.min hY.isLocalizingSequence_localSeq
-  refine ⟨_, hτ, fun n ↦ ?_⟩
-  rw [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_comp₂ hf]
+  refine locally_iff_stopIndicator.2 ⟨_, hτ, fun n ↦ ?_⟩
+  rw [stopIndicator_comp₂ hf]
   exact hpqr _ _
-    (hp.stopIndicator_of_le (hX.stoppedProcess_localSeq n) (hτ.isStoppingTime n)
+    (hp.stopIndicator_of_le (hX.stopIndicator_localSeq n) (hτ.isStoppingTime n)
       fun _ ↦ inf_le_left)
-    (hq.stopIndicator_of_le (hY.stoppedProcess_localSeq n) (hτ.isStoppingTime n)
+    (hq.stopIndicator_of_le (hY.stopIndicator_localSeq n) (hτ.isStoppingTime n)
       fun _ ↦ inf_le_right)
 
 end Stable
@@ -159,7 +148,7 @@ variable {ι Ω E : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] 
 /-- The class of adapted processes with right-continuous paths is stable. -/
 lemma isStable_stronglyAdapted_rightContinuous :
     IsStable 𝓕 (fun Z : ι → Ω → E ↦ StronglyAdapted 𝓕 Z ∧ ∀ ω, IsRightContinuous (Z · ω)) :=
-  fun Z hZ τ hτ ↦ ⟨hZ.1.stoppedProcess_indicator hZ.2 hτ, isStable_rightContinuous Z hZ.2 τ hτ⟩
+  fun Z hZ τ hτ ↦ ⟨stronglyAdapted_stopIndicator hZ.1 hZ.2 hτ, isStable_rightContinuous Z hZ.2 τ hτ⟩
 
 end StronglyAdaptedRightContinuous
 
@@ -237,16 +226,16 @@ theorem indistinguishable_of_isLocalMartingale_sub
   refine indistinguishable_of_martingale_sub (isStable_isStronglyPredictable A hA _ hτn)
     (isStable_rightContinuous A hA_rc _ hτn) (fun ω ↦ (hA_mono ω).stoppedProcess_indicator _ _)
     (h_int hA (isStable_hasIntegrableSup.stopIndicator_of_le
-      (hA_int.stoppedProcess_localSeq n) hτn fun _ ↦ inf_le_right.trans inf_le_left))
+      (hA_int.stopIndicator_localSeq n) hτn fun _ ↦ inf_le_right.trans inf_le_left))
     (isStable_isStronglyPredictable B hB _ hτn)
     (isStable_rightContinuous B hB_rc _ hτn) (fun ω ↦ (hB_mono ω).stoppedProcess_indicator _ _)
     (h_int hB (isStable_hasIntegrableSup.stopIndicator_of_le
-      (hB_int.stoppedProcess_localSeq n) hτn fun _ ↦ inf_le_right.trans inf_le_right)) ?_ ?_
+      (hB_int.stopIndicator_localSeq n) hτn fun _ ↦ inf_le_right.trans inf_le_right)) ?_ ?_
   · rw [stopIndicator_bot, stopIndicator_bot]
     filter_upwards [h_bot] with ω hω
     simp only [Set.indicator_apply, hω]
   · rw [← stopIndicator_sub]
-    exact (isStable_martingale.stopIndicator_of_le (Locally.stoppedProcess_localSeq hAB n) hτn
+    exact (isStable_martingale.stopIndicator_of_le (Locally.stopIndicator_localSeq hAB n) hτn
       fun _ ↦ inf_le_left).1
 
 /-- **Uniqueness of the Doob-Meyer decomposition of a local submartingale.** If `M + A = M' + A'`

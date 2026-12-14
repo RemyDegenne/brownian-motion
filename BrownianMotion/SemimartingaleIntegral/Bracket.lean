@@ -22,8 +22,8 @@ where `β(v, v')` is the continuous bilinear form `(x, y) ↦ ⟪B v x, B' v' y�
 the trace-class tensor quadratic variation of `X` (Métivier, 26.11). In particular the quadratic
 variation of `∫ B (V, dX)` is `∫ ⟨β(V, V), d[[X]]⟩`.
 
-For a real integrand `V` and semimartingales `X` and `Y` with values in `F`, the covariation of
-`V ● X` with `Y` is the classical `[V ● X, Y] = ∫ V d[X, Y]`.
+The file also contains the Kunita–Watanabe inequalities for the covariation of semimartingales and
+the continuity of the covariation for the convergence of the quadratic variations in probability.
 
 ## Main statements
 
@@ -32,12 +32,16 @@ For a real integrand `V` and semimartingales `X` and `Y` with values in `F`, the
   two integrals, up to indistinguishability and at a fixed time.
 * `ProbabilityTheory.IsSemimartingale.semimartQuadVariation_semimartIntegral_indistinguishable`:
   the quadratic variation of an integral.
-* `ProbabilityTheory.IsSemimartingale.semimartCovariation_semimartIntegral_left_indistinguishable`:
-  `[V ● X, Y] = ∫ V d[X, Y]` for a locally bounded predictable real process `V`.
 * `ProbabilityTheory.IsSemimartingale.ae_semimartCovariation_leftLimProcess_of_norm_le`: the case
   of the left-limit processes of bounded adapted processes with càdlàg paths.
-* `ProbabilityTheory.IsSemimartingale.ae_abs_semimartCovariation_sub_le`: a Kunita–Watanabe
-  inequality, `|[Y, Z]_t - [Y₁, Z]_t| ≤ √[Y - Y₁]_t √[Z]_t`.
+* `ProbabilityTheory.IsSemimartingale.ae_semimartCovariation_sub_sq_le`: the Kunita–Watanabe
+  inequality for increments, `(Δ[Y, Z])² ≤ Δ[Y] Δ[Z]`, and its consequences
+  `ProbabilityTheory.IsSemimartingale.ae_abs_semimartCovariation_le`,
+  `|[Y, Z]_t| ≤ √[Y]_t √[Z]_t`, and
+  `ProbabilityTheory.IsSemimartingale.ae_abs_semimartCovariation_sub_le`,
+  `|[Y, Z]_t - [Y₁, Z]_t| ≤ √[Y - Y₁]_t √[Z]_t`.
+* `ProbabilityTheory.IsSemimartingale.tendstoInMeasure_semimartCovariation_of_tendstoInMeasure`:
+  if `[Yₙ - Y]_t → 0` and `[Zₙ - Z]_t → 0` in probability, then `[Yₙ, Zₙ]_t → [Y, Z]_t`.
 * `ProbabilityTheory.IsSemimartingale.measure_le_semimartQuadVariation_le`: a Lenglart bound for
   the quadratic variation of an integral against a control process,
   `P([Y]_t ≥ 2ε) ≤ η P(Ω) / ε + P(A_t ∫_{(⊥, t]} ‖V‖² dA ≥ η)`.
@@ -60,6 +64,10 @@ predictable integrands by the monotone class principle
 `IsControlIntegrable.induction_of_norm_le`, first in `V`, then in `V'`: the covariation is
 additive, and continuous under bounded convergence by the Kunita–Watanabe inequality and the
 Lenglart bound. It extends to the locally bounded integrands by truncation.
+
+The Kunita–Watanabe inequality for increments follows from the monotonicity of the quadratic
+variation `[Y + q Z] = [Y] + 2 q [Y, Z] + q² [Z]` for rational `q`
+(`IsSemimartingale.ae_monotone_semimartQuadVariation_add`).
 
 ## References
 
@@ -819,6 +827,19 @@ theorem IsSemimartingale.semimartCovariation_ae_eq_of_ae_eq (hY : IsSemimartinga
   filter_upwards [h] with ω hω
   simp only [hω]
 
+/-- The covariation depends only on the increments: if `Y₁ - Y₁_⊥` and `Y - Y_⊥` are
+indistinguishable, then almost surely `[Y₁, Z]_t = [Y, Z]_t`. -/
+theorem IsSemimartingale.semimartCovariation_ae_eq_of_ae_sub_bot_eq (hY : IsSemimartingale Y 𝓕 P)
+    (hY₁ : IsSemimartingale Y₁ 𝓕 P) (hZ : IsSemimartingale Z 𝓕 P)
+    (h : ∀ᵐ ω ∂P, ∀ t, Y₁ t ω - Y₁ ⊥ ω = Y t ω - Y ⊥ ω) (t : ι) :
+    semimartCovariation Y₁ Z 𝓕 P t =ᵐ[P] semimartCovariation Y Z 𝓕 P t := by
+  refine tendstoInMeasure_ae_unique (hY₁.tendstoInMeasure_sum_inner hZ t)
+    ((hY.tendstoInMeasure_sum_inner hZ t).congr_left fun n ↦ ?_)
+  filter_upwards [h] with ω hω
+  have h_incr (s s' : ι) : Y₁ s ω - Y₁ s' ω = Y s ω - Y s' ω := by
+    rw [← sub_sub_sub_cancel_right _ _ (Y₁ ⊥ ω), hω, hω, sub_sub_sub_cancel_right]
+  simp only [h_incr]
+
 /-- The covariation is additive in its first argument, up to indistinguishability: if `Y` is
 indistinguishable from `Y₁ + Y₂`, then almost surely `[Y, Z]_t = [Y₁, Z]_t + [Y₂, Z]_t`. -/
 theorem IsSemimartingale.semimartCovariation_ae_eq_add (hY : IsSemimartingale Y 𝓕 P)
@@ -838,55 +859,169 @@ theorem IsSemimartingale.semimartCovariation_ae_eq_add (hY : IsSemimartingale Y 
   refine Finset.sum_congr rfl fun d _ ↦ congrArg (fun x ↦ inner ℝ x _) ?_
   abel
 
-omit [CompleteSpace H] in
-/-- **Cauchy–Schwarz inequality for differences of sums of inner products**. -/
-lemma abs_sum_inner_sub_sum_inner_le {κ : Type*} (s : Finset κ) {a a' c x : κ → H}
-    (hx : ∀ d ∈ s, x d = a d - a' d) :
-    |∑ d ∈ s, inner ℝ (a d) (c d) - ∑ d ∈ s, inner ℝ (a' d) (c d)|
-      ≤ √(∑ d ∈ s, inner ℝ (x d) (x d)) * √(∑ d ∈ s, inner ℝ (c d) (c d)) := by
-  have h : ∑ d ∈ s, (inner ℝ (a d) (c d) - inner ℝ (a' d) (c d))
-      = ∑ d ∈ s, inner ℝ (x d) (c d) :=
-    Finset.sum_congr rfl fun d hd ↦ by rw [← inner_sub_left, ← hx d hd]
-  rw [← Finset.sum_sub_distrib, h]
-  simp only [real_inner_self_eq_norm_sq]
-  exact (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum fun d _ ↦
-    abs_real_inner_le_norm _ _).trans (Real.sum_mul_le_sqrt_mul_sqrt s _ _))
+/-- **The covariation is bilinear for scalar multiples**: almost surely,
+`[a Y, b Z]_t = a b [Y, Z]_t` for all `t`. -/
+theorem IsSemimartingale.ae_semimartCovariation_smul (hY : IsSemimartingale Y 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) (a b : ℝ) :
+    ∀ᵐ ω ∂P, ∀ t, semimartCovariation (a • Y) (b • Z) 𝓕 P t ω
+      = a * b * semimartCovariation Y Z 𝓕 P t ω := by
+  have hY' := hY.const_smul a
+  have hZ' := hZ.const_smul b
+  refine indistinguishable_of_modification' ?_ ?_ fun t ↦ ?_
+  · filter_upwards [hY'.ae_locallyBoundedVariationOn_semimartCovariation hZ'] with ω h using h.1
+  · filter_upwards [hY.ae_locallyBoundedVariationOn_semimartCovariation hZ] with ω h
+    exact fun s ↦ (continuous_const_mul (a * b)).continuousAt.comp_continuousWithinAt (h.1 s)
+  · have h := (hY.tendstoInMeasure_sum_inner hZ t).comp₂ (hY.tendstoInMeasure_sum_inner hZ t)
+      (fun n ↦ aestronglyMeasurable_sum_inner_sub (P := P) (partitionIic n t)
+        hY.stronglyMeasurable hZ.stronglyMeasurable)
+      (fun n ↦ aestronglyMeasurable_sum_inner_sub (P := P) (partitionIic n t)
+        hY.stronglyMeasurable hZ.stronglyMeasurable)
+      (h := fun x _ ↦ a * b * x) (continuous_const.mul continuous_fst)
+    refine tendstoInMeasure_ae_unique (hY'.tendstoInMeasure_sum_inner hZ' t)
+      (h.congr_left fun n ↦ ae_of_all _ fun ω ↦ ?_)
+    simp only [Pi.smul_apply, ← smul_sub, real_inner_smul_left, real_inner_smul_right,
+      Finset.mul_sum]
+    refine Finset.sum_congr rfl fun d _ ↦ ?_
+    ring
+
+/-- **The quadratic form of the brackets is nondecreasing**: almost surely,
+`t ↦ a² [Y]_t + 2 a b [Y, Z]_t + b² [Z]_t` is nondecreasing, being `[a Y + b Z]`. -/
+theorem IsSemimartingale.ae_monotone_semimartQuadVariation_add (hY : IsSemimartingale Y 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) (a b : ℝ) :
+    ∀ᵐ ω ∂P, Monotone fun t ↦ a ^ 2 * semimartQuadVariation Y 𝓕 P t ω
+      + 2 * (a * b) * semimartCovariation Y Z 𝓕 P t ω
+      + b ^ 2 * semimartQuadVariation Z 𝓕 P t ω := by
+  have hY' := hY.const_smul a
+  have hZ' := hZ.const_smul b
+  filter_upwards [(hY'.add hZ').ae_monotone_semimartQuadVariation,
+    hY'.ae_semimartQuadVariation_add hZ',
+    hY.ae_semimartCovariation_smul hY a a, hY.ae_semimartCovariation_smul hZ a b,
+    hZ.ae_semimartCovariation_smul hZ b b] with ω hmono hadd h₁ h₂ h₃
+  have h_eq (t : ι) : semimartQuadVariation (a • Y + b • Z) 𝓕 P t ω
+      = a ^ 2 * semimartQuadVariation Y 𝓕 P t ω + 2 * (a * b) * semimartCovariation Y Z 𝓕 P t ω
+        + b ^ 2 * semimartQuadVariation Z 𝓕 P t ω := by
+    rw [hadd t, ← semimartCovariation_self (X := a • Y), ← semimartCovariation_self (X := b • Z),
+      h₁ t, h₂ t, h₃ t, semimartCovariation_self, semimartCovariation_self]
+    ring
+  intro s u hsu
+  have := hmono hsu
+  simp only [h_eq] at this
+  exact this
+
+/-- **Kunita–Watanabe inequality for increments**: almost surely, for all `s ≤ t`,
+`([Y, Z]_t - [Y, Z]_s)² ≤ ([Y]_t - [Y]_s) ([Z]_t - [Z]_s)`. For every rational `q`, the quadratic
+variation `[Y]_t + 2 q [Y, Z]_t + q² [Z]_t` of `Y + q Z` is nondecreasing. -/
+theorem IsSemimartingale.ae_semimartCovariation_sub_sq_le (hY : IsSemimartingale Y 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) :
+    ∀ᵐ ω ∂P, ∀ s t, s ≤ t →
+      (semimartCovariation Y Z 𝓕 P t ω - semimartCovariation Y Z 𝓕 P s ω) ^ 2
+        ≤ (semimartQuadVariation Y 𝓕 P t ω - semimartQuadVariation Y 𝓕 P s ω)
+          * (semimartQuadVariation Z 𝓕 P t ω - semimartQuadVariation Z 𝓕 P s ω) := by
+  filter_upwards [ae_all_iff.2 fun q : ℚ ↦ hY.ae_monotone_semimartQuadVariation_add hZ 1 q]
+    with ω hω s t hst
+  refine sq_le_mul_of_forall_rat fun q ↦ ?_
+  have h := hω q hst
+  simp only at h
+  linarith
+
+/-- **Kunita–Watanabe inequality**: almost surely, `|[Y, Z]_t| ≤ √[Y]_t √[Z]_t`. It is the
+inequality for increments between `⊥` and `t`. -/
+theorem IsSemimartingale.ae_abs_semimartCovariation_le (hY : IsSemimartingale Y 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) (t : ι) :
+    ∀ᵐ ω ∂P, |semimartCovariation Y Z 𝓕 P t ω|
+      ≤ √(semimartQuadVariation Y 𝓕 P t ω) * √(semimartQuadVariation Z 𝓕 P t ω) := by
+  filter_upwards [hY.ae_semimartCovariation_sub_sq_le hZ, hY.ae_semimartQuadVariation_nonneg]
+    with ω h h₀
+  have h' := h ⊥ t bot_le
+  simp only [semimartCovariation_bot, semimartQuadVariation_bot, Pi.zero_apply, sub_zero] at h'
+  rw [← Real.sqrt_mul (h₀ t)]
+  exact Real.abs_le_sqrt h'
 
 /-- **Kunita–Watanabe inequality for differences**: almost surely,
-`|[Y, Z]_t - [Y₁, Z]_t| ≤ √[Y - Y₁]_t √[Z]_t`. Both sides are limits of Riemann sums, for which
-this is the Cauchy–Schwarz inequality. -/
+`|[Y, Z]_t - [Y₁, Z]_t| ≤ √[Y - Y₁]_t √[Z]_t`. The left-hand side is `|[Y - Y₁, Z]_t|`. -/
 theorem IsSemimartingale.ae_abs_semimartCovariation_sub_le (hY : IsSemimartingale Y 𝓕 P)
     (hY₁ : IsSemimartingale Y₁ 𝓕 P) (hZ : IsSemimartingale Z 𝓕 P) (t : ι) :
     ∀ᵐ ω ∂P, |semimartCovariation Y Z 𝓕 P t ω - semimartCovariation Y₁ Z 𝓕 P t ω|
       ≤ √(semimartQuadVariation (Y - Y₁) 𝓕 P t ω) * √(semimartQuadVariation Z 𝓕 P t ω) := by
-  have hm {Y' Z' : ι → Ω → H} (hY' : IsSemimartingale Y' 𝓕 P) (hZ' : IsSemimartingale Z' 𝓕 P)
-      (n : ℕ) := aestronglyMeasurable_sum_inner_sub (P := P) (partitionIic n t)
-    hY'.stronglyMeasurable hZ'.stronglyMeasurable
-  have hYY₁ := hY.sub hY₁
-  have hQ := hYY₁.tendstoInMeasure_sum_inner hYY₁ t
-  have hR := hZ.tendstoInMeasure_sum_inner hZ t
-  rw [semimartCovariation_self] at hQ hR
+  filter_upwards [hY.semimartCovariation_ae_eq_add (hY.sub hY₁) hY₁ hZ
+      (ae_of_all _ fun ω t ↦ by simp) t, (hY.sub hY₁).ae_abs_semimartCovariation_le hZ t]
+    with ω h₁ h₂
+  rwa [h₁, Pi.add_apply, add_sub_cancel_right]
+
+/-- Almost surely, `[Y + Z]_t ≤ 2 [Y]_t + 2 [Z]_t`. -/
+theorem IsSemimartingale.ae_semimartQuadVariation_add_le (hY : IsSemimartingale Y 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) (t : ι) :
+    ∀ᵐ ω ∂P, semimartQuadVariation (Y + Z) 𝓕 P t ω
+      ≤ 2 * semimartQuadVariation Y 𝓕 P t ω + 2 * semimartQuadVariation Z 𝓕 P t ω := by
+  filter_upwards [hY.ae_semimartQuadVariation_add hZ, hY.ae_abs_semimartCovariation_le hZ t,
+    hY.ae_semimartQuadVariation_nonneg, hZ.ae_semimartQuadVariation_nonneg] with ω h₁ h₂ hY₀ hZ₀
+  rw [h₁ t]
+  linarith [(abs_le.1 h₂).2, Real.sq_sqrt (hY₀ t), Real.sq_sqrt (hZ₀ t),
+    sq_nonneg (√(semimartQuadVariation Y 𝓕 P t ω) - √(semimartQuadVariation Z 𝓕 P t ω))]
+
+/-- **Continuity of the covariation in its first argument**: if `[Yₙ - Y]_t → 0` in probability,
+then `[Yₙ, Z]_t → [Y, Z]_t` in probability, by the Kunita–Watanabe inequality
+`|[Yₙ, Z]_t - [Y, Z]_t| ≤ √[Yₙ - Y]_t √[Z]_t`. -/
+theorem IsSemimartingale.tendstoInMeasure_semimartCovariation_left_of_tendstoInMeasure
+    {Yn : ℕ → ι → Ω → H} (hY : IsSemimartingale Y 𝓕 P) (hYn : ∀ n, IsSemimartingale (Yn n) 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) {t : ι}
+    (h : TendstoInMeasure P (fun n ↦ semimartQuadVariation (Yn n - Y) 𝓕 P t) atTop 0) :
+    TendstoInMeasure P (fun n ↦ semimartCovariation (Yn n) Z 𝓕 P t) atTop
+      (semimartCovariation Y Z 𝓕 P t) := by
+  have hm {Y' : ι → Ω → H} (hY' : IsSemimartingale Y' 𝓕 P) :
+      AEStronglyMeasurable (semimartQuadVariation Y' 𝓕 P t) P :=
+    ((hY'.stronglyAdapted_semimartQuadVariation t).mono (𝓕.le t)).aestronglyMeasurable
+  have h' := h.comp₂ (tendstoInMeasure_of_tendsto_ae (fun _ ↦ hm hZ)
+    (ae_of_all _ fun _ ↦ tendsto_const_nhds)) (fun n ↦ hm ((hYn n).sub hY)) (fun _ ↦ hm hZ)
+    (h := fun x y ↦ √x * √y) (by fun_prop)
+  exact tendstoInMeasure_iff_tendstoInMeasure_sub.2 (tendstoInMeasure_zero_of_abs_le
+    (h'.congr_right (ae_of_all _ fun ω ↦ by simp)) fun n ↦
+      (hYn n).ae_abs_semimartCovariation_sub_le hY hZ t)
+
+/-- **Continuity of the covariation**: if `[Yₙ - Y]_t → 0` and `[Zₙ - Z]_t → 0` in probability,
+then `[Yₙ, Zₙ]_t → [Y, Z]_t` in probability. By the Kunita–Watanabe inequality,
+`|[Yₙ, Zₙ]_t - [Y, Z]_t| ≤ √[Yₙ - Y]_t √[Zₙ]_t + √[Zₙ - Z]_t √[Y]_t`, and
+`[Zₙ]_t ≤ 2 [Zₙ - Z]_t + 2 [Z]_t`. -/
+theorem IsSemimartingale.tendstoInMeasure_semimartCovariation_of_tendstoInMeasure
+    {Yn Zn : ℕ → ι → Ω → H} (hY : IsSemimartingale Y 𝓕 P) (hYn : ∀ n, IsSemimartingale (Yn n) 𝓕 P)
+    (hZ : IsSemimartingale Z 𝓕 P) (hZn : ∀ n, IsSemimartingale (Zn n) 𝓕 P) {t : ι}
+    (hY_lim : TendstoInMeasure P (fun n ↦ semimartQuadVariation (Yn n - Y) 𝓕 P t) atTop 0)
+    (hZ_lim : TendstoInMeasure P (fun n ↦ semimartQuadVariation (Zn n - Z) 𝓕 P t) atTop 0) :
+    TendstoInMeasure P (fun n ↦ semimartCovariation (Yn n) (Zn n) 𝓕 P t) atTop
+      (semimartCovariation Y Z 𝓕 P t) := by
+  have hm {Y' : ι → Ω → H} (hY' : IsSemimartingale Y' 𝓕 P) :
+      AEStronglyMeasurable (semimartQuadVariation Y' 𝓕 P t) P :=
+    ((hY'.stronglyAdapted_semimartQuadVariation t).mono (𝓕.le t)).aestronglyMeasurable
+  have hc {f : Ω → ℝ} (hf : AEStronglyMeasurable f P) :
+      TendstoInMeasure P (fun _ : ℕ ↦ f) atTop f :=
+    tendstoInMeasure_of_tendsto_ae (fun _ ↦ hf) (ae_of_all _ fun _ ↦ tendsto_const_nhds)
+  have hYm (n : ℕ) := hm ((hYn n).sub hY)
+  have hZm (n : ℕ) := hm ((hZn n).sub hZ)
+  have hZ2 (n : ℕ) : AEStronglyMeasurable (fun ω ↦ 2 * semimartQuadVariation (Zn n - Z) 𝓕 P t ω
+      + 2 * semimartQuadVariation Z 𝓕 P t ω) P :=
+    ((hZm n).const_mul 2).add ((hm hZ).const_mul 2)
   have hφ : Continuous fun p : ℝ × ℝ ↦ √p.1 * √p.2 := by fun_prop
-  have hQR := hQ.comp₂ hR (hm hYY₁ hYY₁) (hm hZ hZ) (h := fun x y ↦ √x * √y) hφ
-  have hQRm (n : ℕ) :=
-    hφ.comp_aestronglyMeasurable ((hm hYY₁ hYY₁ n).prodMk (hm hZ hZ n))
-  have key (n : ℕ) (ω : Ω) := abs_sum_inner_sub_sum_inner_le (partitionIic n t)
-    (a := fun d ↦ Y d ω - Y (leftStep (partitionIic n t) d) ω)
-    (a' := fun d ↦ Y₁ d ω - Y₁ (leftStep (partitionIic n t) d) ω)
-    (c := fun d ↦ Z d ω - Z (leftStep (partitionIic n t) d) ω)
-    (x := fun d ↦ (Y - Y₁) d ω - (Y - Y₁) (leftStep (partitionIic n t) d) ω)
-    fun d _ ↦ by simp only [Pi.sub_apply]; abel
-  have h₁ := ((hY.tendstoInMeasure_sum_inner hZ t).sub' (hY₁.tendstoInMeasure_sum_inner hZ t)
-    (hm hY hZ) (hm hY₁ hZ)).ae_le_of_eventually_le hQR
-    (fun n ↦ (hm hY hZ n).sub (hm hY₁ hZ n)) hQRm
-    (Eventually.of_forall fun n ↦ ae_of_all _ fun ω ↦ (le_abs_self _).trans (key n ω))
-  have h₂ := ((hY₁.tendstoInMeasure_sum_inner hZ t).sub' (hY.tendstoInMeasure_sum_inner hZ t)
-    (hm hY₁ hZ) (hm hY hZ)).ae_le_of_eventually_le hQR
-    (fun n ↦ (hm hY₁ hZ n).sub (hm hY hZ n)) hQRm
-    (Eventually.of_forall fun n ↦ ae_of_all _ fun ω ↦ (le_abs_self _).trans
-      ((abs_sub_comm _ _).trans_le (key n ω)))
-  filter_upwards [h₁, h₂] with ω h₁ h₂
-  exact abs_sub_le_iff.2 ⟨h₁, h₂⟩
+  -- `√[Yₙ - Y]_t √(2 [Zₙ - Z]_t + 2 [Z]_t) → 0` and `√[Zₙ - Z]_t √[Y]_t → 0`
+  have h₁ := hY_lim.comp₂ (hZ_lim.comp₂ (hc (hm hZ)) hZm (fun _ ↦ hm hZ)
+    (h := fun x y ↦ 2 * x + 2 * y) (by fun_prop)) hYm hZ2 (h := fun x y ↦ √x * √y) hφ
+  have h₂ := hZ_lim.comp₂ (hc (hm hY)) hZm (fun _ ↦ hm hY) (h := fun x y ↦ √x * √y) hφ
+  refine tendstoInMeasure_iff_tendstoInMeasure_sub.2 (tendstoInMeasure_zero_of_abs_le
+    ((h₁.add' h₂ (fun n ↦ hφ.comp_aestronglyMeasurable ((hYm n).prodMk (hZ2 n)))
+      fun n ↦ hφ.comp_aestronglyMeasurable ((hZm n).prodMk (hm hY))).congr_right
+        (ae_of_all _ fun ω ↦ by simp)) fun n ↦ ?_)
+  filter_upwards [(hYn n).ae_abs_semimartCovariation_sub_le hY (hZn n) t,
+    (hZn n).ae_abs_semimartCovariation_sub_le hZ hY t,
+    ((hZn n).sub hZ).ae_semimartQuadVariation_add_le hZ t] with ω e₁ e₂ e₃
+  rw [semimartCovariation_comm (X := Zn n), semimartCovariation_comm (X := Z)] at e₂
+  rw [sub_add_cancel] at e₃
+  calc |semimartCovariation (Yn n) (Zn n) 𝓕 P t ω - semimartCovariation Y Z 𝓕 P t ω|
+      = |(semimartCovariation (Yn n) (Zn n) 𝓕 P t ω - semimartCovariation Y (Zn n) 𝓕 P t ω)
+        + (semimartCovariation Y (Zn n) 𝓕 P t ω - semimartCovariation Y Z 𝓕 P t ω)| := by
+        rw [sub_add_sub_cancel]
+    _ ≤ √(semimartQuadVariation (Yn n - Y) 𝓕 P t ω) * √(semimartQuadVariation (Zn n) 𝓕 P t ω)
+        + √(semimartQuadVariation (Zn n - Z) 𝓕 P t ω) * √(semimartQuadVariation Y 𝓕 P t ω) :=
+        (abs_add_le _ _).trans (add_le_add e₁ e₂)
+    _ ≤ _ := by gcongr
 
 end CovariationAPI
 
@@ -1075,18 +1210,8 @@ theorem IsSemimartingale.tendstoInMeasure_semimartCovariation_semimartIntegral
     filter_upwards [(hD n).ae_semimartQuadVariation_nonneg] with ω hω h
     simp only [Pi.zero_apply, sub_zero] at h ⊢
     rwa [Real.eNorm_of_nonneg (hω t)] at h
-  -- the Kunita–Watanabe inequality
-  have hφ : Continuous fun p : ℝ × ℝ ↦ √p.1 * √p.2 := by fun_prop
-  have hQm (n : ℕ) : AEStronglyMeasurable
-      (semimartQuadVariation ((V n ●[B; 𝓕, P] X) - (W ●[B; 𝓕, P] X)) 𝓕 P t) P :=
-    (((hD n).stronglyAdapted_semimartQuadVariation t).mono (𝓕.le t)).aestronglyMeasurable
-  have hJm : AEStronglyMeasurable (semimartQuadVariation J 𝓕 P t) P :=
-    ((hJ.stronglyAdapted_semimartQuadVariation t).mono (𝓕.le t)).aestronglyMeasurable
-  have hQJ := hQ_lim.comp₂ (tendstoInMeasure_of_tendsto_ae (fun _ ↦ hJm)
-    (ae_of_all _ fun _ ↦ tendsto_const_nhds)) hQm (fun _ ↦ hJm) (h := fun x y ↦ √x * √y) hφ
-  refine tendstoInMeasure_iff_tendstoInMeasure_sub.2 (tendstoInMeasure_zero_of_abs_le
-    (hQJ.congr_right (ae_of_all _ fun ω ↦ by simp)) fun n ↦ ?_)
-  exact (hIs (V n)).ae_abs_semimartCovariation_sub_le (hIs W) hJ t
+  exact (hIs W).tendstoInMeasure_semimartCovariation_left_of_tendstoInMeasure (fun n ↦ hIs (V n))
+    hJ hQ_lim
 
 /-- **Closure of the covariation identities under bounded convergence**: if `Vₙ → W` pointwise,
 with a bound on the `Vₙ` uniform in `n` on every interval `Iic t`, if `[Vₙ ● X, J]_t = Rₙ` almost
@@ -1477,154 +1602,5 @@ theorem IsSemimartingale.semimartQuadVariation_semimartIntegral_indistinguishabl
   exact hX.semimartCovariation_semimartIntegral_indistinguishable hV hV_bdd hV hV_bdd
 
 end BracketGeneral
-
-
-section BracketReal
-
-variable {ι Ω F : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
-  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
-  [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
-  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
-  [𝓕.IsRightContinuous] [𝓕.IsComplete P] {X Y : ι → Ω → F}
-
-/-- The covariation of the integral of a left-continuous real process with a semimartingale: for a
-bounded adapted real process `U` with càdlàg paths, `[U₋ ● X, Y]_t = ∫_{(⊥, t]} U₋ d[X, Y]`. -/
-theorem IsSemimartingale.ae_semimartCovariation_leftLimProcess_left_of_norm_le
-    (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) {U : ι → Ω → ℝ}
-    (hU : StronglyAdapted 𝓕 U) (hU_cadlag : ∀ ω, IsCadlag (U · ω)) {C : ℝ}
-    (hU_le : ∀ t ω, ‖U t ω‖ ≤ C) (t : ι) :
-    ∀ᵐ ω ∂P, semimartCovariation (leftLimProcess U ●[𝓕, P] X) Y 𝓕 P t ω
-      = stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (leftLimProcess U · ω)
-          (semimartCovariation X Y 𝓕 P · ω) t := by
-  have hI := isSemimartingale_semimartIntegral
-    (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) (V := leftLimProcess U) (X := X)
-    (𝓕 := 𝓕) (P := P)
-  have hUl := hU.isStronglyPredictable_leftLimProcess_of_isCadlag hU_cadlag
-  have hUl_le (s : ι) (ω : Ω) : ‖leftLimProcess U s ω‖ ≤ C :=
-    (hU_cadlag ω).norm_sub_jump_le (t := s) (fun u _ ↦ hU_le u ω) le_rfl
-  have hI_eq := hX.semimartIntegral_eq_stochIntegral_of_bddAbove
-    (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) hUl
-    fun ω t ↦ ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hUl_le s ω⟩
-  have hm {Y' Z' : ι → Ω → F} (hY' : IsSemimartingale Y' 𝓕 P) (hZ' : IsSemimartingale Z' 𝓕 P)
-      (n : ℕ) := aestronglyMeasurable_sum_inner_sub (P := P) (partitionIic n t)
-    hY'.stronglyMeasurable hZ'.stronglyMeasurable
-  have hUm (d : ι) : StronglyMeasurable (U d) := (hU d).mono (𝓕.le d)
-  have hdX (n : ℕ) (d : ι) : StronglyMeasurable fun ω ↦
-      U (leftStep (partitionIic n t) d) ω • (X d ω - X (leftStep (partitionIic n t) d) ω) :=
-    (hUm _).smul ((hX.stronglyMeasurable d).sub (hX.stronglyMeasurable _))
-  -- the Riemann errors vanish in quadratic mean
-  have hR : TendstoInMeasure P (fun n ω ↦ ∑ d ∈ partitionIic n t,
-      ‖(leftLimProcess U ●[𝓕, P] X) d ω
-        - (leftLimProcess U ●[𝓕, P] X) (leftStep (partitionIic n t) d) ω
-        - U (leftStep (partitionIic n t) d) ω • (X d ω - X (leftStep (partitionIic n t) d) ω)‖
-          ^ 2) atTop 0 := by
-    refine (hX.tendstoInMeasure_sum_sq_riemann
-      (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) hU hU_cadlag hU_le t).congr_left
-      fun n ↦ ?_
-    filter_upwards [hI_eq] with ω hω
-    simp only [hω, ContinuousLinearMap.lsmul_apply]
-  have hRm (n : ℕ) : AEStronglyMeasurable (fun ω ↦ ∑ d ∈ partitionIic n t,
-      ‖(leftLimProcess U ●[𝓕, P] X) d ω
-        - (leftLimProcess U ●[𝓕, P] X) (leftStep (partitionIic n t) d) ω
-        - U (leftStep (partitionIic n t) d) ω • (X d ω - X (leftStep (partitionIic n t) d) ω)‖
-          ^ 2) P :=
-    (Finset.stronglyMeasurable_fun_sum _ fun d _ ↦ (((hI.stronglyMeasurable d).sub
-      (hI.stronglyMeasurable _)).sub (hdX n d)).norm.pow 2).aestronglyMeasurable
-  have hSm (n : ℕ) : AEStronglyMeasurable (fun ω ↦ ∑ d ∈ partitionIic n t,
-      inner ℝ (U (leftStep (partitionIic n t) d) ω • (X d ω - X (leftStep (partitionIic n t) d) ω))
-        (Y d ω - Y (leftStep (partitionIic n t) d) ω)) P :=
-    (Finset.stronglyMeasurable_fun_sum _ fun d _ ↦ (hdX n d).inner
-      ((hY.stronglyMeasurable d).sub (hY.stronglyMeasurable _))).aestronglyMeasurable
-  have hφ : Continuous fun p : ℝ × ℝ ↦ √p.1 * √p.2 := by fun_prop
-  have hRY := hR.comp₂ (hY.tendstoInMeasure_sum_inner hY t) hRm (hm hY hY)
-    (h := fun x y ↦ √x * √y) hφ
-  have hD := tendstoInMeasure_zero_of_abs_le (hRY.congr_right (ae_of_all _ fun ω ↦ by simp))
-    fun n ↦ ae_of_all _ fun ω ↦ (abs_sum_inner_sub_sum_inner_le (partitionIic n t)
-      (a := fun d ↦ (leftLimProcess U ●[𝓕, P] X) d ω
-        - (leftLimProcess U ●[𝓕, P] X) (leftStep (partitionIic n t) d) ω)
-      (a' := fun d ↦ U (leftStep (partitionIic n t) d) ω
-        • (X d ω - X (leftStep (partitionIic n t) d) ω))
-      (c := fun d ↦ Y d ω - Y (leftStep (partitionIic n t) d) ω) fun d _ ↦ rfl).trans_eq
-      (by simp only [real_inner_self_eq_norm_sq])
-  have hT := (hI.tendstoInMeasure_sum_inner hY t).sub' hD (hm hI hY)
-    fun n ↦ (hm hI hY n).sub (hSm n)
-  simp only [sub_sub_cancel, Pi.zero_apply, sub_zero] at hT
-  exact tendstoInMeasure_ae_unique hT ((hX.tendstoInMeasure_sum_mul_inner hY hU hU_cadlag
-    t).congr_left fun n ↦ ae_of_all _ fun ω ↦ Finset.sum_congr rfl fun d _ ↦
-      (real_inner_smul_left _ _ _).symm)
-
-/-- **The covariation of an integral with a semimartingale** (bounded case): for a bounded
-predictable real process `V`, `[V ● X, Y]_t = ∫_{(⊥, t]} V d[X, Y]`. -/
-theorem IsSemimartingale.ae_semimartCovariation_semimartIntegral_left_of_norm_le
-    (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) {V : ι → Ω → ℝ}
-    (hV : IsStronglyPredictable 𝓕 V) {C : ℝ} (hV_le : ∀ t ω, ‖V t ω‖ ≤ C) (t : ι) :
-    ∀ᵐ ω ∂P, semimartCovariation (V ●[𝓕, P] X) Y 𝓕 P t ω
-      = stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (V · ω)
-          (semimartCovariation X Y 𝓕 P · ω) t :=
-  hX.semimartCovariation_ae_eq_of_norm_le hY t
-    (fun V ω ↦ stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (V · ω)
-      (semimartCovariation X Y 𝓕 P · ω) t)
-    (fun U hU hU_cadlag C hC ↦
-      hX.ae_semimartCovariation_leftLimProcess_left_of_norm_le hY hU hU_cadlag hC t)
-    (fun V₁ V₂ h ↦ by
-      ext ω
-      exact stieltjesIntegral_congr fun s hs ↦ h s hs.1 ω)
-    (fun V₁ V₂ h₁ h₂ C₁ C₂ hC₁ hC₂ ↦ by
-      filter_upwards [hX.ae_locallyBoundedVariationOn_semimartCovariation hY]
-        with ω ⟨hrc, hbv⟩
-      exact stieltjesIntegral_add
-        (integrable_stieltjesMeasureIic_of_norm_le hbv hrc (h₁.stronglyMeasurable_apply_right ω)
-          fun s _ ↦ hC₁ s ω)
-        (integrable_stieltjesMeasureIic_of_norm_le hbv hrc (h₂.stronglyMeasurable_apply_right ω)
-          fun s _ ↦ hC₂ s ω))
-    (fun V W C hV hC h_lim ↦ by
-      filter_upwards [hX.ae_locallyBoundedVariationOn_semimartCovariation hY]
-        with ω ⟨hrc, hbv⟩
-      exact tendsto_stieltjesIntegral_of_norm_le hbv hrc
-        (fun n ↦ (hV n).stronglyMeasurable_apply_right ω) (fun n s _ ↦ hC n s ω)
-        fun s _ ↦ h_lim s ω)
-    hV hV_le
-
-/-- **The covariation of an integral with a semimartingale**: for a locally bounded predictable
-real process `V`, `[V ● X, Y] = ∫ V d[X, Y]` up to indistinguishability. -/
-theorem IsSemimartingale.semimartCovariation_semimartIntegral_left_indistinguishable
-    (hX : IsSemimartingale X 𝓕 P) (hY : IsSemimartingale Y 𝓕 P) {V : ι → Ω → ℝ}
-    (hV : IsStronglyPredictable 𝓕 V) (hV_bdd : ∀ ω t, BddAbove ((fun s ↦ ‖V s ω‖) '' Iic t)) :
-    semimartCovariation (V ●[𝓕, P] X) Y 𝓕 P ≡ᵐ[P] fun t ω ↦
-      stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ) (V · ω)
-        (semimartCovariation X Y 𝓕 P · ω) t := by
-  have hT_bdd (ω : Ω) (t : ι) : ∃ K, ∀ n : ℕ, ∀ s ≤ t,
-      ‖if ‖V s ω‖ ≤ n then V s ω else 0‖ ≤ K := by
-    obtain ⟨K, hK⟩ := hV_bdd ω t
-    exact ⟨K, fun n s hs ↦ norm_ite_norm_le_self.trans (hK ⟨s, hs, rfl⟩)⟩
-  have hT_lim (s : ι) (ω : Ω) :
-      Tendsto (fun n : ℕ ↦ if ‖V s ω‖ ≤ n then V s ω else 0) atTop (𝓝 (V s ω)) := by
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [eventually_ge_atTop ⌈‖V s ω‖⌉₊] with n hn
-    simp only [(Nat.le_ceil _).trans (Nat.cast_le.2 hn), ↓reduceIte]
-  refine indistinguishable_of_modification' ?_ ?_ fun t ↦ ?_
-  · filter_upwards [(isSemimartingale_semimartIntegral
-      (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] F →L[ℝ] F)) (V := V) (X := X) (𝓕 := 𝓕)
-      (P := P)).ae_locallyBoundedVariationOn_semimartCovariation hY] with ω h using h.1
-  · filter_upwards [hX.ae_locallyBoundedVariationOn_semimartCovariation hY]
-      with ω ⟨hrc, hbv⟩
-    refine isRightContinuous_stieltjesIntegral hbv hrc fun t ↦ ?_
-    obtain ⟨K, hK⟩ := hV_bdd ω t
-    exact integrable_stieltjesMeasureIic_of_norm_le hbv hrc (hV.stronglyMeasurable_apply_right ω)
-      fun s hs ↦ hK ⟨s, hs.2, rfl⟩
-  · refine hX.semimartCovariation_semimartIntegral_ae_eq_of_tendsto (fun n ↦ hV.ite_norm_le n)
-      hT_bdd hT_lim hY t
-      (R := fun n ω ↦ stieltjesIntegral (ContinuousLinearMap.mul ℝ ℝ)
-        (fun s ↦ if ‖V s ω‖ ≤ n then V s ω else 0) (semimartCovariation X Y 𝓕 P · ω) t)
-      (fun n ↦ hX.ae_semimartCovariation_semimartIntegral_left_of_norm_le hY (hV.ite_norm_le n)
-        (fun s ω ↦ norm_ite_norm_le_le (Nat.cast_nonneg _)) t) ?_
-    filter_upwards [hX.ae_locallyBoundedVariationOn_semimartCovariation hY]
-      with ω ⟨hrc, hbv⟩
-    obtain ⟨K, hK⟩ := hV_bdd ω t
-    exact tendsto_stieltjesIntegral_of_norm_le hbv hrc
-      (fun n ↦ (hV.ite_norm_le n).stronglyMeasurable_apply_right ω)
-      (fun n s hs ↦ norm_ite_norm_le_self.trans (hK ⟨s, hs.2, rfl⟩)) fun s _ ↦ hT_lim s ω
-
-end BracketReal
 
 end ProbabilityTheory

@@ -10,10 +10,14 @@ public import BrownianMotion.SemimartingaleIntegral.ChangeOfFiltration
 public import BrownianMotion.SemimartingaleIntegral.MeminHilbert
 
 /-!
-# Completeness of the space of semimartingales in the Émery topology
+# Completeness of the space of semimartingales in the Émery topology and Mémin's criterion
 
 A sequence of semimartingales which is Cauchy in the Émery topology (`CauchyEmery`) converges in
-the Émery topology to a semimartingale, for real or finite-dimensional values (Émery, Mémin).
+the Émery topology to a semimartingale, for real or finite-dimensional values (Émery, Mémin). As a
+consequence, a predictable process belongs to `L(X)` if and only if the integrals of its truncations
+form a Cauchy sequence in the Émery topology (Mémin's criterion): `L(X)` is the largest class of
+predictable processes to which the integral extends with dominated convergence in the Émery
+topology.
 
 ## Main statements
 
@@ -37,6 +41,17 @@ the Émery topology to a semimartingale, for real or finite-dimensional values (
   every `Iic T`, is càdlàg.
 * `ProbabilityTheory.SimpleProcess.tendstoUcp_integral`: the elementary integral is continuous for
   the convergence uniformly on compacts in probability of the integrators.
+* `ProbabilityTheory.isSemimartIntegrable_iff_cauchyEmery`: **Mémin's criterion
+  for vector integrands**: for `G` finite-dimensional, `V ∈ L(X)` if and only if the integrals of
+  the truncations `V 1_{‖V‖ ≤ n}` form a Cauchy sequence in the Émery topology.
+* `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery`: Mémin's criterion
+  for real integrands and real semimartingales, stated for the processes integrable for a
+  decomposition, and `ProbabilityTheory.IsSemimartingale.isDecompositionIntegrable_of_cauchyEmery`
+  for the hard direction.
+* `ProbabilityTheory.isSemimartIntegrable_iff_cauchyEmery_of_finiteDimensional`:
+  Mémin's criterion for real integrands and finite-dimensional semimartingales, and its version for
+  `IsDecompositionIntegrable`,
+  `IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery_of_finiteDimensional`.
 
 ## Implementation notes
 
@@ -58,10 +73,22 @@ property making the error uniform along the sequence; the monotone class princip
 `IsControlIntegrable.induction_of_norm_le` concludes. The uniformity in `K` comes from the Cauchy
 property again.
 
-In infinite dimension the statement fails for the Émery topology tested with real integrands (see
-`BrownianMotion.SemimartingaleIntegral.MeminVector`): the limit need not be a semimartingale. The
-Cauchy condition for the integrands with values in the dual makes the limit a good integrator for
-the dual integrands, which characterizes the semimartingales in a separable Hilbert space.
+Mémin's criterion follows: if the integrals of the truncations form a Cauchy sequence, they
+converge to a semimartingale, so that `V ∈ L(X)` by definition of `L(X)`
+(`IsSemimartIntegrable.of_tendstoEmery`). For real integrands, `L(X)` is the class of the processes
+integrable for a decomposition of `X`
+(`IsSemimartingale.isSemimartIntegrable_iff_isDecompositionIntegrable`), which gives the criterion
+for `IsDecompositionIntegrable`. Mémin's original proof estimates instead the integrals of the
+truncations against the parts of a decomposition of `X`, with its large jumps removed; those
+estimates are used for his closedness theorem (`BrownianMotion.SemimartingaleIntegral.Closedness`).
+
+In infinite dimension completeness and Mémin's criterion fail for the Émery topology tested with
+real integrands: for the trivial filtration, a real deterministic `X` with jumps `1 / n²` at times
+`tₙ`, `B (v, x) = x v` and `V tₙ = n eₙ` for an orthonormal sequence `eₙ`, the integrals of the
+truncations `∑_{k ≤ n} k⁻¹ eₖ 1_{t ≥ tₖ}` form a Cauchy sequence, but their limit has infinite
+variation and is not a semimartingale. The Cauchy condition for the integrands with values in the
+dual makes the limit a good integrator for the dual integrands, which characterizes the
+semimartingales in a separable Hilbert space.
 
 ## References
 
@@ -707,33 +734,14 @@ variable {ι Ω G : Type*} [ConditionallyCompleteLinearOrderBot ι] [Topological
   [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 
 omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
-/-- A finite sum of semimartingales is a semimartingale. -/
-lemma IsSemimartingale.finset_sum [CompleteSpace G] {κ : Type*} (s : Finset κ)
-    {X : κ → ι → Ω → G} (h : ∀ i ∈ s, IsSemimartingale (X i) 𝓕 P) :
-    IsSemimartingale (fun t ω ↦ ∑ i ∈ s, X i t ω) 𝓕 P := by
-  classical
-  induction s using Finset.induction_on with
-  | empty =>
-    simpa using (hasFiniteVariation_const (0 : G)).isSemimartingale (P := P)
-      (stronglyAdapted_zero G 𝓕)
-  | insert a s ha ih =>
-    simp_rw [Finset.sum_insert ha]
-    exact (h a (Finset.mem_insert_self a s)).add
-      (ih fun i hi ↦ h i (Finset.mem_insert_of_mem hi))
-
-omit [MeasurableSpace ι] [BorelSpace ι] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- A process with values in a finite-dimensional inner product space is a semimartingale if its
 coordinates in an orthonormal basis are. -/
 lemma isSemimartingale_of_forall_inner [FiniteDimensional ℝ G] {κ : Type*} [Fintype κ]
     (b : OrthonormalBasis κ ℝ G) {Z : ι → Ω → G}
     (h : ∀ i, IsSemimartingale (fun t ω ↦ inner ℝ (b i) (Z t ω)) 𝓕 P) :
-    IsSemimartingale Z 𝓕 P := by
-  have h_sum : Z = fun t ω ↦ ∑ i, inner ℝ (b i) (Z t ω) • b i := by
-    ext t ω
-    exact (b.sum_repr' (Z t ω)).symm
-  rw [h_sum]
-  exact IsSemimartingale.finset_sum _ fun i _ ↦
-    (h i).continuousLinearMap_comp ((ContinuousLinearMap.id ℝ ℝ).smulRight (b i))
+    IsSemimartingale Z 𝓕 P :=
+  isSemimartingale_of_forall_basis_repr b.toBasis fun i ↦ by
+    simpa only [b.coe_toBasis_repr_apply, b.repr_apply_apply] using h i
 
 /-- **Completeness of the finite-dimensional semimartingales in the Émery topology**: a Cauchy
 sequence of semimartingales with values in a finite-dimensional inner product space converges in
@@ -774,7 +782,7 @@ values in the unit ball of the dual, uniformly in `K`. Then `Y n` converges in t
 to a semimartingale. The limit uniformly on compacts in probability is a good integrator for the
 dual integrands (`isGoodIntegrator_of_tendstoUcp`), hence a semimartingale by the
 Bichteler–Dellacherie theorem in Hilbert spaces. The condition on the dual integrands cannot be
-dropped (`BrownianMotion.SemimartingaleIntegral.MeminVector`). -/
+dropped (see the module docstring). -/
 theorem CauchyEmery.exists_tendstoEmery_of_dual (h : CauchyEmery 𝓕 P Y)
     (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
     (h_dual : ∀ (T : ι) (ε : ℝ≥0∞), 0 < ε → Tendsto (fun p : ℕ × ℕ ↦
@@ -790,5 +798,107 @@ theorem CauchyEmery.exists_tendstoEmery_of_dual (h : CauchyEmery 𝓕 P Y)
   exact ⟨Z, hZ, h.tendstoEmery_of_tendstoUcp hY hZ h_ucp⟩
 
 end Hilbert
+
+/-! ### Mémin's criterion -/
+
+section Memin
+
+variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [MeasurableSpace ι] [BorelSpace ι] [PolishSpace ι]
+  [NormedAddCommGroup E] [NormedSpace ℝ E]
+  [NormedAddCommGroup F] [InnerProductSpace ℝ F] [CompleteSpace F]
+  [NormedAddCommGroup G] [InnerProductSpace ℝ G] [CompleteSpace G]
+  {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
+  [𝓕.IsRightContinuous] [𝓕.IsComplete P]
+
+section Vector
+
+variable {B : E →L[ℝ] F →L[ℝ] G} {X : ι → Ω → F} {V : ι → Ω → E}
+
+omit [CompleteSpace F] in
+/-- **Mémin's criterion for vector integrands**: for a predictable process `V` and an integral with
+values in a finite-dimensional space, `V ∈ L(X)` if and only if (versions of) the integrals of the
+truncations `V 1_{‖V‖ ≤ n}` form a Cauchy sequence in the Émery topology. A Cauchy sequence
+converges to a semimartingale by completeness
+(`ProbabilityTheory.CauchyEmery.exists_tendstoEmery_of_finiteDimensional`). The integrator `X`
+need not be assumed to be a semimartingale. -/
+theorem isSemimartIntegrable_iff_cauchyEmery [FiniteDimensional ℝ G]
+    (hV : IsStronglyPredictable 𝓕 V)
+    {Y : ℕ → ι → Ω → G} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n : ℕ, ∀ᵐ ω ∂P, ∀ t, Y n t ω
+      = stochIntegral B (fun t ω ↦ if ‖V t ω‖ ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    IsSemimartIntegrable B V X 𝓕 P ↔ CauchyEmery 𝓕 P Y := by
+  refine ⟨fun h ↦ (h.tendstoEmery hY hY_eq).cauchyEmery hY isSemimartingale_semimartIntegral,
+    fun h ↦ ?_⟩
+  obtain ⟨Z, hZ, hYZ⟩ := h.exists_tendstoEmery_of_finiteDimensional hY
+  exact .of_tendstoEmery hV hY hY_eq hZ hYZ
+
+end Vector
+
+section FiniteDimensional
+
+variable {X : ι → Ω → F} {V : ι → Ω → ℝ}
+
+/-- **Mémin's criterion in finite dimension**: for a process `X` with values in a
+finite-dimensional real inner product space and a predictable real process `V`, `V` is integrable
+with respect to `X` if and only if (versions `Y n` of) the integrals of the truncations
+`V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology. -/
+theorem isSemimartIntegrable_iff_cauchyEmery_of_finiteDimensional
+    [FiniteDimensional ℝ F] (hV : IsStronglyPredictable 𝓕 V)
+    {Y : ℕ → ι → Ω → F} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    IsSemimartIntegrable (ContinuousLinearMap.lsmul ℝ ℝ) V X 𝓕 P ↔ CauchyEmery 𝓕 P Y :=
+  isSemimartIntegrable_iff_cauchyEmery hV hY fun n ↦ by
+    simpa only [Real.norm_eq_abs] using hY_eq n
+
+/-- **Maximality of the class of integrands in finite dimension** (Mémin): for a semimartingale `X`
+with values in a finite-dimensional real inner product space and a predictable real process `V`, `V`
+is integrable for a decomposition of `X` if and only if (versions `Y n` of) the integrals of the
+truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology. They then converge to
+`∫ V dX` in the Émery topology (`IsSemimartingale.tendstoEmery_decompositionIntegral`). The
+statement is false for infinite-dimensional `F`. -/
+theorem IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery_of_finiteDimensional
+    [FiniteDimensional ℝ F] (hX : IsSemimartingale X 𝓕 P) (hV : IsStronglyPredictable 𝓕 V)
+    {Y : ℕ → ι → Ω → F} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    IsDecompositionIntegrable V X 𝓕 P ↔ CauchyEmery 𝓕 P Y := by
+  rw [← hX.isSemimartIntegrable_iff_isDecompositionIntegrable]
+  exact isSemimartIntegrable_iff_cauchyEmery_of_finiteDimensional hV hY hY_eq
+
+end FiniteDimensional
+
+section Real
+
+variable {X V : ι → Ω → ℝ}
+
+/-- **Maximality of the class of integrands** (Mémin): for a real semimartingale `X` and a
+predictable real process `V`, `V` is integrable with respect to `X` if and only if (versions `Y n`
+of) the integrals of the truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology.
+They then converge to `∫ V dX` in the Émery topology
+(`IsSemimartingale.tendstoEmery_decompositionIntegral`). -/
+theorem IsSemimartingale.isDecompositionIntegrable_iff_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω) :
+    IsDecompositionIntegrable V X 𝓕 P ↔ CauchyEmery 𝓕 P Y :=
+  hX.isDecompositionIntegrable_iff_cauchyEmery_of_finiteDimensional hV hY hY_eq
+
+/-- **Maximality of the class of integrands** (Mémin), the hard direction: for a real
+semimartingale `X` and a predictable real process `V`, if (versions `Y n` of) the integrals of the
+truncations `V 1_{|V| ≤ n}` form a Cauchy sequence in the Émery topology, then `V` is integrable
+with respect to `X`. -/
+theorem IsSemimartingale.isDecompositionIntegrable_of_cauchyEmery (hX : IsSemimartingale X 𝓕 P)
+    (hV : IsStronglyPredictable 𝓕 V) {Y : ℕ → ι → Ω → ℝ} (hY : ∀ n, IsSemimartingale (Y n) 𝓕 P)
+    (hY_eq : ∀ n, ∀ᵐ ω ∂P, ∀ t, Y n t ω = stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ)
+      (fun t ω ↦ if |V t ω| ≤ n then V t ω else 0) X 𝓕 P t ω)
+    (h : CauchyEmery 𝓕 P Y) :
+    IsDecompositionIntegrable V X 𝓕 P :=
+  (hX.isDecompositionIntegrable_iff_cauchyEmery hV hY hY_eq).2 h
+
+end Real
+
+end Memin
 
 end ProbabilityTheory

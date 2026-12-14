@@ -141,6 +141,15 @@ lemma debut_mem_set [WellFoundedLT ι] (h : ∃ t ≥ n, (t, ω) ∈ E) :
 lemma debut_mem_set_of_ne_top [WellFoundedLT ι] (h : debut E n ω ≠ ⊤) :
     ((debut E n ω).untopA, ω) ∈ E := Function.hittingAfter_mem_of_ne_top h
 
+/-- If the section `{t | n ≤ t ∧ (t, ω) ∈ E}` of a set `E` is finite and nonempty, then the début
+of `E` after `n` at `ω` belongs to that section. -/
+lemma debut_mem_set_of_finite (hfin : {t | n ≤ t ∧ (t, ω) ∈ E}.Finite) (h : ∃ t ≥ n, (t, ω) ∈ E) :
+    ((debut E n ω).untopA, ω) ∈ E := by
+  have hmem : sInf {t | n ≤ t ∧ (t, ω) ∈ E} ∈ {t | n ≤ t ∧ (t, ω) ∈ E} :=
+    Set.Nonempty.csInf_mem h hfin
+  simp only [debut_eq_ite, ge_iff_le, ite_eq_left h, WithTop.untopD_coe]
+  exact hmem.2
+
 lemma debut_le_of_mem (ht : n ≤ t) (h_mem : (t, ω) ∈ E) :
     debut E n ω ≤ t := Function.hittingAfter_le_of_mem ht h_mem
 

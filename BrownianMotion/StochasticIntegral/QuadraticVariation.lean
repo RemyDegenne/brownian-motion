@@ -220,11 +220,9 @@ theorem predQuadVariation_stopIndicator (hX : IsLocallySquareIntegrable X 𝓕 P
     (fun ω ↦ (monotone_predQuadVariation ω).stoppedProcess_indicator _ _)
     (isStable_hasLocallyIntegrableSup ⟨X; P, 𝓕⟩ₘ hasLocallyIntegrableSup_predQuadVariation τ hτ)
     (ae_of_all _ fun ω ↦ ?_)
-  · have h := isStable_martingale.locally _
+  · have h := isStable_iff_stopIndicator.1 isStable_martingale.locally _
       (isLocalMartingale_sq_norm_sub_predQuadVariation hX hX_cadlag) τ hτ
-    rw [stoppedProcess_indicator_eq_stopIndicator,
-      stopIndicator_comp₂ (f := fun (x : E) (a : ℝ) ↦ ‖x‖ ^ 2 - a) (by simp)] at h
-    exact h
+    rwa [stopIndicator_comp₂ (f := fun (x : E) (a : ℝ) ↦ ‖x‖ ^ 2 - a) (by simp)] at h
   · simp [stopIndicator_bot_apply]
 
 /-- The predictable quadratic variation is quadratic: `⟨c • X⟩` and `c ^ 2 • ⟨X⟩` are

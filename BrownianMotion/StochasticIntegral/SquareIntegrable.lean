@@ -870,20 +870,10 @@ lemma IsLocallySquareIntegrable.isLocalSubmartingale_sq_norm [SigmaFiniteFiltrat
     [OrderBot ι] [OrderTopology ι] [CompleteSpace E]
     (hX : IsLocallySquareIntegrable X 𝓕 P) :
     IsLocalSubmartingale (fun t ω ↦ ‖X t ω‖ ^ 2) 𝓕 P := by
-  have h_stopped_sq_norm {τ : Ω → WithTop ι} :
-      stoppedProcess (fun t ↦ {ω | ⊥ < τ ω}.indicator (fun ω ↦ ‖X t ω‖ ^ 2)) τ =
-        fun t ω ↦ ‖stoppedProcess (fun t ↦ {ω | ⊥ < τ ω}.indicator (X t)) τ t ω‖ ^ 2 := by
-    ext t ω
-    by_cases hτ : ⊥ < τ ω <;> simp [stoppedProcess, hτ]
-  unfold IsLocalSubmartingale
-  change Locally (fun Y : ι → Ω → ℝ ↦ Submartingale Y 𝓕 P ∧
-      ∀ ω, IsCadlag (Y · ω)) 𝓕 (fun t ω ↦ ‖X t ω‖ ^ 2) P
-  refine ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
-  have hXn := hX.stoppedProcess_localSeq n
-  constructor
-  · simpa [h_stopped_sq_norm] using hXn.submartingale_sq_norm
-  · intro ω
-    simpa [h_stopped_sq_norm] using IsCadlag.norm_sq (hXn.cadlag ω)
+  refine locally_iff_stopIndicator.2 ⟨hX.localSeq, hX.isLocalizingSequence_localSeq, fun n ↦ ?_⟩
+  have hXn := hX.stopIndicator_localSeq n
+  rw [stopIndicator_comp (g := fun x : E ↦ ‖x‖ ^ 2) (by simp)]
+  exact ⟨hXn.submartingale_sq_norm, fun ω ↦ (hXn.cadlag ω).norm_sq⟩
 
 /-- Square integrable martingales are a stable class. -/
 lemma isStable_isSquareIntegrable [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι]

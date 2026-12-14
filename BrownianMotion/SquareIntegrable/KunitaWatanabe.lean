@@ -24,8 +24,6 @@ function of locally bounded variation such that `(g t - g s)² ≤ (f t - f s) (
 
 ## Main statements
 
-* `StieltjesFunction.stieltjesMeasureIic_eq_toSignedMeasure`: the Stieltjes measure on `Iic t` of
-  an increasing right-continuous function is the restriction to `Iic t` of its Stieltjes measure.
 * `lintegral_mul_variation_stieltjesMeasureIic_le`: the deterministic Cauchy-Schwarz inequality
   for Stieltjes measures.
 * `ProbabilityTheory.predQuadVariation_add_smul`: `⟨M + r N⟩ = ⟨M⟩ + 2 r ⟨M, N⟩ + r² ⟨N⟩`, up to
@@ -38,7 +36,8 @@ function of locally bounded variation such that `(g t - g s)² ≤ (f t - f s) (
 
 The measure `|d⟨M, N⟩|` on `Iic T` is the variation of the vector measure
 `stieltjesMeasureIic (⟨M, N⟩ · ω) T`, as in the definition of the pathwise Stieltjes integral
-`stieltjesIntegral`. The measures `d⟨M⟩` and `d⟨N⟩` are given by `predQuadVariationKernel`.
+`stieltjesIntegral`. The measures `d⟨M⟩` and `d⟨N⟩` are the Stieltjes measures
+`stieltjesMeasureOfMono` of the paths of `⟨M⟩` and `⟨N⟩`.
 
 The proof of the deterministic inequality goes through densities with respect to
 `m = df + dh` on `Iic T`: with `df = α m`, `dg = β m` and `dh = γ m`, the measure
@@ -101,44 +100,7 @@ section Deterministic
 
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι] [OrderTopology ι]
   [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι] [BorelSpace ι]
-
-namespace StieltjesFunction
-
-omit [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι] [CompactIccSpace ι]
-  [MeasurableSpace ι] [BorelSpace ι] in
-/-- A Stieltjes function has locally bounded variation. -/
-lemma locallyBoundedVariationOn (f : StieltjesFunction ι) :
-    LocallyBoundedVariationOn f univ :=
-  (f.mono.monotoneOn univ).locallyBoundedVariationOn
-
-omit [OrderBot ι] [OrderTopology ι] [SecondCountableTopology ι] [CompactIccSpace ι]
-  [MeasurableSpace ι] [BorelSpace ι] in
-/-- A Stieltjes function is right-continuous. -/
-lemma isRightContinuous (f : StieltjesFunction ι) : IsRightContinuous f :=
-  fun x ↦ continuousWithinAt_Ioi_iff_Ici.2 (f.right_continuous x)
-
--- TODO: `ProbabilityTheory.stieltjesMeasureIic_eq_toSignedMeasure` in
--- `BrownianMotion/Compensator/FiniteVariation.lean` is the version for the paths of a process.
-/-- The Stieltjes measure on `Iic t` of an increasing right-continuous function `f` is the
-restriction to `Iic t` of the Stieltjes measure of `f`. -/
-lemma stieltjesMeasureIic_eq_toSignedMeasure (f : StieltjesFunction ι) (t : ι) :
-    stieltjesMeasureIic f t = (f.measure.restrict (Iic t)).toSignedMeasure := by
-  refine VectorMeasure.ext_of_Ioc (fun a b hab ↦ ?_) ?_
-  · rw [stieltjesMeasureIic_Ioc f.locallyBoundedVariationOn f.isRightContinuous hab,
-      Measure.toSignedMeasure_apply_measurable measurableSet_Ioc, measureReal_def,
-      Measure.restrict_apply measurableSet_Ioc, Ioc_inter_Iic, measure_Ioc]
-    rcases le_total a t with hat | hta
-    · rw [min_eq_left hat, ENNReal.toReal_ofReal (sub_nonneg.2 (f.mono (le_min hab hat)))]
-    · rw [min_eq_right hta, min_eq_right (hta.trans hab), sub_self,
-        ENNReal.ofReal_eq_zero.2 (sub_nonpos.2 (f.mono hta)), ENNReal.toReal_zero]
-  · rw [stieltjesMeasureIic_botSet f.locallyBoundedVariationOn f.isRightContinuous,
-      Measure.toSignedMeasure_apply_measurable measurableSet_botSet, measureReal_def,
-      Measure.restrict_apply measurableSet_botSet,
-      measure_mono_null inter_subset_left (measure_botSet _), ENNReal.toReal_zero]
-
-end StieltjesFunction
-
-variable {f h : StieltjesFunction ι} {g : ι → ℝ}
+  {f h : StieltjesFunction ι} {g : ι → ℝ}
 
 /-- If `(g t - g s)² ≤ (f t - f s) (h t - h s)` for all `s ≤ t`, then for every real `x` the signed
 measure `df + 2 x dg + x² dh` on `Iic T` is nonnegative. -/
@@ -349,12 +311,13 @@ is the variation of the Stieltjes measure of the path of `⟨M, N⟩`. -/
 theorem lintegral_mul_variation_predQuadCovariation_le :
     ∀ᵐ ω ∂P, ∀ (T : ι) {H K : ι → ℝ≥0∞}, Measurable H → Measurable K →
       ∫⁻ s, H s * K s ∂(stieltjesMeasureIic (⟨M, N; P, 𝓕⟩ₘ · ω) T).variation
-        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(predQuadVariationKernel M P 𝓕 ω)) ^ (1 / 2 : ℝ)
-          * (∫⁻ s in Iic T, K s ^ 2 ∂(predQuadVariationKernel N P 𝓕 ω)) ^ (1 / 2 : ℝ) := by
+        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ)
+          * (∫⁻ s in Iic T, K s ^ 2 ∂(stieltjesMeasureOfMono (⟨N; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ) := by
   filter_upwards [predQuadCovariation_sub_sq_le hM hN hM_cadlag hN_cadlag] with ω hω T H K hH hK
-  rw [predQuadVariationKernel, predQuadVariationKernel,
-    StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-    StieltjesFunction.kernelOfRightContAdaptedMono_apply]
+  rw [← StieltjesFunction.measure_rightContMono (isRightContinuous_predQuadVariation M P 𝓕)
+      monotone_predQuadVariation,
+    ← StieltjesFunction.measure_rightContMono (isRightContinuous_predQuadVariation N P 𝓕)
+      monotone_predQuadVariation]
   exact lintegral_mul_variation_stieltjesMeasureIic_le
     (locallyBoundedVariationOn_predQuadCovariation ω)
     (isCadlag_predQuadCovariation ω).isRightContinuous hω T hH hK
@@ -390,8 +353,8 @@ example {𝓕 : Filtration ℕ mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P]
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (hN_cadlag : ∀ ω, IsCadlag (N · ω)) :
     ∀ᵐ ω ∂P, ∀ (T : ℕ) {H K : ℕ → ℝ≥0∞}, Measurable H → Measurable K →
       ∫⁻ s, H s * K s ∂(stieltjesMeasureIic (⟨M, N; P, 𝓕⟩ₘ · ω) T).variation
-        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(predQuadVariationKernel M P 𝓕 ω)) ^ (1 / 2 : ℝ)
-          * (∫⁻ s in Iic T, K s ^ 2 ∂(predQuadVariationKernel N P 𝓕 ω)) ^ (1 / 2 : ℝ) :=
+        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ)
+          * (∫⁻ s in Iic T, K s ^ 2 ∂(stieltjesMeasureOfMono (⟨N; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ) :=
   lintegral_mul_variation_predQuadCovariation_le hM hN hM_cadlag hN_cadlag
 
 example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplete P] {M N : ℝ≥0 → Ω → F}
@@ -399,8 +362,8 @@ example {𝓕 : Filtration ℝ≥0 mΩ} [𝓕.IsRightContinuous] [𝓕.IsComplet
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (hN_cadlag : ∀ ω, IsCadlag (N · ω)) :
     ∀ᵐ ω ∂P, ∀ (T : ℝ≥0) {H K : ℝ≥0 → ℝ≥0∞}, Measurable H → Measurable K →
       ∫⁻ s, H s * K s ∂(stieltjesMeasureIic (⟨M, N; P, 𝓕⟩ₘ · ω) T).variation
-        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(predQuadVariationKernel M P 𝓕 ω)) ^ (1 / 2 : ℝ)
-          * (∫⁻ s in Iic T, K s ^ 2 ∂(predQuadVariationKernel N P 𝓕 ω)) ^ (1 / 2 : ℝ) :=
+        ≤ (∫⁻ s in Iic T, H s ^ 2 ∂(stieltjesMeasureOfMono (⟨M; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ)
+          * (∫⁻ s in Iic T, K s ^ 2 ∂(stieltjesMeasureOfMono (⟨N; P, 𝓕⟩ₘ · ω))) ^ (1 / 2 : ℝ) :=
   lintegral_mul_variation_predQuadCovariation_le hM hN hM_cadlag hN_cadlag
 
 end Examples

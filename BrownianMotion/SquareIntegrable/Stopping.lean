@@ -124,11 +124,9 @@ theorem predQuadVariation_stoppedProcess (hX : IsLocallySquareIntegrable X 𝓕 
     (ae_of_all _ fun ω ↦ by simp [stopIndicator_bot_apply])
   have h₁ : IsLocalMartingale
       (fun t ω ↦ ‖stopIndicator τ X t ω‖ ^ 2 - stopIndicator τ ⟨X; P, 𝓕⟩ₘ t ω) 𝓕 P := by
-    have h := isStable_martingale.locally _
+    have h := isStable_iff_stopIndicator.1 isStable_martingale.locally _
       (isLocalMartingale_sq_norm_sub_predQuadVariation hX hX_cadlag) τ hτ
-    rw [stoppedProcess_indicator_eq_stopIndicator,
-      stopIndicator_comp₂ (f := fun (x : E) (a : ℝ) ↦ ‖x‖ ^ 2 - a) (by simp)] at h
-    exact h
+    rwa [stopIndicator_comp₂ (f := fun (x : E) (a : ℝ) ↦ ‖x‖ ^ 2 - a) (by simp)] at h
   have h₂ := isLocalMartingale_const_of_stronglyMeasurable (P := P)
     (((hX_adapt ⊥).norm.pow 2).indicator hS)
   convert h₁.add h₂ using 1

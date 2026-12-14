@@ -38,7 +38,7 @@ measures of the paths give mass `f s - f p` to `{s}`.
 
 ## Main statements
 
-* `MeasureTheory.integral_integral_kernelOfRightContAdaptedMono_eq_of_martingale`: if `A - B` is a
+* `MeasureTheory.integral_integral_stieltjesMeasureOfMono_eq_of_martingale`: if `A - B` is a
   martingale, then `E[∫ H dA] = E[∫ H dB]` for every bounded predictable integrand `H`.
 * `MeasureTheory.ae_eq_top_of_martingale_sub`: if `A` and `B` are predictable, integrable, with
   monotone right-continuous paths, equal at `⊥`, and `A - B` is a martingale, then `A ⊤ = B ⊤`
@@ -188,56 +188,6 @@ lemma g_top_sub_g_bot (n : ℕ) (f : ι → ℝ) :
   simp_rw [← g_sub_g]
   exact (sum_sub_pred (fun u : mesh ι n ↦ g (f u))).symm
 
-/-- The mesh cells `meshPredIoc n u` are pairwise disjoint. -/
-lemma eq_of_mem_meshPredIoc {u v : mesh ι n} (hu : s ∈ meshPredIoc n u)
-    (hv : s ∈ meshPredIoc n v) : u = v := by
-  by_contra huv
-  rcases lt_or_gt_of_ne huv with h | h
-  · exact absurd (hu.2.trans (Subtype.coe_le_coe.2 (le_pred_of_lt h))) (not_le.2 hv.1)
-  · exact absurd (hv.2.trans (Subtype.coe_le_coe.2 (le_pred_of_lt h))) (not_le.2 hu.1)
-
-/-- The point `⊥` belongs to no mesh cell. -/
-lemma bot_notMem_meshPredIoc (u : mesh ι n) : ⊥ ∉ meshPredIoc n u :=
-  fun h ↦ absurd h.1 (not_lt.2 bot_le)
-
-/-- Evaluation of a sum of indicators of mesh cells at a point of the cell `meshPredIoc n u`. -/
-lemma sum_indicator_meshPredIoc_of_mem {M : Type*} [AddCommMonoid M] (c : mesh ι n → ι → M)
-    {u : mesh ι n} (hs : s ∈ meshPredIoc n u) :
-    ∑ v : mesh ι n, (meshPredIoc n v).indicator (c v) s = c u s := by
-  rw [Finset.sum_eq_single_of_mem u (Finset.mem_univ _), Set.indicator_of_mem hs]
-  exact fun v _ hvu ↦ Set.indicator_of_notMem (fun hv ↦ hvu (eq_of_mem_meshPredIoc hv hs)) _
-
-/-- A sum of indicators of mesh cells vanishes at `⊥`. -/
-lemma sum_indicator_meshPredIoc_bot {M : Type*} [AddCommMonoid M] (c : mesh ι n → ι → M) :
-    ∑ v : mesh ι n, (meshPredIoc n v).indicator (c v) ⊥ = 0 :=
-  Finset.sum_eq_zero fun v _ ↦ Set.indicator_of_notMem (bot_notMem_meshPredIoc v) _
-
-/-- The smallest point of the `n`-th mesh which is greater than or equal to `s`. It is the right
-endpoint of the mesh cell containing `s` (if `s ≠ ⊥`). -/
-noncomputable def meshCell (n : ℕ) (s : ι) : mesh ι n :=
-  (Finset.univ.filter fun u : mesh ι n ↦ s ≤ (u : ι)).min' ⟨⊤, by simp⟩
-
-lemma le_meshCell (n : ℕ) (s : ι) : s ≤ (meshCell n s : ι) :=
-  (Finset.mem_filter.1 (Finset.min'_mem _ (⟨⊤, by simp⟩ :
-    (Finset.univ.filter fun u : mesh ι n ↦ s ≤ (u : ι)).Nonempty))).2
-
-lemma meshCell_le {u : mesh ι n} (hu : s ≤ (u : ι)) : meshCell n s ≤ u :=
-  Finset.min'_le _ u (Finset.mem_filter.2 ⟨Finset.mem_univ u, hu⟩)
-
-lemma meshCell_ne_bot (n : ℕ) (hs : s ≠ ⊥) : meshCell n s ≠ ⊥ := by
-  intro hc
-  have h := le_meshCell n s
-  rw [hc, bot_eq_bot] at h
-  exact hs (le_bot_iff.1 h)
-
-lemma pred_meshCell_lt (n : ℕ) (hs : s ≠ ⊥) : ((pred (meshCell n s) : mesh ι n) : ι) < s :=
-  not_le.1 fun hcon ↦ absurd (meshCell_le hcon)
-    (not_le.2 (pred_lt_iff_ne_bot.2 (meshCell_ne_bot n hs)))
-
-/-- Every `s ≠ ⊥` belongs to the mesh cell with right endpoint `meshCell n s`. -/
-lemma mem_meshPredIoc_meshCell (n : ℕ) (hs : s ≠ ⊥) : s ∈ meshPredIoc n (meshCell n s) :=
-  ⟨pred_meshCell_lt n hs, le_meshCell n s⟩
-
 /-- The mesh cell containing `s` is characterized by its right endpoint `meshCell n s`. -/
 lemma meshCell_eq_of_mem {u : mesh ι n} (hs : s ∈ meshPredIoc n u) : meshCell n s = u :=
   eq_of_mem_meshPredIoc
@@ -372,39 +322,6 @@ section Convergence
 variable {ι : Type*} [LinearOrder ι] [OrderBot ι] [OrderTop ι] [TopologicalSpace ι]
   [SecondCountableTopology ι] [OrderTopology ι] {n : ℕ} {s : ι} {f : ι → ℝ}
 
-/-- A point of `denseSet ι` belongs to all meshes `mesh ι n` of large enough index. -/
-lemma eventually_mem_mesh {d : ι} (hd : d ∈ denseSet ι) : ∀ᶠ n in atTop, d ∈ mesh ι n := by
-  obtain ⟨k, hk⟩ := exists_denseEnum_eq ι hd
-  filter_upwards [eventually_gt_atTop k] with n hn using hk ▸ denseEnum_mem_mesh ι hn
-
-/-- If the interval `(a, b)` is nonempty, it contains a point which belongs to all meshes
-`mesh ι n` of large enough index. -/
-lemma exists_forall_mem_mesh_of_nonempty {a b : ι} (hab : (Set.Ioo a b).Nonempty) :
-    ∃ d, a < d ∧ d < b ∧ ∃ k, ∀ n, k < n → d ∈ mesh ι n := by
-  obtain ⟨d, hd_mem, hd⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo hab
-  obtain ⟨k, hk⟩ := exists_denseEnum_eq ι hd_mem
-  exact ⟨d, hd.1, hd.2, k, fun n hn ↦ hk ▸ denseEnum_mem_mesh ι hn⟩
-
-/-- If `s` belongs to the mesh, it is the right endpoint of its mesh cell. -/
-lemma coe_meshCell_of_mem (hs : s ∈ mesh ι n) : ((meshCell n s : mesh ι n) : ι) = s :=
-  le_antisymm (Subtype.coe_le_coe.2 (meshCell_le (u := ⟨s, hs⟩) le_rfl)) (le_meshCell n s)
-
-/-- The right endpoints of the mesh cells containing `s` converge to `s` from the right. -/
-lemma tendsto_meshCell (s : ι) :
-    Tendsto (fun n ↦ ((meshCell n s : mesh ι n) : ι)) atTop (𝓝[≥] s) := by
-  rw [tendsto_nhdsWithin_iff]
-  refine ⟨tendsto_order.2 ⟨fun a ha ↦ Eventually.of_forall fun n ↦ ha.trans_le (le_meshCell n s),
-    fun b hb ↦ ?_⟩, Eventually.of_forall fun n ↦ le_meshCell n s⟩
-  rcases (Set.Ioo s b).eq_empty_or_nonempty with h_empty | h_ne
-  · -- `b` is the successor of `s`: `s` is isolated on its right, hence belongs to the meshes
-    have hs : 𝓝[>] s = ⊥ := nhdsGT_eq_bot_iff.2 (.inr ⟨b, covBy_iff_Ioo_eq.2 ⟨hb, h_empty⟩⟩)
-    filter_upwards [eventually_mem_mesh (mem_denseSet_of_nhdsGT_eq_bot hs)] with n hn
-    rwa [coe_meshCell_of_mem hn]
-  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_nonempty h_ne
-  filter_upwards [eventually_gt_atTop k] with n hn
-  have h : meshCell n s ≤ (⟨d, hk n hn⟩ : mesh ι n) := meshCell_le hd₁.le
-  exact (Subtype.coe_le_coe.2 h).trans_lt hd₂
-
 /-- The left endpoints of the mesh cells containing `s ≠ ⊥` converge to `s` from the left, while
 being strictly less than `s`, if `s` has no predecessor. -/
 lemma tendsto_pred_meshCell (hs : s ≠ ⊥) (h_pred : ¬ ∃ p, p ⋖ s) :
@@ -415,9 +332,9 @@ lemma tendsto_pred_meshCell (hs : s ≠ ⊥) (h_pred : ¬ ∃ p, p ⋖ s) :
     Eventually.of_forall fun n ↦ pred_meshCell_lt n hs⟩
   have h_ne : (Set.Ioo a s).Nonempty := Set.ne_empty_iff_nonempty.1 fun h ↦
     h_pred ⟨a, covBy_iff_Ioo_eq.2 ⟨ha, h⟩⟩
-  obtain ⟨d, hd₁, hd₂, k, hk⟩ := exists_forall_mem_mesh_of_nonempty h_ne
-  filter_upwards [eventually_gt_atTop k] with n hn
-  have h : (⟨d, hk n hn⟩ : mesh ι n) < meshCell n s :=
+  obtain ⟨d, hd_mem, hd₁, hd₂⟩ := (denseSet_dense ι).exists_mem_open isOpen_Ioo h_ne
+  filter_upwards [eventually_mem_mesh hd_mem] with n hn
+  have h : (⟨d, hn⟩ : mesh ι n) < meshCell n s :=
     Subtype.coe_lt_coe.1 (hd₂.trans_le (le_meshCell n s))
   exact hd₁.trans_le (Subtype.coe_le_coe.2 (le_pred_of_lt h))
 
@@ -586,114 +503,93 @@ end Integral
 
 end DoobMeyerUniqueness
 
-namespace MeasureTheory
-
-end MeasureTheory
-
 variable {ι Ω : Type*} [CompleteLinearOrder ι] [TopologicalSpace ι]
   [OrderTopology ι] [PolishSpace ι] [MeasurableSpace ι] [BorelSpace ι]
   {mΩ : MeasurableSpace Ω} {P : Measure Ω} [IsFiniteMeasure P] {𝓕 : Filtration ι mΩ}
   {A B : ι → Ω → ℝ}
 
-namespace StieltjesFunction
+namespace MeasureTheory
+
+open StieltjesFunction
 
 section Integral
 
 variable (hA : Adapted 𝓕 A) (hA_rc : ∀ ω, IsRightContinuous (A · ω))
   (hA_mono : ∀ ω, Monotone (A · ω)) {H : ι × Ω → ℝ} {C : ℝ}
 
-/-- The integral of a jointly measurable function against the Stieltjes kernel of `A` is a
-strongly measurable function of `ω`. -/
-lemma stronglyMeasurable_integral_kernelOfRightContAdaptedMono (hH : Measurable H) :
-    StronglyMeasurable
-      fun ω ↦ ∫ s, H (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) :=
-  MeasureTheory.StronglyMeasurable.integral_kernel_prod_left' hH.stronglyMeasurable
+include hA hA_rc hA_mono in
+/-- The integral of a jointly measurable function against the Stieltjes measure of the path of `A`
+is a strongly measurable function of `ω`. -/
+lemma stronglyMeasurable_integral_stieltjesMeasureOfMono (hH : Measurable H) :
+    StronglyMeasurable fun ω ↦ ∫ s, H (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) := by
+  simp_rw [← kernelOfRightContAdaptedMono_apply hA hA_rc hA_mono]
+  exact StronglyMeasurable.integral_kernel_prod_left' hH.stronglyMeasurable
 
-/-- The integral of a jointly measurable function against the Stieltjes kernel of `A` is a
-measurable function of `ω`. -/
-lemma measurable_integral_kernelOfRightContAdaptedMono (hH : Measurable H) :
-    Measurable fun ω ↦ ∫ s, H (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) :=
-  (stronglyMeasurable_integral_kernelOfRightContAdaptedMono hA hA_rc hA_mono hH).measurable
+include hA hA_rc hA_mono in
+-- TODO: unused
+/-- The integral of a jointly measurable function against the Stieltjes measure of the path of `A`
+is a measurable function of `ω`. -/
+lemma measurable_integral_stieltjesMeasureOfMono (hH : Measurable H) :
+    Measurable fun ω ↦ ∫ s, H (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) :=
+  (stronglyMeasurable_integral_stieltjesMeasureOfMono hA hA_rc hA_mono hH).measurable
 
-/-- The integral of a function bounded by `C` against the Stieltjes kernel of `A` is bounded by
-`C * (A ⊤ ω - A ⊥ ω)`. -/
-lemma abs_integral_kernelOfRightContAdaptedMono_le (hC : ∀ p, |H p| ≤ C) (ω : Ω) :
-    |∫ s, H (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω)|
-      ≤ C * (A ⊤ ω - A ⊥ ω) := by
-  have h := norm_integral_le_of_norm_le_const
-    (μ := kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) (f := fun s ↦ H (s, ω)) (C := C)
-    (ae_of_all _ fun s ↦ hC (s, ω))
+include hA_rc hA_mono in
+/-- The integral of a function bounded by `C` against the Stieltjes measure of the path of `A` is
+bounded by `C * (A ⊤ ω - A ⊥ ω)`. -/
+lemma abs_integral_stieltjesMeasureOfMono_le (hC : ∀ p, |H p| ≤ C) (ω : Ω) :
+    |∫ s, H (s, ω) ∂(stieltjesMeasureOfMono (A · ω))| ≤ C * (A ⊤ ω - A ⊥ ω) := by
+  have h := norm_integral_le_of_norm_le_const (μ := stieltjesMeasureOfMono (A · ω))
+    (f := fun s ↦ H (s, ω)) (C := C) (ae_of_all _ fun s ↦ hC (s, ω))
   rw [Real.norm_eq_abs] at h
   refine h.trans_eq ?_
-  rw [Measure.real, kernelOfRightContAdaptedMono_univ,
+  rw [Measure.real, stieltjesMeasureOfMono_univ (hA_mono ω) (hA_rc ω),
     ENNReal.toReal_ofReal (sub_nonneg.2 (hA_mono ω bot_le))]
 
 omit [IsFiniteMeasure P] in
-/-- The integral of a bounded jointly measurable function against the Stieltjes kernel of `A` is
-an integrable function of `ω`. -/
-lemma integrable_integral_kernelOfRightContAdaptedMono (hH : Measurable H)
-    (hC : ∀ p, |H p| ≤ C) (hA_top : Integrable (A ⊤) P) (hA_bot : Integrable (A ⊥) P) :
-    Integrable
-      (fun ω ↦ ∫ s, H (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω)) P := by
+include hA hA_rc hA_mono in
+/-- The integral of a bounded jointly measurable function against the Stieltjes measure of the path
+of `A` is an integrable function of `ω`. -/
+lemma integrable_integral_stieltjesMeasureOfMono (hH : Measurable H) (hC : ∀ p, |H p| ≤ C)
+    (hA_top : Integrable (A ⊤) P) (hA_bot : Integrable (A ⊥) P) :
+    Integrable (fun ω ↦ ∫ s, H (s, ω) ∂(stieltjesMeasureOfMono (A · ω))) P := by
   refine Integrable.mono' ((hA_top.sub hA_bot).const_mul C)
-    (stronglyMeasurable_integral_kernelOfRightContAdaptedMono hA hA_rc hA_mono
+    (stronglyMeasurable_integral_stieltjesMeasureOfMono hA hA_rc hA_mono
       hH).aestronglyMeasurable (ae_of_all _ fun ω ↦ ?_)
   rw [Real.norm_eq_abs]
-  exact abs_integral_kernelOfRightContAdaptedMono_le hA hA_rc hA_mono hC ω
+  exact abs_integral_stieltjesMeasureOfMono_le hA_rc hA_mono hC ω
 
 omit [IsFiniteMeasure P] in
+include hA hA_rc hA_mono in
 /-- Dominated convergence for the Doléans measure: if `Hn n` are jointly measurable, uniformly
 bounded, and converge pointwise to `H` away from `{⊥} × Ω`, then the iterated integrals against
-the Stieltjes kernel of `A` and `P` converge. -/
-lemma tendsto_integral_integral_kernelOfRightContAdaptedMono {Hn : ℕ → ι × Ω → ℝ}
+the Stieltjes measures of the paths of `A` and `P` converge. -/
+lemma tendsto_integral_integral_stieltjesMeasureOfMono {Hn : ℕ → ι × Ω → ℝ}
     (hHn : ∀ n, Measurable (Hn n)) (hC : ∀ n p, |Hn n p| ≤ C)
     (h_tendsto : ∀ p : ι × Ω, p.1 ≠ ⊥ → Tendsto (fun n ↦ Hn n p) atTop (𝓝 (H p)))
     (hA_top : Integrable (A ⊤) P) (hA_bot : Integrable (A ⊥) P) :
-    Tendsto
-      (fun n ↦ ∫ ω, ∫ s, Hn n (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) ∂P)
-      atTop (𝓝 (∫ ω, ∫ s, H (s, ω) ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω) ∂P)) := by
+    Tendsto (fun n ↦ ∫ ω, ∫ s, Hn n (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) ∂P)
+      atTop (𝓝 (∫ ω, ∫ s, H (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) ∂P)) := by
   refine tendsto_integral_of_dominated_convergence (fun ω ↦ C * (A ⊤ ω - A ⊥ ω))
-    (fun n ↦ (stronglyMeasurable_integral_kernelOfRightContAdaptedMono hA hA_rc hA_mono
+    (fun n ↦ (stronglyMeasurable_integral_stieltjesMeasureOfMono hA hA_rc hA_mono
       (hHn n)).aestronglyMeasurable) ((hA_top.sub hA_bot).const_mul C)
     (fun n ↦ ae_of_all _ fun ω ↦ ?_) (ae_of_all _ fun ω ↦ ?_)
   · rw [Real.norm_eq_abs]
-    exact abs_integral_kernelOfRightContAdaptedMono_le hA hA_rc hA_mono (hC n) ω
+    exact abs_integral_stieltjesMeasureOfMono_le hA_rc hA_mono (hC n) ω
   refine tendsto_integral_of_dominated_convergence (fun _ ↦ C)
     (fun n ↦ ((hHn n).comp measurable_prodMk_right).aestronglyMeasurable) (integrable_const C)
     (fun n ↦ ae_of_all _ fun s ↦ ?_) ?_
   · rw [Real.norm_eq_abs]
     exact hC n (s, ω)
-  have h_ne : ∀ᵐ s ∂(kernelOfRightContAdaptedMono hA hA_rc hA_mono ω), s ≠ ⊥ := by
+  have h_ne : ∀ᵐ s ∂(stieltjesMeasureOfMono (A · ω)), s ≠ ⊥ := by
     rw [ae_iff]
     simp
   filter_upwards [h_ne] with s hs using h_tendsto (s, ω) hs
 
 end Integral
 
-end StieltjesFunction
-
-namespace MeasureTheory
-
-open StieltjesFunction
-
 end MeasureTheory
 
 /-! ## Uniqueness of the Doob-Meyer decomposition -/
-
-/-- Two right-continuous functions which agree on a dense set containing the points isolated on
-their right (for example `⊤`) are equal. Right-continuity gives no information at those points. -/
-lemma Dense.eq_of_isRightContinuous {α β : Type*} [LinearOrder α] [TopologicalSpace α]
-    [OrderTopology α] [TopologicalSpace β] [T2Space β] {f g : α → β} {D : Set α} (hD : Dense D)
-    (hD_iso : ∀ a, 𝓝[>] a = ⊥ → a ∈ D) (h : ∀ d ∈ D, f d = g d)
-    (hf : IsRightContinuous f) (hg : IsRightContinuous g) :
-    f = g := by
-  ext a
-  rcases eq_or_neBot (𝓝[>] a) with ha | ha
-  · exact h a (hD_iso a ha)
-  · have : (comap ((↑) : D → α) (𝓝[>] a)).NeBot := hD.comap_val_nhdsWithin_Ioi_neBot ha
-    have hf' := (hf a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
-    have hg' := (hg a).tendsto.comp (tendsto_comap (f := ((↑) : D → α)))
-    exact tendsto_nhds_unique hf' (hg'.congr fun d ↦ (h d d.property).symm)
 
 namespace DoobMeyerUniqueness
 
@@ -843,28 +739,29 @@ theorem ae_eq_top_of_martingale_sub
     tendsto_stepInt_limInt ((hA_rc p.2 p.1).sub (hB_rc p.2 p.1)) (hN_ll p.2 p.1) hp
   -- the integrals of the step integrands give the increment of `g ∘ (A - B)`
   have h_path (n : ℕ) (ω : Ω) :
-      ∫ s, Hn n (s, ω) ∂(kernelOfRightContAdaptedMono hA_ad hA_rc hA_mono ω)
-          - ∫ s, Hn n (s, ω) ∂(kernelOfRightContAdaptedMono hB_ad hB_rc hB_mono ω)
-        = g ((A - B) ⊤ ω) - g ((A - B) ⊥ ω) :=
-    integral_stepInt_stieltjes_sub (rightContMono hA_rc hA_mono ω)
+      ∫ s, Hn n (s, ω) ∂(stieltjesMeasureOfMono (A · ω))
+          - ∫ s, Hn n (s, ω) ∂(stieltjesMeasureOfMono (B · ω))
+        = g ((A - B) ⊤ ω) - g ((A - B) ⊥ ω) := by
+    rw [← measure_rightContMono hA_rc hA_mono, ← measure_rightContMono hB_rc hB_mono]
+    exact integral_stepInt_stieltjes_sub (rightContMono hA_rc hA_mono ω)
       (rightContMono hB_rc hB_mono ω) n
   have h_int_eq (n : ℕ) :
-      ∫ ω, ∫ s, Hn n (s, ω) ∂(kernelOfRightContAdaptedMono hA_ad hA_rc hA_mono ω) ∂P
-          - ∫ ω, ∫ s, Hn n (s, ω) ∂(kernelOfRightContAdaptedMono hB_ad hB_rc hB_mono ω) ∂P
+      ∫ ω, ∫ s, Hn n (s, ω) ∂(stieltjesMeasureOfMono (A · ω)) ∂P
+          - ∫ ω, ∫ s, Hn n (s, ω) ∂(stieltjesMeasureOfMono (B · ω)) ∂P
         = ∫ ω, g ((A - B) ⊤ ω) ∂P - ∫ ω, g ((A - B) ⊥ ω) ∂P := by
     rw [← integral_sub
-        (integrable_integral_kernelOfRightContAdaptedMono hA_ad hA_rc hA_mono (hHn_meas n)
+        (integrable_integral_stieltjesMeasureOfMono hA_ad hA_rc hA_mono (hHn_meas n)
           (hHn_bound n) (hA_int ⊤) (hA_int ⊥))
-        (integrable_integral_kernelOfRightContAdaptedMono hB_ad hB_rc hB_mono (hHn_meas n)
+        (integrable_integral_stieltjesMeasureOfMono hB_ad hB_rc hB_mono (hHn_meas n)
           (hHn_bound n) (hB_int ⊤) (hB_int ⊥)),
       ← integral_sub (hg_int ⊤) (hg_int ⊥)]
     exact integral_congr_ae (ae_of_all _ (h_path n))
   -- pass to the limit, and use that the Doléans measures agree on predictable integrands
-  have h_lim := (tendsto_integral_integral_kernelOfRightContAdaptedMono hA_ad hA_rc hA_mono
+  have h_lim := (tendsto_integral_integral_stieltjesMeasureOfMono hA_ad hA_rc hA_mono
       hHn_meas hHn_bound h_tendsto (hA_int ⊤) (hA_int ⊥)).sub
-    (tendsto_integral_integral_kernelOfRightContAdaptedMono hB_ad hB_rc hB_mono
+    (tendsto_integral_integral_stieltjesMeasureOfMono hB_ad hB_rc hB_mono
       hHn_meas hHn_bound h_tendsto (hB_int ⊤) (hB_int ⊥))
-  rw [integral_integral_kernelOfRightContAdaptedMono_eq_of_martingale hA_ad hA_rc hA_mono hB_ad
+  rw [integral_integral_stieltjesMeasureOfMono_eq_of_martingale hA_ad hA_rc hA_mono hB_ad
     hB_rc hB_mono hA_int hB_int hAB hH_meas hH_bound, sub_self] at h_lim
   simp_rw [h_int_eq] at h_lim
   have h_eq : ∫ ω, g ((A - B) ⊤ ω) ∂P - ∫ ω, g ((A - B) ⊥ ω) ∂P = 0 :=
