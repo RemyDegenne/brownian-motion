@@ -87,6 +87,11 @@ lemma _root_.eNorm_add_sq_le {F : Type*} [NormedAddCommGroup F] (x y : F) :
     ‖x + y‖ₑ ^ 2 ≤ 2 * ‖x‖ₑ ^ 2 + 2 * ‖y‖ₑ ^ 2 :=
   (pow_le_pow_left₀ zero_le (eNorm_add_le x y) 2).trans (ENNReal.add_sq_le_two_mul _ _)
 
+-- TODO: move to `Mathlib/Analysis/Normed/Group/Basic.lean`
+lemma _root_.norm_add_sq_le {F : Type*} [SeminormedAddCommGroup F] (x y : F) :
+    ‖x + y‖ ^ 2 ≤ 2 * ‖x‖ ^ 2 + 2 * ‖y‖ ^ 2 :=
+  (pow_le_pow_left₀ (norm_nonneg _) (norm_add_le x y) 2).trans (add_sq_le.trans_eq (by ring))
+
 section StieltjesMeasureOfMono
 
 variable {ι : Type*} [LinearOrder ι] [TopologicalSpace ι] [OrderTopology ι] [CompactIccSpace ι]

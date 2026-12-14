@@ -118,4 +118,13 @@ lemma tendsto_of_forall_le_mul_add_measure [IsFiniteMeasure μ] {x : ℕ → ℝ
         exact ⟨n, le_rfl, hω⟩
     _ = δ := ENNReal.add_halves δ
 
+open Filter in
+/-- Passing to the limit in measure in an upper bound which does not depend on `n`. -/
+lemma TendstoInMeasure.ae_le_of_forall_ae_le {f : ℕ → Ω → ℝ} {g h : Ω → ℝ}
+    (hf : TendstoInMeasure μ f atTop g) (hle : ∀ n, ∀ᵐ ω ∂μ, f n ω ≤ h ω) :
+    ∀ᵐ ω ∂μ, g ω ≤ h ω := by
+  obtain ⟨ns, -, hns⟩ := hf.exists_seq_tendsto_ae
+  filter_upwards [hns, ae_all_iff.2 hle] with ω h₁ h₂
+  exact le_of_tendsto' h₁ fun k ↦ h₂ (ns k)
+
 end MeasureTheory

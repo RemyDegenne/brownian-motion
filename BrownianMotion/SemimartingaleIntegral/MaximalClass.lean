@@ -5,7 +5,7 @@ Authors: Rémy Degenne
 -/
 module
 
-public import BrownianMotion.SemimartingaleIntegral.IntegralQuadVariation
+public import BrownianMotion.SemimartingaleIntegral.WeightedBessel
 
 /-! # The integral for a decomposition of a semimartingale
 
@@ -101,17 +101,19 @@ variable [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P]
 /-- A predictable process `V` is **integrable with respect to the semimartingale `X`**
 (He–Wang–Yan, 9.13) if `X = X_⊥ + N + A` up to indistinguishability, where `N` is an adapted locally
 square-integrable martingale with càdlàg paths and `A` is an adapted process of finite variation,
-such that almost surely `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval `(⊥, t]`, and `V` is
-integrable against `dA` along every path. The first condition makes `V` integrable against `N`
-(`IsLocallySquareIntegrable.isStochIntegrable_of_ae`). -/
+such that almost surely `∫ ‖V‖² d⟨N⟩ < ∞` on every interval `(⊥, t]`, and `V` is integrable
+against `dA` along every path. The first condition makes `V` integrable against `N`
+(`IsLocallySquareIntegrable.isStochIntegrable_of_ae`). It implies the same condition for the
+measure `d(⟨N⟩ + Σ ‖ΔN‖²)`, which controls the integral against `N`, by the weighted Bessel
+inequality (`IsLocallySquareIntegrable.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top`). -/
 def IsDecompositionIntegrable (V : ι → Ω → E) (X : ι → Ω → F)
     (𝓕 : Filtration ι mΩ) (P : Measure Ω) [IsFiniteMeasure P] [𝓕.IsRightContinuous]
     [𝓕.IsComplete P] : Prop :=
   ∃ N A : ι → Ω → F, IsLocallySquareIntegrable N 𝓕 P ∧ StronglyAdapted 𝓕 N ∧
     (∀ ω, IsCadlag (N · ω)) ∧ StronglyAdapted 𝓕 A ∧ HasFiniteVariation A ∧
     (∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) ∧ IsStronglyPredictable 𝓕 V ∧
-    (∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) ∧
+    (∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) ∧
     StieltjesIntegrable V A
 
 omit [NormedSpace ℝ E] in
@@ -214,32 +216,35 @@ lemma isControlIntegrable_ite {E₀ G₀ : Type*} [NormedAddCommGroup E₀] [Nor
   rw [h, Measure.restrict_smul, lintegral_smul_measure, smul_eq_mul]
   exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top (hVS ω hω t)
 
-/-- A predictable process `V` with almost surely `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval
-`(⊥, t]` is integrable against `N`, for the control process equal to `martingaleControl` outside a
-null set. -/
+/-- A predictable process `V` with almost surely `∫ ‖V‖² d⟨N⟩ < ∞` on every interval `(⊥, t]` is
+integrable against `N`, for the control process equal to `martingaleControl` outside a null set.
+The condition implies `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞`, by the weighted Bessel inequality. -/
 lemma IsLocallySquareIntegrable.isStochIntegrable_of_ae
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
     (hN_cadlag : ∀ ω, IsCadlag (N · ω)) (hV : IsStronglyPredictable 𝓕 V)
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
+    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) :
     IsStochIntegrable B V N 𝓕 P := by
-  obtain ⟨S, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1 hVN)
+  obtain ⟨S, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1
+    (hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV hVN))
   exact ⟨_, hN.isControlProcess_ite hN_ad hN_cadlag hS0,
     isControlIntegrable_ite hV fun ω hω ↦ not_not.1 fun h ↦ hω (hS_sub h)⟩
 
 /-- **Additivity of the stochastic integral** against a locally square-integrable martingale `N`,
-for predictable processes with almost surely `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞`. -/
+for predictable processes with almost surely `∫ ‖V‖² d⟨N⟩ < ∞`. -/
 lemma IsLocallySquareIntegrable.stochIntegral_add_of_ae
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
     (hN_cadlag : ∀ ω, IsCadlag (N · ω)) {V₁ V₂ : ι → Ω → E}
     (hV₁ : IsStronglyPredictable 𝓕 V₁)
-    (hV₁N : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V₁ s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
+    (hV₁N : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V₁ s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞)
     (hV₂ : IsStronglyPredictable 𝓕 V₂)
-    (hV₂N : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V₂ s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
+    (hV₂N : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V₂ s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) :
     ∀ᵐ ω ∂P, ∀ t, stochIntegral B (V₁ + V₂) N 𝓕 P t ω
       = stochIntegral B V₁ N 𝓕 P t ω + stochIntegral B V₂ N 𝓕 P t ω := by
+  replace hV₁N := hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV₁ hV₁N
+  replace hV₂N := hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV₂ hV₂N
   obtain ⟨S, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1 (hV₁N.and hV₂N))
   have hC := hN.isControlProcess_ite (B := B) hN_ad hN_cadlag hS0
   have h_good (ω : Ω) (hω : ω ∉ S) := not_not.1 fun h ↦ hω (hS_sub h)
@@ -423,12 +428,16 @@ theorem IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable
       (∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) ∧
       ∀ U : ι → Ω → E, IsStronglyPredictable 𝓕 U →
         (∀ t ω, ‖U t ω‖ ≤ ‖V₁ t ω‖ + ‖V₂ t ω‖) →
-        (∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-          (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) ∧
+        (∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2
+          ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) ∧
         StieltjesIntegrable U A := by
   classical
   obtain ⟨N₁, A₁, hN₁, hN₁_ad, hN₁_cadlag, hA₁_ad, hA₁, hXNA₁, hV₁_pred, hV₁N, hV₁A⟩ := hV₁
   obtain ⟨N₂, A₂, hN₂, hN₂_ad, hN₂_cadlag, hA₂_ad, hA₂, hXNA₂, hV₂_pred, hV₂N, hV₂A⟩ := hV₂
+  replace hV₁N :=
+    hN₁.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN₁_cadlag hV₁_pred hV₁N
+  replace hV₂N :=
+    hN₂.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN₂_cadlag hV₂_pred hV₂N
   set L : ℝ →L[ℝ] F →L[ℝ] F := ContinuousLinearMap.lsmul ℝ ℝ
   -- the indicators of `G = {‖V₂‖ ≤ ‖V₁‖}` and of its complement, on `(⊥, ∞)`
   set g : ι → Ω → ℝ := fun t ω ↦
@@ -555,8 +564,9 @@ theorem IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable
               gcongr
               exact hU₂ s ω h₂
           _ ≤ _ := by rw [mul_assoc]; exact le_add_self
-    exact ae_lintegral_ne_top_of_monotone_sub_predQuadVariation hN hN₁ hN₂ hg hh hg_le hh_le
-      (by positivity) h_comp h_jump hU hUg hUh hUj hV₁N hV₂N
+    exact (ae_lintegral_ne_top_of_monotone_sub_predQuadVariation hN hN₁ hN₂ hg hh hg_le hh_le
+      (by positivity) h_comp h_jump hU hUg hUh hUj hV₁N hV₂N).mono fun ω hω t ↦
+      ne_top_of_le_ne_top (hω t) (setLIntegral_predQuadVariation_le_add_jumpSqSumReal _ ω t)
   · -- integrability against `dA`
     have hUg_real (x : ι) (ω : Ω) : ‖‖U x ω‖ * ‖g x ω‖‖ ≤ 2 * ‖V₁ x ω‖ := by
       rw [Real.norm_of_nonneg (by positivity)]
@@ -592,14 +602,14 @@ theorem IsSemimartingale.exists_decomposition_of_isDecompositionIntegrable
       (hS₂.locallyBoundedVariationOn ω) (hS₂.isRightContinuous ω)]
     exact (hUS₁ ω t).add_vectorMeasure (hUS₂ ω t)
 
-/-- A process dominated by `‖W‖` inherits the integrability of `‖W‖²` against `d(⟨N⟩ + Σ ‖ΔN‖²)`. -/
+/-- A process dominated by `‖W‖` inherits the integrability of `‖W‖²` against `d⟨N⟩`. -/
 lemma ae_lintegral_ne_top_of_norm_le {E₁ E₂ : Type*} [NormedAddCommGroup E₁]
     [NormedAddCommGroup E₂] {U : ι → Ω → E₁} {W : ι → Ω → E₂}
-    (hW : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖W s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
+    (hW : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖W s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞)
     (h_le : ∀ t ω, ‖U t ω‖ ≤ ‖W t ω‖) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ :=
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ :=
   hW.mono fun ω hω t ↦ ne_top_of_le_ne_top (hω t) (lintegral_mono fun s ↦ by
     rw [← ofReal_norm, ← ofReal_norm]
     exact pow_le_pow_left₀ zero_le (ENNReal.ofReal_le_ofReal (h_le s ω)) 2)
@@ -701,8 +711,8 @@ theorem IsSemimartingale.decompositionIntegral_indistinguishable (hX : IsSemimar
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
     (hN_cadlag : ∀ ω, IsCadlag (N · ω)) (hA_ad : StronglyAdapted 𝓕 A) (hA : HasFiniteVariation A)
     (hXNA : ∀ᵐ ω ∂P, ∀ t, X t ω = X ⊥ ω + N t ω + A t ω) (hV : IsStronglyPredictable 𝓕 V)
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
+    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞)
     (hVA : StieltjesIntegrable V A) :
     ∀ᵐ ω ∂P, ∀ t, (V ●ᵈ[B; 𝓕, P] X) t ω
       = stochIntegral B V N 𝓕 P t ω + stieltjesIntegralProcess B V A t ω := by
@@ -758,8 +768,9 @@ theorem IsSemimartingale.isDecompositionIntegrable_of_bddAbove (hX : IsSemimarti
     IsDecompositionIntegrable V X 𝓕 P := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA⟩ := hX.exists_decomposition
   refine ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV,
-    ae_of_all _ fun ω t ↦ (IsControlIntegrable.of_bddAbove (A := fun t ω ↦
-      predQuadVariation N P 𝓕 t ω + jumpSqSumReal N t ω) hV h_bdd).lintegral_ne_top ω t,
+    ae_of_all _ fun ω t ↦ ne_top_of_le_ne_top ((IsControlIntegrable.of_bddAbove (A := fun t ω ↦
+      predQuadVariation N P 𝓕 t ω + jumpSqSumReal N t ω) hV h_bdd).lintegral_ne_top ω t)
+      (setLIntegral_predQuadVariation_le_add_jumpSqSumReal _ ω t),
     hV.isStronglyProgressive.stieltjesIntegrable hA fun ω t ↦ ?_⟩
   obtain ⟨C, hC⟩ := h_bdd ω t
   exact ⟨C, fun s hs ↦ hC ⟨s, hs, rfl⟩⟩
@@ -884,8 +895,8 @@ theorem IsSemimartingale.decompositionIntegral_smul (hX : IsSemimartingale X �
     (hV : IsDecompositionIntegrable V X 𝓕 P) (c : ℝ) :
     ∀ᵐ ω ∂P, ∀ t, ((c • V) ●ᵈ[B; 𝓕, P] X) t ω = c • (V ●ᵈ[B; 𝓕, P] X) t ω := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA, hV_pred, hVN, hVA⟩ := hV
-  have hcVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(c • V) s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ :=
+  have hcVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(c • V) s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ :=
     hVN.mono fun ω h t ↦ by
       simp_rw [Pi.smul_apply, eNorm_smul, mul_pow]
       rw [lintegral_const_mul' _ _ (by finiteness)]
@@ -1052,138 +1063,18 @@ lemma _root_.MeasureTheory.IsStronglyPredictable.memLp_two_of_lintegral_lt_top
   rw [← eLpNorm_two_sq hV_meas, h']
   simp
 
-omit [NormedSpace ℝ E] in
-/-- **Localization of `∫ ‖V‖² d⟨N⟩`**: for a locally square-integrable martingale `N` with càdlàg
-paths and a predictable process `V` with almost surely `∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every
-interval `(⊥, t]`, there is a localizing sequence `τ` such that the stopped martingales
-`1_{τ n > ⊥} N^{τ n}` are square integrable and `V` is square integrable against the Doléans
-measures of their predictable quadratic variations. The sequence is that of `N` together with one
-along which the predictable process `∫ ‖V‖² d⟨N⟩` has integrable variation. -/
-theorem IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top
-    (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_cadlag : ∀ ω, IsCadlag (N · ω))
-    (hV : IsStronglyPredictable 𝓕 V)
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
-    ∃ τ : ℕ → Ω → WithTop ι, IsLocalizingSequence 𝓕 τ P ∧ ∀ n,
-      IsSquareIntegrable (stopIndicator (τ n) N) 𝓕 P ∧
-      ∫⁻ p, ‖V p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure (stopIndicator (τ n) N) P 𝓕) < ∞ := by
-  set Q := predQuadVariation N P 𝓕 with hQ_def
-  have hQ_rc (ω : Ω) : IsRightContinuous (Q · ω) :=
-    (isCadlag_predQuadVariation ω).isRightContinuous
-  have hQ_mono (ω : Ω) : Monotone (Q · ω) := monotone_predQuadVariation ω
-  have hQ_fv : HasFiniteVariation Q :=
-    ⟨hQ_rc, fun ω ↦ ((hQ_mono ω).monotoneOn univ).locallyBoundedVariationOn⟩
-  -- the null set outside which `∫ ‖V‖² d⟨N⟩` is finite
-  obtain ⟨S₀, hS₀_sub, -, hS₀⟩ := exists_measurable_superset_of_null (ae_iff.1 hVN)
-  have hS₀_bot : MeasurableSet[𝓕 ⊥] S₀ := Filtration.IsComplete.measurableSet_of_null hS₀ ⊥
-  have h_good (ω : Ω) (hω : ω ∉ S₀) (t : ι) :
-      ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono (Q · ω)) ≠ ∞ := by
-    have h := not_not.1 fun h ↦ hω (hS₀_sub h)
-    refine ne_top_of_le_ne_top (h t) (lintegral_mono' (Measure.restrict_mono subset_rfl ?_) le_rfl)
-    rw [stieltjesMeasureOfMono_add (hQ_mono ω) (hQ_rc ω) (monotone_jumpSqSumReal ω)
-      (isRightContinuous_jumpSqSumReal ω)]
-    exact Measure.le_add_right le_rfl
-  -- the predictable process `C = ∫ v d⟨N⟩` with `v = 1_{S₀ᶜ} ‖V‖²`
-  set v : ι → Ω → ℝ := fun t ↦ S₀ᶜ.indicator (fun ω ↦ ‖V t ω‖ ^ 2) with hv_def
-  have hV2 : IsStronglyPredictable 𝓕 (fun t ω ↦ ‖V t ω‖ ^ 2) := hV.norm.pow 2
-  have hv : IsStronglyPredictable 𝓕 v := hV2.indicator_of_bot hS₀_bot.compl
-  have hv_good (t : ι) (ω : Ω) (hω : ω ∉ S₀) : v t ω = ‖V t ω‖ ^ 2 := indicator_of_mem hω _
-  have hv_nonneg (t : ι) (ω : Ω) : 0 ≤ v t ω := indicator_nonneg (fun _ _ ↦ by positivity) _
-  have hv_path (ω : Ω) : StronglyMeasurable (v · ω) :=
-    (hv.mono 𝓕.predictable_le_prod).comp_measurable measurable_prodMk_right
-  have hv_lint (ω : Ω) (t : ι) :
-      ∫⁻ s in Ioc ⊥ t, ENNReal.ofReal (v s ω) ∂(stieltjesMeasureOfMono (Q · ω)) ≠ ∞ := by
-    by_cases hω : ω ∈ S₀
-    · simp [v, hω]
-    · refine ne_of_eq_of_ne (lintegral_congr fun s ↦ ?_) (h_good ω hω t)
-      rw [hv_good s ω hω, ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-  have hv_int (ω : Ω) (t : ι) :
-      IntegrableOn (v · ω) (Ioc ⊥ t) (stieltjesMeasureOfMono (Q · ω)) :=
-    ⟨(hv_path ω).aestronglyMeasurable, (lintegral_congr fun s ↦
-      Real.eNorm_of_nonneg (hv_nonneg s ω)).trans_lt (hv_lint ω t).lt_top⟩
-  have hQ_var (ω : Ω) : (variationProcess Q ⊥ · ω) = (Q · ω) := funext fun s ↦ by
-    rw [variationProcess_of_monotone (hQ_mono ω), hQ_def, predQuadVariation_bot_apply, sub_zero]
-  have hvQ : StieltjesIntegrable v Q := fun ω t ↦ by
-    change Integrable (v · ω) (stieltjesMeasureIic (Q · ω) t).variation
-    rw [hQ_fv.variation_stieltjesMeasureIic_eq ω t, hQ_var ω,
-      Measure.restrict_congr_set (Iic_ae_eq_Ioc_bot_stieltjesMeasureOfMono _ t)]
-    exact hv_int ω t
-  set C := stieltjesIntegralProcess (ContinuousLinearMap.lsmul ℝ ℝ).flip v Q with hC_def
-  have hC_eq (t : ι) (ω : Ω) : ENNReal.ofReal (C t ω)
-      = ∫⁻ s in Ioc ⊥ t, ENNReal.ofReal (v s ω) ∂(stieltjesMeasureOfMono (Q · ω)) := by
-    rw [hC_def, stieltjesIntegralProcess_apply,
-      stieltjesIntegral_eq_setIntegral_of_monotone hQ_rc hQ_mono,
-      StieltjesFunction.measure_rightContMono,
-      ofReal_integral_eq_lintegral_ofReal (hv_int ω t) (ae_of_all _ fun s ↦ hv_nonneg s ω)]
-  have hC_pred : IsStronglyPredictable 𝓕 C := hQ_fv.isStronglyPredictable_stieltjesIntegralProcess
-    (isStronglyPredictable_predQuadVariation (X := N) (P := P) (𝓕 := 𝓕)) hv hvQ
-  have hC_fv : HasFiniteVariation C := hasFiniteVariation_stieltjesIntegralProcess hQ_fv hvQ
-  -- `C` has locally integrable variation, being predictable
-  obtain ⟨ρ, hρ, hρC⟩ := ProbabilityTheory.IsStronglyPredictable.hasLocallyIntegrableVariation
-    (P := P) hC_pred hC_fv
-  obtain ⟨σ, hσ, hσN⟩ := id hN
-  simp only [stoppedProcess_indicator_eq_stopIndicator] at hρC hσN
-  refine ⟨σ ⊓ ρ, hσ.min hρ, fun n ↦ ?_⟩
-  set τ := (σ ⊓ ρ) n
-  have hτ_st : IsStoppingTime 𝓕 τ := (hσ.min hρ).isStoppingTime n
-  have hτσ : τ ⊓ σ n = τ := funext fun ω ↦ inf_eq_left.2 (min_le_left _ _)
-  have hM : IsSquareIntegrable (stopIndicator τ N) 𝓕 P := by
-    have := isStable_isSquareIntegrable _ (hσN n) τ hτ_st
-    rwa [stoppedProcess_indicator_eq_stopIndicator, stopIndicator_stopIndicator, hτσ] at this
-  -- `V` is square integrable against the Doléans measure of `⟨N^τ⟩`
-  have hV_meas : Measurable fun p : ι × Ω ↦ ‖V p.1 p.2‖ₑ ^ 2 :=
-    (hV.mono 𝓕.predictable_le_prod).eNorm.pow_const 2
-  set R := {p : ι × Ω | (p.1 : WithTop ι) ≤ ρ n p.2}
-  have hR : MeasurableSet R := measurableSet_le (WithTop.measurable_coe.comp measurable_fst)
-    ((hρ.isStoppingTime n).measurable'.comp measurable_snd)
-  have h_path (ω : Ω) (hω : ω ∉ S₀) :
-      ∫⁻ s, R.indicator (fun p ↦ ‖V p.1 p.2‖ₑ ^ 2) (s, ω) ∂(predQuadVariationKernel N P 𝓕 ω)
-        ≤ eVariationOn (stopIndicator (ρ n) C · ω) univ := by
-    rw [predQuadVariationKernel, StieltjesFunction.kernelOfRightContAdaptedMono_apply,
-      StieltjesFunction.measure_rightContMono]
-    change ∫⁻ s, {s : ι | (s : WithTop ι) ≤ ρ n ω}.indicator (fun s ↦ ‖V s ω‖ₑ ^ 2) s ∂_ ≤ _
-    rw [lintegral_indicator (measurableSet_le WithTop.measurable_coe measurable_const)]
-    refine setLIntegral_le_eVariationOn fun t ht ↦ ?_
-    rw [stopIndicator_apply]
-    split_ifs with h_pos
-    · rw [min_eq_left ht, WithTop.untopA_coe, hC_eq]
-      exact lintegral_congr fun s ↦ by
-        rw [hv_good s ω hω, ENNReal.ofReal_pow (norm_nonneg _), ofReal_norm]
-    · have ht_bot : t = ⊥ := by
-        have h_bot : ρ n ω = ⊥ := not_bot_lt_iff.1 h_pos
-        rw [h_bot] at ht
-        simpa using ht
-      simp [ht_bot]
-  have hV_fin : ∫⁻ p, ‖V p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure (stopIndicator τ N) P 𝓕)
-      < ∞ := by
-    rw [hN.predQuadVariationMeasure_stopIndicator hN_cadlag hτ_st]
-    calc ∫⁻ p in {p : ι × Ω | (p.1 : WithTop ι) ≤ τ p.2}, ‖V p.1 p.2‖ₑ ^ 2
-          ∂(predQuadVariationMeasure N P 𝓕)
-        ≤ ∫⁻ p in R, ‖V p.1 p.2‖ₑ ^ 2 ∂(predQuadVariationMeasure N P 𝓕) :=
-          lintegral_mono_set fun p (hp : (p.1 : WithTop ι) ≤ τ p.2) ↦
-            show (p.1 : WithTop ι) ≤ ρ n p.2 from hp.trans (min_le_right _ _)
-      _ = ∫⁻ ω, ∫⁻ s, R.indicator (fun p ↦ ‖V p.1 p.2‖ₑ ^ 2) (s, ω)
-          ∂(predQuadVariationKernel N P 𝓕 ω) ∂P := by
-          rw [← lintegral_indicator hR, lintegral_predQuadVariationMeasure (hV_meas.indicator hR)]
-      _ ≤ ∫⁻ ω, eVariationOn (stopIndicator (ρ n) C · ω) univ ∂P := by
-          refine lintegral_mono_ae ?_
-          filter_upwards [measure_eq_zero_iff_ae_notMem.1 hS₀] with ω hω
-          exact h_path ω hω
-      _ < ∞ := (hρC n).2
-  exact ⟨hM, hV_fin⟩
-
 /-- **The integral against a locally square-integrable martingale is a locally square-integrable
 martingale**, for unbounded integrands: for an adapted locally square-integrable martingale `N`
 with càdlàg paths and a predictable process `V` with almost surely
-`∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval `(⊥, t]`, the stochastic integral `∫ B (V, dN)` is
+`∫ ‖V‖² d⟨N⟩ < ∞` on every interval `(⊥, t]`, the stochastic integral `∫ B (V, dN)` is
 indistinguishable from an adapted locally square-integrable martingale with càdlàg paths,
 vanishing at `⊥`. The localizing sequence is that of
 `IsLocallySquareIntegrable.exists_isLocalizingSequence_lintegral_lt_top`. -/
 theorem IsLocallySquareIntegrable.exists_isLocallySquareIntegrable_stochIntegral_of_ae
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_ad : StronglyAdapted 𝓕 N)
     (hN_cadlag : ∀ ω, IsCadlag (N · ω)) (hV : IsStronglyPredictable 𝓕 V)
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
+    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) :
     ∃ Y : ι → Ω → G, IsLocallySquareIntegrable Y 𝓕 P ∧ StronglyAdapted 𝓕 Y ∧
       (∀ ω, IsCadlag (Y · ω)) ∧ Y ⊥ = 0 ∧
       ∀ᵐ ω ∂P, ∀ t, Y t ω = stochIntegral B V N 𝓕 P t ω := by

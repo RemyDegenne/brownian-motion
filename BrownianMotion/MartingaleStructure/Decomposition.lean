@@ -271,7 +271,7 @@ lemma stieltjesMeasureIic_singleJump (S : Ω → WithTop ι) (ξ : Ω → E) (ω
 `Σ_n ξ n 1_{[[T n, ∞[[}`, if the times `T n` are locally finite: the Stieltjes measure is a finite
 sum of Dirac masses. -/
 lemma integrable_stieltjesMeasureIic_sumSingleJump (hT : ∀ ω (t : ι), {n | T n ω ≤ t}.Finite)
-    (ω : Ω) (t : ι) {v : ι → ℝ} (hv : StronglyMeasurable v) :
+    (ω : Ω) (t : ι) {E' : Type*} [NormedAddCommGroup E'] {v : ι → E'} (hv : StronglyMeasurable v) :
     (stieltjesMeasureIic (sumSingleJump T ξ · ω) t).Integrable v := by
   classical
   set F := (hT ω t).toFinset with hF_def
@@ -337,7 +337,7 @@ lemma integrable_stieltjesMeasureIic_sumSingleJump (hT : ∀ ω (t : ι), {n | T
   refine Integrable.mono_measure ⟨hv.aestronglyMeasurable, ?_⟩ h_var
   rw [HasFiniteIntegral, hν_def, lintegral_finsetSum_measure]
   refine ENNReal.sum_lt_top.2 fun n _ ↦ ?_
-  rw [lintegral_smul_measure, lintegral_dirac' _ hv.measurable.eNorm]
+  rw [lintegral_smul_measure, lintegral_dirac' _ hv.eNorm]
   exact ENNReal.mul_lt_top eNorm_lt_top eNorm_lt_top
 
 end StieltjesMeasure

@@ -112,14 +112,10 @@ omit [NormedSpace ℝ E] in
 /-- Every process satisfies the integrability condition of `IsDecompositionIntegrable` against the
 zero martingale. -/
 private lemma ae_lintegral_zero_ne_top (V : ι → Ω → E) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation (0 : ι → Ω → F) P 𝓕 s ω + jumpSqSumReal (0 : ι → Ω → F) s ω))
-        ≠ ∞ := by
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation (0 : ι → Ω → F) P 𝓕 · ω)) ≠ ∞ := by
   filter_upwards [ae_predQuadVariation_zero (E := F) (P := P) (𝓕 := 𝓕)] with ω hω t
-  have h_zero : (fun s ↦ predQuadVariation (0 : ι → Ω → F) P 𝓕 s ω
-      + jumpSqSumReal (0 : ι → Ω → F) s ω) = fun _ ↦ 0 := by
-    ext s
-    rw [hω s, show (0 : ι → Ω → F) = fun _ ↦ 0 from rfl, jumpSqSumReal_const, add_zero]
+  have h_zero : (predQuadVariation (0 : ι → Ω → F) P 𝓕 · ω) = fun _ ↦ 0 := funext hω
   simp [h_zero]
 
 /-! ### First properties -/
@@ -186,13 +182,12 @@ theorem HasFiniteVariation.decompositionIntegral_ae_eq_stieltjesIntegralProcess
 omit [NormedSpace ℝ E] in
 /-- **Integrability against a locally square-integrable martingale**: for an adapted locally
 square-integrable martingale `M` with càdlàg paths, a predictable process `V` with almost surely
-`∫ ‖V‖² d(⟨M⟩ + Σ ‖ΔM‖²) < ∞` on every interval `(⊥, t]` is integrable for a decomposition of
-`M`. -/
+`∫ ‖V‖² d⟨M⟩ < ∞` on every interval `(⊥, t]` is integrable for a decomposition of `M`. -/
 theorem IsLocallySquareIntegrable.isDecompositionIntegrable {M : ι → Ω → F}
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_ad : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (hV : IsStronglyPredictable 𝓕 V)
-    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation M P 𝓕 s ω + jumpSqSumReal M s ω)) ≠ ∞) :
+    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation M P 𝓕 · ω)) ≠ ∞) :
     IsDecompositionIntegrable V M 𝓕 P :=
   ⟨M, fun _ ω ↦ -M ⊥ ω, hM, hM_ad, hM_cadlag,
     fun t ↦ (hM_ad.stronglyMeasurable_le bot_le).neg, hasFiniteVariation_const_fun _,
@@ -203,8 +198,8 @@ respect to its control process, up to indistinguishability. -/
 theorem IsLocallySquareIntegrable.decompositionIntegral_ae_eq_stochIntegral {M : ι → Ω → F}
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_ad : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (hV : IsStronglyPredictable 𝓕 V)
-    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation M P 𝓕 s ω + jumpSqSumReal M s ω)) ≠ ∞) :
+    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation M P 𝓕 · ω)) ≠ ∞) :
     ∀ᵐ ω ∂P, ∀ t, (V ●ᵈ[B; 𝓕, P] M) t ω = stochIntegral B V M 𝓕 P t ω := by
   have hMs : IsSemimartingale M 𝓕 P :=
     IsLocalMartingale.isSemimartingale (hM.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hM_ad
@@ -226,29 +221,23 @@ variable {τ : Ω → WithTop ι}
 
 omit [NormedSpace ℝ E] in
 /-- Stopping `N` preserves the integrability condition of `IsDecompositionIntegrable`: if
-`∫ ‖V‖² d(⟨N⟩ + Σ ‖ΔN‖²) < ∞` on every interval `(⊥, t]`, the same holds for `1_{τ > ⊥} N^τ`. -/
+`∫ ‖V‖² d⟨N⟩ < ∞` on every interval `(⊥, t]`, the same holds for `1_{τ > ⊥} N^τ`. -/
 lemma IsLocallySquareIntegrable.ae_lintegral_stopIndicator_ne_top
     (hN : IsLocallySquareIntegrable N 𝓕 P) (hN_cadlag : ∀ ω, IsCadlag (N · ω))
     (hτ : IsStoppingTime 𝓕 τ)
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation (stopIndicator τ N) P 𝓕 s ω
-        + jumpSqSumReal (stopIndicator τ N) s ω)) ≠ ∞ := by
-  filter_upwards [hVN, predQuadVariation_stopIndicator hN hN_cadlag hτ, hN.ae_jumpSqSum_ne_top]
-    with ω hω hQ hJ t
-  set f : ι → Ω → ℝ := fun s ω ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω
-  have h_eq : (fun s ↦ predQuadVariation (stopIndicator τ N) P 𝓕 s ω
-      + jumpSqSumReal (stopIndicator τ N) s ω) = (stopIndicator τ f · ω) := by
+    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞) :
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation (stopIndicator τ N) P 𝓕 · ω)) ≠ ∞ := by
+  filter_upwards [hVN, predQuadVariation_stopIndicator hN hN_cadlag hτ] with ω hω hQ t
+  have h_eq : (predQuadVariation (stopIndicator τ N) P 𝓕 · ω)
+      = (stopIndicator τ (predQuadVariation N P 𝓕) · ω) := by
     ext s
-    rw [hQ s, jumpSqSumReal_stopIndicator N τ hJ s, stopIndicator_apply, stopIndicator_apply,
-      stopIndicator_apply]
-    split_ifs <;> simp [f]
+    rw [hQ s, stopIndicator_apply]
   rw [h_eq]
-  refine ne_top_of_le_ne_top (hω t) (lintegral_mono' (Measure.restrict_mono subset_rfl
-    (stieltjesMeasureOfMono_stopIndicator_le ?_ ?_ τ)) le_rfl)
-  · exact (monotone_predQuadVariation ω).add (monotone_jumpSqSumReal ω)
-  · exact (isCadlag_predQuadVariation ω).isRightContinuous.add (isRightContinuous_jumpSqSumReal ω)
+  exact ne_top_of_le_ne_top (hω t) (lintegral_mono' (Measure.restrict_mono subset_rfl
+    (stieltjesMeasureOfMono_stopIndicator_le (monotone_predQuadVariation ω)
+      (isCadlag_predQuadVariation ω).isRightContinuous τ)) le_rfl)
 
 /-- **Stopping the integrand**: for `V` integrable with respect to `X` and a stopping time `τ`,
 `1_{[[⊥, τ]]} V` is integrable with respect to `X` and
@@ -387,12 +376,15 @@ lemma IsLocallySquareIntegrable.ae_lintegral_add_ne_top {N₁ N₂ : ι → Ω �
     (hN₁ : IsLocallySquareIntegrable N₁ 𝓕 P) (hN₁_cadlag : ∀ ω, IsCadlag (N₁ · ω))
     (hN₂ : IsLocallySquareIntegrable N₂ 𝓕 P) (hN₂_cadlag : ∀ ω, IsCadlag (N₂ · ω))
     (hV : IsStronglyPredictable 𝓕 V)
-    (hVN₁ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N₁ P 𝓕 s ω + jumpSqSumReal N₁ s ω)) ≠ ∞)
-    (hVN₂ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N₂ P 𝓕 s ω + jumpSqSumReal N₂ s ω)) ≠ ∞) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation (N₁ + N₂) P 𝓕 s ω + jumpSqSumReal (N₁ + N₂) s ω)) ≠ ∞ := by
+    (hVN₁ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N₁ P 𝓕 · ω)) ≠ ∞)
+    (hVN₂ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N₂ P 𝓕 · ω)) ≠ ∞) :
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation (N₁ + N₂) P 𝓕 · ω)) ≠ ∞ := by
+  refine ae_lintegral_predQuadVariation_ne_top_of_add_jumpSqSumReal ?_
+  replace hVN₁ := hN₁.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN₁_cadlag hV hVN₁
+  replace hVN₂ := hN₂.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN₂_cadlag hV hVN₂
   have h_one {M : ι → Ω → F} (t : ι) (ω : Ω) :
       stieltjesIntegralProcess (ContinuousLinearMap.lsmul ℝ ℝ).flip (fun _ _ ↦ ‖(1 : ℝ)‖ ^ 2)
         (predQuadVariation M P 𝓕) t ω = predQuadVariation M P 𝓕 t ω := by
@@ -523,7 +515,9 @@ theorem IsSemimartingale.ae_decompositionIntegral_congr (hX : IsSemimartingale X
   obtain ⟨h₁N, h₁A⟩ := h V₁ hV₁_pred fun t ω ↦ le_add_of_nonneg_right (norm_nonneg _)
   obtain ⟨h₂N, h₂A⟩ := h V₂ hV₂_pred fun t ω ↦ le_add_of_nonneg_left (norm_nonneg _)
   -- a control process of `N` for which `V₁` and `V₂` are integrable
-  obtain ⟨S, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1 (h₁N.and h₂N))
+  have h₁N' := hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV₁_pred h₁N
+  have h₂N' := hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV₂_pred h₂N
+  obtain ⟨S, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1 (h₁N'.and h₂N'))
   have h_good (ω : Ω) (hω : ω ∉ S) := not_not.1 fun h ↦ hω (hS_sub h)
   have hext := isElementaryIntegralExtension_stochIntegral
     (fun ω ↦ (hN_cadlag ω).isRightContinuous) (fun t ↦ (hN_ad t).mono (𝓕.le t))
@@ -567,31 +561,29 @@ theorem IsSemimartingale.isElementaryIntegralExtension_decompositionIntegral
 /-- **The class `L(X)` contains the processes integrable with respect to a control process**: a
 semimartingale `X` has a control process `C` such that every process integrable with respect to `C`
 is integrable for a decomposition of `X`. For a decomposition `X = X_⊥ + N + A` and any control
-process `C₀` of `X`, `C = C₀ + ⟨N⟩ + Σ ‖ΔN‖² + |A|` works. -/
+process `C₀` of `X`, `C = C₀ + ⟨N⟩ + |A|` works. -/
 theorem IsSemimartingale.exists_isControlProcess_isDecompositionIntegrable
     (hX : IsSemimartingale X 𝓕 P) (B : E →L[ℝ] F →L[ℝ] G) :
     ∃ C : ι → Ω → ℝ, IsControlProcess B X C 𝓕 P ∧
       ∀ W : ι → Ω → E, IsControlIntegrable 𝓕 C W → IsDecompositionIntegrable W X 𝓕 P := by
   obtain ⟨N, A, hN, hN_ad, hN_cadlag, hA_ad, hA, hXNA⟩ := hX.exists_decomposition
   obtain ⟨C, hC⟩ := hX.exists_isControlProcess B
-  -- the control process `C + D`, with `D = ⟨N⟩ + Σ ‖ΔN‖² + |A|`
-  set Q : ι → Ω → ℝ := fun t ω ↦ predQuadVariation N P 𝓕 t ω + jumpSqSumReal N t ω
+  -- the control process `C + D`, with `D = ⟨N⟩ + |A|`
+  set Q : ι → Ω → ℝ := predQuadVariation N P 𝓕
   set D : ι → Ω → ℝ := fun t ω ↦ Q t ω + variationProcess A ⊥ t ω
-  have hQ_mono (ω : Ω) : Monotone (Q · ω) :=
-    (monotone_predQuadVariation ω).add (monotone_jumpSqSumReal ω)
+  have hQ_mono (ω : Ω) : Monotone (Q · ω) := monotone_predQuadVariation ω
   have hQ_rc (ω : Ω) : IsRightContinuous (Q · ω) :=
-    (isCadlag_predQuadVariation ω).isRightContinuous.add (isRightContinuous_jumpSqSumReal ω)
+    (isCadlag_predQuadVariation ω).isRightContinuous
   have hV_mono (ω : Ω) := hA.monotone_variationProcess ω
   have hV_rc (ω : Ω) := hA.hasFiniteVariation_variationProcess.isRightContinuous ω
   have hD_mono (ω : Ω) : Monotone (D · ω) := (hQ_mono ω).add (hV_mono ω)
   have hD_rc (ω : Ω) : IsRightContinuous (D · ω) := (hQ_rc ω).add (hV_rc ω)
   refine ⟨C + D, hC.add_right
-    (fun t ↦ ((adapted_predQuadVariation N P 𝓕 t).add
-      ((hN_ad.jumpSqSumReal hN_cadlag hN.ae_jumpSqSum_ne_top t).measurable)).add
+    (fun t ↦ (adapted_predQuadVariation N P 𝓕 t).add
       ((hA.stronglyAdapted_variationProcess hA_ad) t).measurable)
-    (fun t ω ↦ add_nonneg (add_nonneg (predQuadVariation_nonneg t ω) (jumpSqSumReal_nonneg t ω))
+    (fun t ω ↦ add_nonneg (predQuadVariation_nonneg t ω)
       (variationProcess_nonneg _ bot_le _)) hD_mono hD_rc, fun W hW ↦ ?_⟩
-  -- the Stieltjes measure of `C + D` dominates those of `⟨N⟩ + Σ ‖ΔN‖²` and `|A|`
+  -- the Stieltjes measure of `C + D` dominates those of `⟨N⟩` and `|A|`
   have h_meas (ω : Ω) : stieltjesMeasureOfMono ((C + D) · ω) = stieltjesMeasureOfMono (C · ω)
       + (stieltjesMeasureOfMono (Q · ω) + stieltjesMeasureOfMono (variationProcess A ⊥ · ω)) := by
     rw [show ((C + D) · ω) = fun x ↦ C x ω + D x ω from rfl,
@@ -649,16 +641,15 @@ end Characterization
 section Associativity
 
 omit [NormedSpace ℝ E] in
-/-- A process dominated by `c ‖V‖` inherits the integrability of `‖V‖²` against
-`d(⟨N⟩ + Σ ‖ΔN‖²)`. -/
+/-- A process dominated by `c ‖V‖` inherits the integrability of `‖V‖²` against `d⟨N⟩`. -/
 lemma ae_lintegral_ne_top_of_norm_le_mul {E' : Type*} [NormedAddCommGroup E'] {U : ι → Ω → E'}
-    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞)
+    (hVN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞)
     (c : ℝ) (hUV : ∀ t ω, ‖U t ω‖ ≤ c * ‖V t ω‖) :
-    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ := by
-  have hRN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖|c| * ‖V s ω‖‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ := by
+    ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ := by
+  have hRN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖|c| * ‖V s ω‖‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ := by
     filter_upwards [hVN] with ω hω t
     simp_rw [eNorm_mul, eNorm_norm, mul_pow]
     rw [lintegral_const_mul' _ _ (by finiteness)]
@@ -718,10 +709,11 @@ theorem IsSemimartingale.ae_decompositionIntegral_decompositionIntegral_of_norm_
       hN_cadlag hA_ad hA hXNA hV_pred hVN hVA] with ω h₁ h₂ h₃ t
     rw [h₁ t, h₁ ⊥, decompositionIntegral_bot, Pi.zero_apply, zero_add, h₃ t, h₂ t]
   -- `W` is integrable with respect to `Y`, for the decomposition `Y = Y_⊥ + Z + S`
-  have hWZ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖W s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation Z P 𝓕 s ω + jumpSqSumReal Z s ω)) ≠ ∞ :=
-    ae_of_all _ fun ω t ↦ (IsControlIntegrable.of_bddAbove (A := fun t ω ↦
-      predQuadVariation Z P 𝓕 t ω + jumpSqSumReal Z t ω) hW hW_bdd).lintegral_ne_top ω t
+  have hWZ : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖W s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation Z P 𝓕 · ω)) ≠ ∞ :=
+    ae_of_all _ fun ω t ↦ ne_top_of_le_ne_top ((IsControlIntegrable.of_bddAbove (A := fun t ω ↦
+      predQuadVariation Z P 𝓕 t ω + jumpSqSumReal Z t ω) hW hW_bdd).lintegral_ne_top ω t)
+      (setLIntegral_predQuadVariation_le_add_jumpSqSumReal _ ω t)
   have hWS : StieltjesIntegrable W (stieltjesIntegralProcess B V A) :=
     hW.isStronglyProgressive.stieltjesIntegrable hS fun ω t ↦ ⟨M, fun s _ ↦ hW_le s ω⟩
   -- `B₃ (W, V)` is integrable with respect to `X`, for the decomposition `X = X_⊥ + N + A`
@@ -735,7 +727,8 @@ theorem IsSemimartingale.ae_decompositionIntegral_decompositionIntegral_of_norm_
   have hWVN := ae_lintegral_ne_top_of_norm_le_mul hVN _ hWV_le
   have hWVA := hVA.of_norm_le hA hWV_pred.isStronglyProgressive _ hWV_le
   -- a common control process of `N` for `B` and `B₄`
-  obtain ⟨S₀, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1 hVN)
+  obtain ⟨S₀, hS_sub, -, hS0⟩ := exists_measurable_superset_of_null (ae_iff.1
+    (hN.ae_lintegral_predQuadVariation_add_jumpSqSumReal_ne_top hN_cadlag hV_pred hVN))
   have h_good (ω : Ω) (hω : ω ∉ S₀) := not_not.1 fun h ↦ hω (hS_sub h)
   have hC₁ := hN.isControlProcess_ite (B := B) hN_ad hN_cadlag hS0
   have hC₄ := hN.isControlProcess_ite (B := B₄) hN_ad hN_cadlag hS0

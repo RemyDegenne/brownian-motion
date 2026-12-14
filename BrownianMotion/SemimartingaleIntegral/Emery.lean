@@ -515,8 +515,8 @@ theorem IsSemimartingale.tendstoEmery_decompositionIntegral (hX : IsSemimartinga
     exact (norm_sub_le _ _).trans (add_le_add (h_le n t ω) (h_le_lim t ω))
   have hW_lim (t : ι) (ω : Ω) : Tendsto (fun n ↦ W n t ω) atTop (𝓝 0) := by
     simpa using (h_lim t ω).sub_const (V t ω)
-  have h2UN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(2 : ℝ) • U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ := by
+  have h2UN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖(2 : ℝ) • U s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ := by
     filter_upwards [hUN] with ω hω t
     simp_rw [eNorm_smul, mul_pow]
     rw [lintegral_const_mul' _ _ (by simp)]

@@ -52,11 +52,14 @@ only the semivariation, of `∫ V dA` to be finite.
 The proof follows Mémin. A subsequence of the integrals is almost surely uniformly Cauchy on
 compacts, so the jumps of `X` and `V ΔX` larger than `1` are finitely many on compacts; they form a
 process `J` with finite variation against which `V` is integrable
-(`IsSemimartingale.exists_jump_le_one`). The semimartingale `X - J` has bounded jumps, hence a
-canonical decomposition `X - J = (X - J)_⊥ + M + A` with `A` predictable, `|ΔA| ≤ 1` and
-`|V ΔA| ≤ 1` (`IsSemimartingale.exists_decomposition_of_jump_le_one`). For a predictable sign `K₀`
-with `∫ K₀ dA = |A|` (`IsStronglyPredictable.exists_stieltjesIntegralProcess_eq_variationProcess`),
-the integral of `± K₀` against `∫ V 1_{|V| ≤ n} dX` is a local martingale plus
+(`IsSemimartingale.exists_jump_le_one`, the real case of
+`MeasureTheory.StronglyAdapted.exists_jump_le_one` for a bilinear map). The semimartingale `X - J`
+has bounded jumps, hence a canonical decomposition `X - J = (X - J)_⊥ + M + A` with `A`
+predictable, `|ΔA| ≤ 1` (`IsSemimartingale.exists_isLocallySquareIntegrable_of_jump_le_one`, in
+any Hilbert space) and `|V ΔA| ≤ 1` (`IsSemimartingale.exists_decomposition_of_jump_le_one`).
+For a predictable sign `K₀` with `∫ K₀ dA = |A|`
+(`IsStronglyPredictable.exists_stieltjesIntegralProcess_eq_variationProcess`), the integral of
+`± K₀` against `∫ V 1_{|V| ≤ n} dX` is a local martingale plus
 `∫ |V| 1_{|V| ≤ n} d|A|` plus a term bounded by `∫ |V| d|J|`, and the domination lemmas of
 `BrownianMotion.SemimartingaleIntegral.Domination` bound `∫ |V| 1_{|V| ≤ n} d|A|` in probability
 uniformly in `n`. The same lemmas, applied to `W = ∫ V 1_{|V| ≤ n} dM` and using
@@ -359,6 +362,121 @@ lemma finite_setOf_one_lt_abs_mul_jump {g : ℕ → ι → ℝ} (hg : ∀ k, IsC
 
 end Boundedness
 
+/-! ### Removing the large jumps -/
+
+section JumpRemoval
+
+/-- **Removing the large jumps**: let `X` be an adapted process with càdlàg paths and `V` a
+predictable process such that almost surely the jumps `B (V, ΔX)` of norm larger than `1` are
+finitely many on compacts. There is an adapted process `J` with finite variation and càdlàg paths,
+vanishing at `⊥`, against which `V` is integrable along every path, such that almost surely the
+jumps of `X - J` and `B (V, Δ(X - J))` have norm at most `1`. -/
+lemma _root_.MeasureTheory.StronglyAdapted.exists_jump_le_one {E F H : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
+    [CompleteSpace F] [NormedAddCommGroup H] [NormedSpace ℝ H] (B : E →L[ℝ] F →L[ℝ] H)
+    {X : ι → Ω → F} (hX : StronglyAdapted 𝓕 X) (hX_cadlag : ∀ ω, IsCadlag (X · ω))
+    {V : ι → Ω → E} (hV : IsStronglyPredictable 𝓕 V)
+    (h_fin : ∀ᵐ ω ∂P, ∀ T, ({s | 1 < ‖B (V s ω) (Δ (X · ω) s)‖} ∩ Iic T).Finite) :
+    ∃ J : ι → Ω → F, StronglyAdapted 𝓕 J ∧ HasFiniteVariation J ∧ (∀ ω, IsCadlag (J · ω)) ∧
+      J ⊥ = 0 ∧ StieltjesIntegrable V J ∧ ∀ᵐ ω ∂P, ∀ s,
+        ‖Δ (X · ω) s - Δ (J · ω) s‖ ≤ 1 ∧ ‖B (V s ω) (Δ (X · ω) s - Δ (J · ω) s)‖ ≤ 1 := by
+  classical
+  obtain ⟨N₀, hN₀_sub, -, hN₀⟩ := exists_measurable_superset_of_null (ae_iff.1 h_fin)
+  have hN₀_bot : MeasurableSet[𝓕 ⊥] N₀ := Filtration.IsComplete.measurableSet_of_null hN₀ ⊥
+  have h_good (ω : Ω) (hω : ω ∉ N₀) (T : ι) :
+      ({s | 1 < ‖B (V s ω) (Δ (X · ω) s)‖} ∩ Iic T).Finite :=
+    not_not.1 (fun h ↦ hω (hN₀_sub h)) T
+  -- the progressive process whose values larger than `1` mark the large jumps
+  set W : ι → Ω → ℝ := fun t ω ↦ if ω ∈ N₀ then 0 else
+    max ‖Δ (X · ω) t‖ ‖B (V t ω) (Δ (X · ω) t)‖ with hW_def
+  have hΔ := hX.isStronglyProgressive_jump hX_cadlag
+  have hVp := hV.isStronglyProgressive
+  have hW : IsStronglyProgressive 𝓕 W := fun i ↦ by
+    have hN : MeasurableSet[Subtype.instMeasurableSpace.prod (𝓕 i)]
+        {p : Iic i × Ω | p.2 ∈ N₀} := measurable_snd (𝓕.mono bot_le _ hN₀_bot)
+    exact (Measurable.ite hN measurable_const ((hΔ i).norm.measurable.max
+      (B.continuous₂.comp_stronglyMeasurable
+        ((hVp i).prodMk (hΔ i))).norm.measurable)).stronglyMeasurable
+  set J₀ : Set (ι × Ω) := {p | 1 < W p.1 p.2}
+  have hJ₀ : ProgMeasurableSet J₀ 𝓕 := measurableSet_Ioi.progMeasurableSet_preimage hW
+  have hJ₀_fin (ω : Ω) (b : ι) : ({s | (s, ω) ∈ J₀} ∩ Iic b).Finite := by
+    by_cases hω : ω ∈ N₀
+    · refine (finite_empty).subset fun s ⟨hs, _⟩ ↦ ?_
+      have hs' : 1 < W s ω := hs
+      simp only [hW_def, hω, ite_true] at hs'
+      norm_num at hs'
+    refine (((hX_cadlag ω).finite_setOf_le_norm_jump_inter_Iic one_pos b).union
+      (h_good ω hω b)).subset fun s ⟨hs, hsb⟩ ↦ ?_
+    have hs' : 1 < W s ω := hs
+    simp only [hW_def, hω, ite_false] at hs'
+    rcases lt_max_iff.1 hs' with h | h
+    · exact Or.inl ⟨h.le, hsb⟩
+    · exact Or.inr ⟨h, hsb⟩
+  obtain ⟨J, hJ_ad, hJ_fv, hJ_cadlag, hJ_bot, hJ_jump, T, ξ, hT, hJ_eq⟩ :=
+    exists_jump_eq_ite_mem (P := P) hX hX_cadlag hJ₀ hJ₀_fin
+  have hV_path (ω : Ω) : StronglyMeasurable (V · ω) :=
+    (hV.mono 𝓕.predictable_le_prod).comp_measurable measurable_prodMk_right
+  refine ⟨J, hJ_ad, hJ_fv, hJ_cadlag, hJ_bot, fun ω t ↦ ?_, ?_⟩
+  · rw [hJ_eq]
+    exact integrable_stieltjesMeasureIic_sumSingleJump hT ω t (hV_path ω)
+  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN₀] with ω hω s
+  rw [hJ_jump ω s]
+  split_ifs with hs
+  · simp
+  · have hs' : ¬ 1 < W s ω := hs
+    simp only [hW_def, hω, ite_false] at hs'
+    rw [not_lt, max_le_iff] at hs'
+    simpa using hs'
+
+/-- **Canonical decomposition with bounded jumps**: a semimartingale `X` with almost surely
+`‖ΔX‖ ≤ 1` has a canonical decomposition `X = X_⊥ + M + A` with `A` predictable with
+`‖ΔA‖ ≤ 1` almost surely, and `M` a locally square-integrable martingale with càdlàg paths, whose
+jumps are bounded by `2`. -/
+lemma IsSemimartingale.exists_isLocallySquareIntegrable_of_jump_le_one {X : ι → Ω → G}
+    (hX : IsSemimartingale X 𝓕 P) (h_jump : ∀ᵐ ω ∂P, ∀ s, ‖Δ (X · ω) s‖ ≤ 1) :
+    ∃ M A : ι → Ω → G, IsSemimartingaleDecomposition X M A 𝓕 P ∧ IsStronglyPredictable 𝓕 A ∧
+      HasLocallyIntegrableVariation A 𝓕 P ∧ IsLocallySquareIntegrable M 𝓕 P ∧
+      StronglyAdapted 𝓕 M ∧ (∀ ω, IsCadlag (M · ω)) ∧ ∀ᵐ ω ∂P, ∀ s, ‖Δ (A · ω) s‖ ≤ 1 := by
+  have hspec : IsSpecialSemimartingale X 𝓕 P := hX.isSpecialSemimartingale_of_jump_le (C := 1)
+    (by filter_upwards [h_jump] with ω hω s using hω s)
+  obtain ⟨M, A, hd, hA_pred, hA_liv⟩ := hspec.exists_isStronglyPredictable
+  have hA_fv := hd.hasFiniteVariation
+  have hM_eq : M = fun t ω ↦ X t ω - X ⊥ ω - A t ω := hd.localMartingale_eq
+  set X' : ι → Ω → G := fun t ω ↦ X t ω - X ⊥ ω with hX'_def
+  have hX'_ad : StronglyAdapted 𝓕 X' :=
+    hX.stronglyAdapted.sub fun t ↦ (hX.stronglyAdapted ⊥).mono (𝓕.mono bot_le)
+  have hX'_cadlag (ω : Ω) : IsCadlag (X' · ω) := (hX.isCadlag ω).sub IsCadlag.const
+  have hX'_jump (ω : Ω) (s : ι) : Δ (X' · ω) s = Δ (X · ω) s := by
+    rw [show (X' · ω) = (X · ω) - fun _ ↦ X ⊥ ω from rfl,
+      jump_sub ((hX.isCadlag ω).tendsto_nhdsLT s) ⟨_, tendsto_const_nhds⟩, jump_const, sub_zero]
+  have hX'MA : X' - A = M := by
+    ext t ω
+    simp [hX'_def, hM_eq]
+  have hM_ad : StronglyAdapted 𝓕 M := hX'MA ▸ hX'_ad.sub hd.stronglyAdapted
+  have hM_cadlag (ω : Ω) : IsCadlag (M · ω) :=
+    hX'MA ▸ (hX'_cadlag ω).sub (hA_fv.isCadlag ω)
+  have hM_jump_eq (ω : Ω) (s : ι) : Δ (M · ω) s = Δ (X · ω) s - Δ (A · ω) s := by
+    rw [← hX'MA, show ((X' - A) · ω) = (X' · ω) - (A · ω) from rfl,
+      jump_sub ((hX'_cadlag ω).tendsto_nhdsLT s) ((hA_fv.isCadlag ω).tendsto_nhdsLT s), hX'_jump]
+  -- the jumps of `A`
+  have hA_jump := IsLocalMartingale.ae_norm_jump_le (X := X') (C := A)
+    (by rw [hX'MA]; exact hd.isLocalMartingale) hX'_ad hX'_cadlag hA_pred hA_fv hA_liv
+    (K := 1) (by
+      filter_upwards [h_jump] with ω hω t
+      rw [hX'_jump]
+      exact hω t)
+  -- `M` is locally square integrable
+  have hM_loc : IsLocallySquareIntegrable M 𝓕 P := by
+    refine hd.isLocalMartingale.isLocallySquareIntegrable_of_jump_le zero_le_two ?_
+    filter_upwards [h_jump, hA_jump] with ω h1 h2 t
+    rw [hM_jump_eq]
+    calc ‖Δ (X · ω) t - Δ (A · ω) t‖ ≤ ‖Δ (X · ω) t‖ + ‖Δ (A · ω) t‖ := norm_sub_le _ _
+      _ ≤ 1 + 1 := add_le_add (h1 t) (h2 t)
+      _ = 2 := by norm_num
+  exact ⟨M, A, hd, hA_pred, hA_liv, hM_loc, hM_ad, hM_cadlag, hA_jump⟩
+
+end JumpRemoval
+
 /-! ### Maximality for real semimartingales -/
 
 section Real
@@ -412,57 +530,12 @@ lemma IsSemimartingale.exists_jump_le_one (hX : IsSemimartingale X 𝓕 P)
     ∃ J : ι → Ω → ℝ, StronglyAdapted 𝓕 J ∧ HasFiniteVariation J ∧ (∀ ω, IsCadlag (J · ω)) ∧
       J ⊥ = 0 ∧ StieltjesIntegrable V J ∧ ∀ᵐ ω ∂P, ∀ s,
         |Δ (X · ω) s - Δ (J · ω) s| ≤ 1 ∧ |V s ω * (Δ (X · ω) s - Δ (J · ω) s)| ≤ 1 := by
-  classical
-  obtain ⟨N₀, hN₀_sub, -, hN₀⟩ := exists_measurable_superset_of_null (ae_iff.1 h_fin)
-  have hN₀_bot : MeasurableSet[𝓕 ⊥] N₀ := Filtration.IsComplete.measurableSet_of_null hN₀ ⊥
-  have h_good (ω : Ω) (hω : ω ∉ N₀) (T : ι) :
-      ({s | 1 < |V s ω * Δ (X · ω) s|} ∩ Iic T).Finite :=
-    not_not.1 (fun h ↦ hω (hN₀_sub h)) T
-  -- the progressive process whose values larger than `1` mark the large jumps
-  set W : ι → Ω → ℝ := fun t ω ↦ if ω ∈ N₀ then 0 else
-    max |Δ (X · ω) t| |V t ω * Δ (X · ω) t| with hW_def
-  have hΔ := hX.stronglyAdapted.isStronglyProgressive_jump hX.isCadlag
-  have hVp := hV.isStronglyProgressive
-  have hW : IsStronglyProgressive 𝓕 W := fun i ↦ by
-    have hN : MeasurableSet[Subtype.instMeasurableSpace.prod (𝓕 i)]
-        {p : Iic i × Ω | p.2 ∈ N₀} := measurable_snd (𝓕.mono bot_le _ hN₀_bot)
-    exact (Measurable.ite hN measurable_const
-      ((continuous_abs.measurable.comp (hΔ i).measurable).max
-        (continuous_abs.measurable.comp
-          ((hVp i).measurable.mul (hΔ i).measurable)))).stronglyMeasurable
-  set J₀ : Set (ι × Ω) := {p | 1 < W p.1 p.2}
-  have hJ₀ : ProgMeasurableSet J₀ 𝓕 := measurableSet_Ioi.progMeasurableSet_preimage hW
-  have hJ₀_fin (ω : Ω) (b : ι) : ({s | (s, ω) ∈ J₀} ∩ Iic b).Finite := by
-    by_cases hω : ω ∈ N₀
-    · refine (finite_empty).subset fun s ⟨hs, _⟩ ↦ ?_
-      have hs' : 1 < W s ω := hs
-      simp only [hW_def, hω, ite_true] at hs'
-      norm_num at hs'
-    refine (((hX.isCadlag ω).finite_setOf_le_norm_jump_inter_Iic one_pos b).union
-      (h_good ω hω b)).subset fun s ⟨hs, hsb⟩ ↦ ?_
-    have hs' : 1 < W s ω := hs
-    simp only [hW_def, hω, ite_false] at hs'
-    rcases lt_max_iff.1 hs' with h | h
-    · refine Or.inl ⟨?_, hsb⟩
-      change 1 ≤ ‖Δ (X · ω) s‖
-      rw [Real.norm_eq_abs]
-      exact h.le
-    · exact Or.inr ⟨h, hsb⟩
-  obtain ⟨J, hJ_ad, hJ_fv, hJ_cadlag, hJ_bot, hJ_jump, T, ξ, hT, hJ_eq⟩ :=
-    exists_jump_eq_ite_mem (P := P) hX.stronglyAdapted hX.isCadlag hJ₀ hJ₀_fin
-  have hV_path (ω : Ω) : StronglyMeasurable (V · ω) :=
-    (hV.mono 𝓕.predictable_le_prod).comp_measurable measurable_prodMk_right
-  refine ⟨J, hJ_ad, hJ_fv, hJ_cadlag, hJ_bot, fun ω t ↦ ?_, ?_⟩
-  · rw [hJ_eq]
-    exact integrable_stieltjesMeasureIic_sumSingleJump hT ω t (hV_path ω)
-  filter_upwards [measure_eq_zero_iff_ae_notMem.1 hN₀] with ω hω s
-  rw [hJ_jump ω s]
-  split_ifs with hs
-  · simp
-  · have hs' : ¬ 1 < W s ω := hs
-    simp only [hW_def, hω, ite_false] at hs'
-    rw [not_lt, max_le_iff] at hs'
-    simpa using hs'
+  obtain ⟨J, h₁, h₂, h₃, h₄, h₅, h₆⟩ := hX.stronglyAdapted.exists_jump_le_one (P := P)
+    (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ) hX.isCadlag hV (by
+      simpa only [ContinuousLinearMap.lsmul_apply, smul_eq_mul, Real.norm_eq_abs] using h_fin)
+  refine ⟨J, h₁, h₂, h₃, h₄, h₅, ?_⟩
+  filter_upwards [h₆] with ω hω s
+  simpa only [ContinuousLinearMap.lsmul_apply, smul_eq_mul, Real.norm_eq_abs] using hω s
 
 /-- **Jumps of the predictable part against a bounded integrand**: let `X = X_⊥ + M + A` with `M`
 a locally square-integrable martingale with càdlàg paths and `A` predictable. For a bounded
@@ -528,44 +601,11 @@ lemma IsSemimartingale.exists_decomposition_of_jump_le_one (hX : IsSemimartingal
       HasLocallyIntegrableVariation A 𝓕 P ∧ IsLocallySquareIntegrable M 𝓕 P ∧
       StronglyAdapted 𝓕 M ∧ (∀ ω, IsCadlag (M · ω)) ∧
       ∀ᵐ ω ∂P, ∀ s, |Δ (A · ω) s| ≤ 1 ∧ |V s ω * Δ (A · ω) s| ≤ 1 := by
-  have hspec : IsSpecialSemimartingale X 𝓕 P := hX.isSpecialSemimartingale_of_jump_le (C := 1) (by
-    filter_upwards [h_jump] with ω hω s
-    rw [Real.norm_eq_abs]
-    exact (hω s).1)
-  obtain ⟨M, A, hd, hA_pred, hA_liv⟩ := hspec.exists_isStronglyPredictable
-  have hA_fv := hd.hasFiniteVariation
-  have hM_eq : M = fun t ω ↦ X t ω - X ⊥ ω - A t ω := hd.localMartingale_eq
-  set X' : ι → Ω → ℝ := fun t ω ↦ X t ω - X ⊥ ω with hX'_def
-  have hX'_ad : StronglyAdapted 𝓕 X' :=
-    hX.stronglyAdapted.sub fun t ↦ (hX.stronglyAdapted ⊥).mono (𝓕.mono bot_le)
-  have hX'_cadlag (ω : Ω) : IsCadlag (X' · ω) := (hX.isCadlag ω).sub IsCadlag.const
-  have hX'_jump (ω : Ω) (s : ι) : Δ (X' · ω) s = Δ (X · ω) s := by
-    rw [show (X' · ω) = (X · ω) - fun _ ↦ X ⊥ ω from rfl,
-      jump_sub ((hX.isCadlag ω).tendsto_nhdsLT s) ⟨_, tendsto_const_nhds⟩, jump_const, sub_zero]
-  have hX'MA : X' - A = M := by
-    ext t ω
-    simp [hX'_def, hM_eq]
-  have hM_ad : StronglyAdapted 𝓕 M := hX'MA ▸ hX'_ad.sub hd.stronglyAdapted
-  have hM_cadlag (ω : Ω) : IsCadlag (M · ω) :=
-    hX'MA ▸ (hX'_cadlag ω).sub (hA_fv.isCadlag ω)
-  have hM_jump_eq (ω : Ω) (s : ι) : Δ (M · ω) s = Δ (X · ω) s - Δ (A · ω) s := by
-    rw [← hX'MA, show ((X' - A) · ω) = (X' · ω) - (A · ω) from rfl,
-      jump_sub ((hX'_cadlag ω).tendsto_nhdsLT s) ((hA_fv.isCadlag ω).tendsto_nhdsLT s), hX'_jump]
-  -- the jumps of `A`
-  have hA_jump := IsLocalMartingale.ae_norm_jump_le (X := X') (C := A)
-    (by rw [hX'MA]; exact hd.isLocalMartingale) hX'_ad hX'_cadlag hA_pred hA_fv hA_liv
-    (K := 1) (by
-      filter_upwards [h_jump] with ω hω t
-      rw [hX'_jump, Real.norm_eq_abs]
-      exact (hω t).1)
-  -- `M` is locally square integrable
-  have hM_loc : IsLocallySquareIntegrable M 𝓕 P := by
-    refine hd.isLocalMartingale.isLocallySquareIntegrable_of_jump_le zero_le_two ?_
-    filter_upwards [h_jump, hA_jump] with ω h1 h2 t
-    rw [hM_jump_eq]
-    calc ‖Δ (X · ω) t - Δ (A · ω) t‖ ≤ ‖Δ (X · ω) t‖ + ‖Δ (A · ω) t‖ := norm_sub_le _ _
-      _ ≤ 1 + 1 := add_le_add ((Real.norm_eq_abs _).trans_le (h1 t).1) (h2 t)
-      _ = 2 := by norm_num
+  obtain ⟨M, A, hd, hA_pred, hA_liv, hM_loc, hM_ad, hM_cadlag, hA_jump⟩ :=
+    hX.exists_isLocallySquareIntegrable_of_jump_le_one (by
+      filter_upwards [h_jump] with ω hω s
+      rw [Real.norm_eq_abs]
+      exact (hω s).1)
   -- `|V ΔA| ≤ 1`, from the jumps of the predictable parts of the integrals of the truncations
   have hVA_n (n : ℕ) : ∀ᵐ ω ∂P, ∀ t,
       |(if |V t ω| ≤ n then V t ω else 0) * Δ (A · ω) t| ≤ 1 := by
@@ -589,7 +629,7 @@ lemma IsSemimartingale.exists_decomposition_of_jump_le_one (hX : IsSemimartingal
 /-- The integral of `K` against `Z = ∫ V' dX` splits along a decomposition
 `X - J = (X - J)_⊥ + M + A`, for an adapted process `J` with finite variation: it is
 `L + ∫ W dA + ∫ W dJ` for `W = K V'` and a process `L` indistinguishable from `∫ W dM`. -/
-private lemma ae_stochIntegral_eq_add_add (hX : IsSemimartingale X 𝓕 P) {J M A : ι → Ω → ℝ}
+lemma IsSemimartingale.ae_stochIntegral_eq_add_add (hX : IsSemimartingale X 𝓕 P) {J M A : ι → Ω → ℝ}
     (hJ_ad : StronglyAdapted 𝓕 J) (hJ_fv : HasFiniteVariation J)
     (hd : IsSemimartingaleDecomposition (fun t ω ↦ X t ω - J t ω) M A 𝓕 P)
     (hM_ad : StronglyAdapted 𝓕 M) (hM_cadlag : ∀ ω, IsCadlag (M · ω)) {K V' W : ι → Ω → ℝ}
@@ -659,8 +699,8 @@ private lemma ae_stochIntegral_eq_add_add (hX : IsSemimartingale X 𝓕 P) {J M 
 omit [IsFiniteMeasure P] [𝓕.IsRightContinuous] [𝓕.IsComplete P] in
 /-- If `∫ K₀ dA = |A|` along almost every path, then `∫ K₀ |V'| dA = ∫ |V'| d|A|`, for a bounded
 predictable process `V'`. -/
-private lemma ae_stieltjesIntegralProcess_mul_abs_eq {A K₀ V' : ι → Ω → ℝ}
-    (hA_fv : HasFiniteVariation A) (hK₀ : IsStronglyPredictable 𝓕 K₀)
+lemma HasFiniteVariation.ae_stieltjesIntegralProcess_mul_abs_eq
+    {A K₀ V' : ι → Ω → ℝ} (hA_fv : HasFiniteVariation A) (hK₀ : IsStronglyPredictable 𝓕 K₀)
     (hK₀_le : ∀ t ω, |K₀ t ω| ≤ 1)
     (hK₀A : ∀ᵐ ω ∂P, ∀ t, stieltjesIntegralProcess (ContinuousLinearMap.lsmul ℝ ℝ) K₀ A t ω
       = variationProcess A ⊥ t ω)
@@ -761,7 +801,7 @@ private lemma exists_measure_le_stieltjesIntegralProcess_abs (hX : IsSemimarting
     hM_loc.exists_isLocallySquareIntegrable_stochIntegral
       (B := (ContinuousLinearMap.lsmul ℝ ℝ : ℝ →L[ℝ] ℝ →L[ℝ] ℝ)) hM_ad hM_cadlag hW hW_le
   have hL : IsLocalMartingale L 𝓕 P := hL_loc.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩
-  have h_split := ae_stochIntegral_eq_add_add hX hJ_ad hJ_fv hd hM_ad hM_cadlag hK hK_le hV'
+  have h_split := hX.ae_stochIntegral_eq_add_add hJ_ad hJ_fv hd hM_ad hM_cadlag hK hK_le hV'
     hV'_le hKV hZ.isRightContinuous hZ.stronglyMeasurable hZ_eq hL_eq
   -- the increasing part `C = ∫ |V'| d|A|`
   set R := variationProcess A ⊥ with hR_def
@@ -786,7 +826,7 @@ private lemma exists_measure_le_stieltjesIntegralProcess_abs (hX : IsSemimarting
     rwa [ContinuousLinearMap.lsmul_flip_self] at h
   have hCWA : ∀ᵐ ω ∂P, ∀ t,
       stieltjesIntegralProcess (ContinuousLinearMap.lsmul ℝ ℝ) W A t ω = C t ω :=
-    ae_stieltjesIntegralProcess_mul_abs_eq hA_fv hK₀ hK₀_le hK₀A hV' hV'_le
+    hA_fv.ae_stieltjesIntegralProcess_mul_abs_eq hK₀ hK₀_le hK₀A hV' hV'_le
   -- the jumps of `U = L + C` are `W Δ(X - J)`
   have hWA : StieltjesIntegrable W A :=
     hW.isStronglyProgressive.stieltjesIntegrable hA_fv fun ω t ↦ ⟨c, fun s _ ↦ hW_le s ω⟩
@@ -1049,7 +1089,7 @@ private lemma measure_le_setLIntegral_sq (hX : IsSemimartingale X 𝓕 P)
     refine tsum_congr fun s ↦ ?_
     rw [h2 s, eNorm_mul, mul_pow]
   -- `W = ∫ 1 dZ - ∫ V' dA - ∫ V' dJ`
-  have h_split := ae_stochIntegral_eq_add_add (K := fun _ _ ↦ (1 : ℝ)) hX hJ_ad hJ_fv hd hM_ad
+  have h_split := hX.ae_stochIntegral_eq_add_add (K := fun _ _ ↦ (1 : ℝ)) hJ_ad hJ_fv hd hM_ad
     hM_cadlag stronglyMeasurable_const (fun _ _ ↦ by simp) hV' hV'_le (fun t ω ↦ one_mul _)
     hZ.isRightContinuous hZ.stronglyMeasurable hZ_eq hW_eq
   refine (measure_mono_ae ?_).trans (h_dom.trans (add_le_add (measure_mono_ae ?_) le_rfl))
@@ -1305,7 +1345,8 @@ theorem IsSemimartingale.isDecompositionIntegrable_of_cauchyEmery (hX : IsSemima
       rw [HasFiniteIntegral, hA_fv.variation_stieltjesMeasureIic_eq ω t,
         setLIntegral_congr (Iic_ae_eq_Ioc_bot_stieltjesMeasureOfMono _ t)]
       exact h_fin.lt_top
-  exact ⟨M, A', hM_loc, hM_ad, hM_cadlag, hA'_ad, hA'_fv, hXNA, hV, hVM, hVA'⟩
+  exact ⟨M, A', hM_loc, hM_ad, hM_cadlag, hA'_ad, hA'_fv, hXNA, hV,
+    ae_lintegral_predQuadVariation_ne_top_of_add_jumpSqSumReal hVM, hVA'⟩
 
 /-- **Maximality of the class of integrands** (Mémin): for a real semimartingale `X` and a
 predictable real process `V`, `V` is integrable with respect to `X` if and only if (versions `Y n`

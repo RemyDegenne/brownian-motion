@@ -50,6 +50,8 @@ and the integral is `∑_{0 < k ≤ n} B (v k) (f k - f (k - 1))`.
 * `stieltjesMeasureIic_stieltjesIntegral`: the Stieltjes measure of the integral is the vector
   measure with density `v` with respect to `df`.
 * `stieltjesIntegral_assoc`: associativity, `∫ B₁ (w, d(∫ B₂ (v, df))) = ∫ B₄ (B₃ (w, v), df)`.
+* `stieltjesIntegral_continuousLinearMap_comp_right`, `stieltjesIntegral_apply_comp_right`:
+  integrals against the image of the integrator by a continuous linear map.
 * `stieltjesIntegral_comp_min`, `stieltjesIntegral_indicator_Iic`: stopping the integral is the
   same as stopping the integrator or restricting the integrand.
 * `stieltjesIntegral_nat`: on `ℕ`, the integral is `∑_{0 < k ≤ n} B (v k) (f k - f (k - 1))`.
@@ -879,6 +881,79 @@ theorem stieltjesIntegral_assoc (hB : ∀ x y z, B₁ x (B₂ y z) = B₄ (B₃ 
     integral_withDensity_eq_integral hB (hv t) hw hwv, stieltjesIntegral_eq_integral hf hf_rc]
 
 end Assoc
+
+/-! ### Stieltjes integrals and continuous linear maps -/
+
+section StieltjesComp
+
+variable {ι E E' G H I : Type*} [LinearOrder ι] [OrderBot ι] [TopologicalSpace ι]
+  [OrderTopology ι] [SecondCountableTopology ι] [CompactIccSpace ι] [MeasurableSpace ι]
+  [BorelSpace ι] [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup E']
+  [NormedSpace ℝ E'] [NormedAddCommGroup G] [NormedSpace ℝ G] [CompleteSpace G]
+  [NormedAddCommGroup H] [NormedSpace ℝ H] [CompleteSpace H] [NormedAddCommGroup I]
+  [NormedSpace ℝ I] {f : ι → G} {v : ι → E} {t : ι}
+
+/-- **The Stieltjes integral against the image of the integrator by a continuous linear map**:
+`∫_{(⊥, t]} B (v, d(M ∘ f)) = ∫_{(⊥, t]} B_M (v, df)` with `B_M (x, y) = B (x, M y)`.
+
+For `B₂ (r, y) = r M y`, `M ∘ f - M (f ⊥) = ∫ B₂ (1, df)`, and the associativity of the Stieltjes
+integral concludes. -/
+lemma stieltjesIntegral_continuousLinearMap_comp_right (B : E →L[ℝ] H →L[ℝ] I) (M : G →L[ℝ] H)
+    (hf : LocallyBoundedVariationOn f univ) (hf_rc : IsRightContinuous f)
+    (hv : (stieltjesMeasureIic f t).Integrable v) :
+    stieltjesIntegral B v (fun s ↦ M (f s)) t = stieltjesIntegral (B.flip.comp M).flip v f t := by
+  by_cases hI : CompleteSpace I
+  swap
+  · simp only [stieltjesIntegral, VectorMeasure.integral_of_not_completeSpace hI]
+  set B₂ : ℝ →L[ℝ] G →L[ℝ] H := ContinuousLinearMap.toSpanSingleton ℝ M with hB₂
+  have h1 (s : ι) : (stieltjesMeasureIic f s).Integrable fun _ ↦ (1 : ℝ) :=
+    integrable_stieltjesMeasureIic_of_norm_le hf hf_rc stronglyMeasurable_const (K := 1)
+      fun _ _ ↦ by simp
+  -- `M ∘ f` is `M (f ⊥) + ∫ B₂ (1, df)`
+  have hJ : (fun s ↦ M (f s))
+      = fun s ↦ stieltjesIntegral B₂ (fun _ ↦ (1 : ℝ)) f s + M (f ⊥) := by
+    ext s
+    rw [stieltjesIntegral_const hf hf_rc, hB₂, ContinuousLinearMap.toSpanSingleton_apply,
+      one_smul, map_sub, sub_add_cancel]
+  have h_add : stieltjesIntegral B v (fun s ↦ stieltjesIntegral B₂ (fun _ ↦ (1 : ℝ)) f s
+      + M (f ⊥)) t = stieltjesIntegral B v (stieltjesIntegral B₂ (fun _ ↦ (1 : ℝ)) f) t := by
+    rw [stieltjesIntegral, stieltjesIntegral, stieltjesMeasureIic_add_const
+      (locallyBoundedVariationOn_stieltjesIntegral hf hf_rc h1)
+      (isRightContinuous_stieltjesIntegral hf hf_rc h1)]
+  rw [hJ, h_add, stieltjesIntegral_assoc (B₃ := (ContinuousLinearMap.lsmul ℝ ℝ).flip)
+    (B₄ := (B.flip.comp M).flip) (fun x y z ↦ ?_) hf hf_rc h1 hv.aestronglyMeasurable
+    (hv.norm.mul_const _)]
+  · simp
+  · simp [hB₂]
+
+omit [CompleteSpace H] in
+/-- **The Stieltjes integral of the image of the integrand by a continuous linear map**:
+`∫_{(⊥, t]} B (L ∘ v, df) = ∫_{(⊥, t]} (B ∘ L) (v, df)`. -/
+lemma stieltjesIntegral_continuousLinearMap_comp (B : E →L[ℝ] G →L[ℝ] I) (L : E' →L[ℝ] E)
+    {v : ι → E'} (hv : (stieltjesMeasureIic f t).Integrable v) :
+    stieltjesIntegral B (fun s ↦ L (v s)) f t = stieltjesIntegral (B.comp L) v f t :=
+  VectorMeasure.integral_continuousLinearMap_comp hv.restrict
+
+omit [CompleteSpace H] in
+/-- **Stieltjes integrals against a precomposed integrator**: for an integrator `A` with values in
+the continuous dual of `E` and a continuous linear map `L : E' →L[ℝ] E`,
+`∫_{(⊥, t]} ⟨v, d(A ∘ L)⟩ = ∫_{(⊥, t]} ⟨L ∘ v, dA⟩`. -/
+lemma stieltjesIntegral_apply_comp_right {A : ι → E →L[ℝ] ℝ} (L : E' →L[ℝ] E)
+    (hA : LocallyBoundedVariationOn A univ) (hA_rc : IsRightContinuous A) {v : ι → E'}
+    (hv : (stieltjesMeasureIic A t).Integrable v) :
+    stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ) v (fun s ↦ (A s).comp L) t
+      = stieltjesIntegral (ContinuousLinearMap.apply ℝ ℝ) (fun s ↦ L (v s)) A t := by
+  have hM : (fun s ↦ (A s).comp L) = fun s ↦ (ContinuousLinearMap.compL ℝ E' E ℝ).flip L (A s) :=
+    rfl
+  have hB : ((ContinuousLinearMap.apply ℝ ℝ).flip.comp
+      ((ContinuousLinearMap.compL ℝ E' E ℝ).flip L)).flip
+      = (ContinuousLinearMap.apply ℝ ℝ).comp L := by
+    ext
+    rfl
+  rw [stieltjesIntegral_continuousLinearMap_comp _ _ hv, hM,
+    stieltjesIntegral_continuousLinearMap_comp_right _ _ hA hA_rc hv, hB]
+
+end StieltjesComp
 
 section Nat
 

@@ -73,6 +73,17 @@ def TendstoUcp (P : Measure Ω) (Y : ℕ → ι → Ω → G) (Y' : ι → Ω �
   ∀ (T : ι) (ε : ℝ≥0∞), 0 < ε →
     Tendsto (fun n ↦ P {ω | ε ≤ ⨆ (t : ι) (_ : t ≤ T), ‖Y n t ω - Y' t ω‖ₑ}) atTop (𝓝 0)
 
+/-- Convergence uniformly on compacts in probability implies convergence in measure at each
+time. -/
+lemma TendstoUcp.tendstoInMeasure {P : Measure Ω} {Y : ℕ → ι → Ω → G} {Y' : ι → Ω → G}
+    (h : TendstoUcp P Y Y') (t : ι) :
+    TendstoInMeasure P (fun n ↦ Y n t) atTop (Y' t) := by
+  rw [tendstoInMeasure_iff_eNorm]
+  intro ε hε _
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds (h t ε hε)
+    (fun _ ↦ zero_le) fun n ↦ measure_mono fun ω (hω : ε ≤ ‖Y n t ω - Y' t ω‖ₑ) ↦ ?_
+  exact hω.trans (le_iSup₂ (f := fun (s : ι) (_ : s ≤ t) ↦ ‖Y n s ω - Y' s ω‖ₑ) t le_rfl)
+
 end Ucp
 
 variable {ι Ω E F G : Type*} [ConditionallyCompleteLinearOrderBot ι] [TopologicalSpace ι]

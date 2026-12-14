@@ -106,11 +106,8 @@ theorem IsDecompositionIntegrable.linearIsometry_comp {V : ι → Ω → E}
   · filter_upwards [hXNA] with ω hω t
     rw [hω t, map_add, map_add]
   · filter_upwards [hVN, predQuadVariation_linearIsometry_comp hN hN_cadlag L] with ω hω hq t
-    have h_eq : (fun s ↦ predQuadVariation (fun t ω ↦ L (N t ω)) P 𝓕 s ω
-        + jumpSqSumReal (fun t ω ↦ L (N t ω)) s ω)
-        = fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω := by
-      ext s
-      rw [hq s, jumpSqSumReal_linearIsometry_comp L (fun s ↦ (hN_cadlag ω).tendsto_nhdsLT s) s]
+    have h_eq : (predQuadVariation (fun t ω ↦ L (N t ω)) P 𝓕 · ω)
+        = (predQuadVariation N P 𝓕 · ω) := funext hq
     rw [h_eq]
     exact hω t
   · change Integrable (V · ω) (stieltjesMeasureIic (fun s ↦ L (A s ω)) t).variation
@@ -288,8 +285,8 @@ indistinguishable from `∫ U dX`.
 
 For a decomposition `X = X_⊥ + N + A` making `U V` integrable, `Y = N' + ∫ U dA` with `N'` the
 locally square-integrable martingale `∫ U dN`, whose predictable quadratic variation is
-`∫ U² d⟨N⟩` and whose jumps are `U ΔN`; `V` is integrable against `N'` and `∫ U dA` since `U V` is
-integrable against `N` and `A`. -/
+`∫ U² d⟨N⟩`; `V` is integrable against `N'` and `∫ U dA` since `U V` is integrable against `N` and
+`A`. -/
 theorem IsSemimartingale.isDecompositionIntegrable_of_mul (hX : IsSemimartingale X 𝓕 P)
     (hU : IsStronglyPredictable 𝓕 U) {C : ℝ} (hU_le : ∀ t ω, |U t ω| ≤ C)
     (hV : IsStronglyPredictable 𝓕 V)
@@ -301,10 +298,11 @@ theorem IsSemimartingale.isDecompositionIntegrable_of_mul (hX : IsSemimartingale
   have hU_bdd (ω : Ω) (t : ι) : BddAbove ((fun s ↦ ‖U s ω‖) '' Iic t) :=
     ⟨C, fun _ ⟨s, _, hs⟩ ↦ hs ▸ hU_norm s ω⟩
   -- `U` is integrable for the same decomposition
-  have hUN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation N P 𝓕 s ω + jumpSqSumReal N s ω)) ≠ ∞ :=
-    ae_of_all _ fun ω t ↦ (IsControlIntegrable.of_bddAbove (A := fun t ω ↦
-      predQuadVariation N P 𝓕 t ω + jumpSqSumReal N t ω) hU hU_bdd).lintegral_ne_top ω t
+  have hUN : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖U s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation N P 𝓕 · ω)) ≠ ∞ :=
+    ae_of_all _ fun ω t ↦ ne_top_of_le_ne_top ((IsControlIntegrable.of_bddAbove (A := fun t ω ↦
+      predQuadVariation N P 𝓕 t ω + jumpSqSumReal N t ω) hU hU_bdd).lintegral_ne_top ω t)
+      (setLIntegral_predQuadVariation_le_add_jumpSqSumReal _ ω t)
   have hUA : StieltjesIntegrable U A :=
     hU.isStronglyProgressive.stieltjesIntegrable hA fun ω t ↦ ⟨C, fun s _ ↦ hU_norm s ω⟩
   -- the decomposition `Y = N' + ∫ U dA`
@@ -322,36 +320,20 @@ theorem IsSemimartingale.isDecompositionIntegrable_of_mul (hX : IsSemimartingale
     filter_upwards [hY_eq, h_dec, hN'_eq] with ω h1 h2 h3 t
     rw [h1 t, h1 ⊥, h2 t, decompositionIntegral_bot, Pi.zero_apply, zero_add, h3 t]
   refine ⟨N', _, hN', hN'_ad, hN'_cadlag, hA'_ad, hA'_fv, hYNA, hV, ?_, fun ω t ↦ ?_⟩
-  · -- `∫ V² d(⟨N'⟩ + ∑ ‖ΔN'‖²) = ∫ (U V)² d(⟨N⟩ + ∑ ‖ΔN‖²)`
-    have hNs : IsSemimartingale N 𝓕 P :=
-      IsLocalMartingale.isSemimartingale (hN.mono fun _ h ↦ ⟨h.martingale, h.cadlag⟩) hN_ad
-        hN_cadlag
+  · -- `∫ V² d⟨N'⟩ = ∫ (U V)² d⟨N⟩`
     have hQ := hN.ae_stieltjesIntegralProcess_eq_predQuadVariation
       (B := ContinuousLinearMap.lsmul ℝ ℝ) (fun v x ↦ by simp [norm_smul]) hN_ad hN_cadlag hU
       hU_norm hN' hN'_cadlag hN'_eq
-    have hJ := hNs.ae_jump_stochIntegral (B := ContinuousLinearMap.lsmul ℝ ℝ)
-      (hNs.isStochIntegrable_of_bddAbove hU hU_bdd)
     have hV_meas (ω : Ω) : Measurable fun s ↦ ‖V s ω‖ₑ ^ 2 :=
       ((hV.mono 𝓕.predictable_le_prod).comp_measurable measurable_prodMk_right).eNorm.pow_const 2
-    filter_upwards [hUVN, hQ, hJ, hN'_eq, hN.ae_jumpSqSum_ne_top, hN'.ae_jumpSqSum_ne_top]
-      with ω h1 hq hj h3 hjs hjs' t
+    filter_upwards [hUVN, hQ] with ω h1 hq t
     have h_path : (predQuadVariation N' P 𝓕 · ω) = (stieltjesIntegralProcess
         (ContinuousLinearMap.lsmul ℝ ℝ).flip (fun t ω ↦ ‖U t ω‖ ^ 2)
         (predQuadVariation N P 𝓕) · ω) := funext fun s ↦ (hq s).symm
-    have hj' (s : ι) : Δ (N' · ω) s = U s ω • Δ (N · ω) s := by
-      rw [show (N' · ω) = (stochIntegral (ContinuousLinearMap.lsmul ℝ ℝ) U N 𝓕 P · ω) from
-        funext h3, hj s, ContinuousLinearMap.lsmul_apply]
-    have h1' := h1 t
-    rw [setLIntegral_predQuadVariation_add_jumpSqSumReal,
-      setLIntegral_stieltjesMeasureOfMono_jumpSqSumReal hjs] at h1'
-    rw [setLIntegral_predQuadVariation_add_jumpSqSumReal, h_path,
-      setLIntegral_stieltjesMeasureOfMono_stieltjesIntegralProcess_sq_norm N hU hU_norm ω
-        (hV_meas ω) t, setLIntegral_stieltjesMeasureOfMono_jumpSqSumReal hjs']
-    convert h1' using 3
-    · exact funext fun s ↦ by rw [eNorm_mul, mul_pow]
-    · refine funext fun s ↦ ?_
-      rw [hj', eNorm_smul, eNorm_mul, mul_pow, mul_pow]
-      ring
+    rw [h_path, setLIntegral_stieltjesMeasureOfMono_stieltjesIntegralProcess_sq_norm N hU hU_norm
+      ω (hV_meas ω) t]
+    convert h1 t using 3
+    rw [eNorm_mul, mul_pow]
   · -- `V` is integrable against `∫ U dA`
     refine integrable_stieltjesMeasureIic_stieltjesIntegral (hA.locallyBoundedVariationOn ω)
       (hA.isRightContinuous ω) (hUA ω)

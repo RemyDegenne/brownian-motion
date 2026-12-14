@@ -425,17 +425,6 @@ lemma _root_.MeasureTheory.tendstoInMeasure_finsetSum {E : Type*} [SeminormedAdd
       (hf a (Finset.mem_insert_self a s)) fun n ↦ Finset.aestronglyMeasurable_fun_sum s
         fun i hi ↦ hf i (Finset.mem_insert_of_mem hi) n
 
-/-- Convergence uniformly on compacts in probability implies convergence in measure at each
-time. -/
-lemma TendstoUcp.tendstoInMeasure {ι G : Type*} [Preorder ι] [NormedAddCommGroup G]
-    {Y : ℕ → ι → Ω → G} {Y' : ι → Ω → G} (h : TendstoUcp P Y Y') (t : ι) :
-    TendstoInMeasure P (fun n ↦ Y n t) atTop (Y' t) := by
-  rw [tendstoInMeasure_iff_eNorm]
-  intro ε hε _
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds (h t ε hε)
-    (fun _ ↦ zero_le) fun n ↦ measure_mono fun ω (hω : ε ≤ ‖Y n t ω - Y' t ω‖ₑ) ↦ ?_
-  exact hω.trans (le_iSup₂ (f := fun (s : ι) (_ : s ≤ t) ↦ ‖Y n s ω - Y' s ω‖ₑ) t le_rfl)
-
 /-- **Approximation lemma for convergence in measure**: if `f' N n → g' N` for each `N`,
 `g' N → g`, and `‖f n - f' N n‖ ≤ e N n` where `e N n → e' N` and `e' N → 0`, all in measure,
 then `f n → g` in measure. -/

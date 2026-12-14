@@ -48,6 +48,8 @@ intervals `Iic t`.
   are right-continuous with locally bounded variation.
 * `IsSemimartingale.tendstoInMeasure_sum_apply_semimartTraceQuadVariation`: the sums
   `∑_{d} Y_{d⁻} (ΔX_d, ΔX_d)` converge in probability to `∫ Y₋ d[[X]]` (Métivier, 26.12).
+* `IsSemimartingale.tendstoInMeasure_sum_semimartTraceQuadVariation`: for a fixed bilinear form
+  `β`, the sums `∑_{d} β (ΔX_d, ΔX_d)` converge in probability to `⟨β, [[X]]_t⟩`.
 
 ## References
 
@@ -1132,6 +1134,23 @@ theorem IsSemimartingale.tendstoInMeasure_sum_apply_semimartTraceQuadVariation
     (e := fun N n ω ↦ C ω * (2 * (√(A n ω) * √(S N n ω)) + S N n ω))
     (e' := fun N ω ↦ C ω * (2 * (√(semimartQuadVariation X 𝓕 P t ω) * √(k N ω)) + k N ω))
     hf' hg' hle he he'
+
+
+/-- **Riemann sums against the trace-class tensor quadratic variation**, for a fixed bilinear form
+`β`: the sums `∑_{d} β (ΔX_d, ΔX_d)` along the partitions `partitionIic n t` converge in
+probability to `⟨β, [[X]]_t⟩`. -/
+theorem IsSemimartingale.tendstoInMeasure_sum_semimartTraceQuadVariation
+    (hX : IsSemimartingale X 𝓕 P) (β : F →L[ℝ] F →L[ℝ] ℝ) (t : ι) :
+    TendstoInMeasure P (fun n ω ↦ ∑ d ∈ partitionIic n t,
+        β (X d ω - X (leftStep (partitionIic n t) d) ω)
+          (X d ω - X (leftStep (partitionIic n t) d) ω))
+      atTop (fun ω ↦ semimartTraceQuadVariation X 𝓕 P t ω (BilinFormSpace.of F β)) := by
+  refine (hX.tendstoInMeasure_sum_apply_semimartTraceQuadVariation
+    (stronglyAdapted_const 𝓕 (BilinFormSpace.of F β)) (fun _ ↦ IsCadlag.const) t).congr_right ?_
+  filter_upwards [hX.ae_locallyBoundedVariationOn_semimartTraceQuadVariation] with ω ⟨hrc, hbv⟩
+  simp only [jump_const, sub_zero]
+  rw [stieltjesIntegral_const hbv hrc]
+  simp
 
 end TraceQuadVariation
 

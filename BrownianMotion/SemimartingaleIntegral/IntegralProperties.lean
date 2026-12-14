@@ -116,13 +116,13 @@ theorem HasFiniteVariation.isSemimartIntegrable {A : ι → Ω → F} (hA_ad : S
 
 /-- **The integral against a locally square-integrable martingale**: for an adapted locally
 square-integrable martingale `M` with càdlàg paths and a predictable process `V` with almost surely
-`∫ ‖V‖² d(⟨M⟩ + Σ ‖ΔM‖²) < ∞` on every interval `(⊥, t]`, `V ∈ L(M)` and `∫ B (V, dM)` is the
-integral with respect to the control process of `M`, up to indistinguishability. -/
+`∫ ‖V‖² d⟨M⟩ < ∞` on every interval `(⊥, t]`, `V ∈ L(M)` and `∫ B (V, dM)` is the integral with
+respect to the control process of `M`, up to indistinguishability. -/
 theorem IsLocallySquareIntegrable.isSemimartIntegrable {M : ι → Ω → F}
     (hM : IsLocallySquareIntegrable M 𝓕 P) (hM_ad : StronglyAdapted 𝓕 M)
     (hM_cadlag : ∀ ω, IsCadlag (M · ω)) (hV : IsStronglyPredictable 𝓕 V)
-    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2 ∂(stieltjesMeasureOfMono
-      (fun s ↦ predQuadVariation M P 𝓕 s ω + jumpSqSumReal M s ω)) ≠ ∞) :
+    (hVM : ∀ᵐ ω ∂P, ∀ t, ∫⁻ s in Ioc ⊥ t, ‖V s ω‖ₑ ^ 2
+      ∂(stieltjesMeasureOfMono (predQuadVariation M P 𝓕 · ω)) ≠ ∞) :
     IsSemimartIntegrable B V M 𝓕 P ∧
       ∀ᵐ ω ∂P, ∀ t, (V ●[B; 𝓕, P] M) t ω = stochIntegral B V M 𝓕 P t ω := by
   have hMs : IsSemimartingale M 𝓕 P :=
