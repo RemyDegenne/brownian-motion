@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2025 Yongxi Lin. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Yongxi Lin, Etienne Marion, Rémy Degenne
+-/
 module
 
 public import Mathlib.Probability.Process.Indistinguishable
