@@ -261,10 +261,10 @@ lemma IsAESquareIntegrable.indist_toContinuous (hX1 : ∀ᵐ ω ∂P, Continuous
 lemma IsSquareIntegrable.submartingale_sq_norm [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) :
     Submartingale (fun i ω ↦ ‖X i ω‖ ^ 2) 𝓕 P := by
-  refine hX.1.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_ (by fun_prop) fun i ↦ ?_
+  refine hX.martingale.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_
+    (by fun_prop) fun i ↦ ?_
   · exact ConvexOn.pow convexOn_univ_norm (fun _ _ ↦ by positivity) 2
-  · exact MemLp.integrable_norm_pow
-      (lt_of_le_of_lt (le_iSup (fun i ↦ eLpNorm (X i) 2 P) i) hX.3) (by linarith)
+  · exact (hX.memLp_two i).integrable_norm_pow (by linarith)
 
 lemma IsSquareIntegrable.eLpNorm_mono [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) {i j : ι} (hij : i ≤ j) :
@@ -366,7 +366,7 @@ lemma isSquareIntegrable_of_limitProcess [CompleteSpace E]
   cadlag := hX3
   bounded := by
     grw [iSup_eLpNorm_le_eLpNorm_limitProcess hX1 hX2 (fun ω ↦ (hX3 ω).isRightContinuous) (by simp)]
-    exact hX4
+    exact hX4.eLpNorm_lt_top
 
 lemma IsSquareIntegrable.iSup_eLpNorm_eq_eLpNorm_limitProcess (hX : IsSquareIntegrable X 𝓕 P) :
     ⨆ i, eLpNorm (X i) 2 P = eLpNorm (𝓕.limitProcess X P) 2 P := by
@@ -482,9 +482,9 @@ protected lemma IsSquareIntegrable.stoppedProcess
       norm_num
     _ < ∞ := by
       apply ENNReal.mul_lt_top (by simp)
-      rw [← eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+      rw [← eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (by simp) (by simp)
         𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
-      exact hX.memLp_limitProcess
+      exact hX.memLp_limitProcess.eLpNorm_lt_top
 
 protected lemma IsAESquareIntegrable.stoppedProcess
     [Approximable 𝓕 P] (hX : IsAESquareIntegrable X 𝓕 P) (hτ : IsStoppingTime 𝓕 τ) :
@@ -787,7 +787,7 @@ lemma isSquareIntegrable_cadlagModif_condExp {X : Ω → E} (hX : MemLp X 2 P) :
   martingale := (martingale_condExp X 𝓕 P).martingale_cadlagModif
   cadlag := isCadlag_cadlagModif
   bounded := by
-    refine (iSup_le fun i ↦ ?_).trans_lt hX
+    refine (iSup_le fun i ↦ ?_).trans_lt hX.eLpNorm_lt_top
     grw [eLpNorm_congr_ae ((martingale_condExp X 𝓕 P).cadlagModif_ae_eq i),
       eLpNorm_condExp_le_eLpNorm _ (by simp)]
 
