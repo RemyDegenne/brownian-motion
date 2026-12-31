@@ -483,8 +483,12 @@ lemma _root_.MeasurableSet.exists_measurable_section_right_nnreal
 lemma exists_measurableEmbedding_nnreal (𝓨 : Type*) [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] :
     ∃ e : 𝓨 → ℝ≥0, MeasurableEmbedding e := by
   let g : ℝ → ℝ≥0 := fun x ↦ ⟨Real.exp x, (Real.exp_pos x).le⟩
-  have hg : MeasurableEmbedding g := (Real.continuous_exp.nnRealMk _).measurableEmbedding
-    fun x y h ↦ Real.exp_injective (congrArg Subtype.val h)
+  have hg_inj : Function.Injective g := by
+    intro x y h
+    apply Real.exp_injective
+    exact congrArg (fun z : ℝ≥0 ↦ (z : ℝ)) h
+  have hg_cont : Continuous g := Real.continuous_exp.nnRealMk fun x ↦ (Real.exp_pos x).le
+  have hg : MeasurableEmbedding g := hg_cont.measurableEmbedding hg_inj
   exact ⟨g ∘ embeddingReal 𝓨, hg.comp (measurableEmbedding_embeddingReal 𝓨)⟩
 
 /-- **Measurable section theorem**: let `s` be an analytic subset of `𝓨 × Ω`, with `𝓨` a nonempty

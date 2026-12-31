@@ -29,7 +29,9 @@ private lemma hittingBtwn_congr_path {s : Set ℝ}
   have hhit : (∃ i ∈ Set.Icc n m, f i ω ∈ s) ↔ ∃ i ∈ Set.Icc n m, g i ω ∈ s :=
     exists_congr fun i ↦ and_congr_right fun _ ↦ h i
   have hpreimage : (f · ω) ⁻¹' s = (g · ω) ⁻¹' s := Set.ext h
-  simp only [Function.hittingBtwn_def, hhit, hpreimage]
+  classical
+  simp only [Function.hittingBtwn_def, hpreimage]
+  exact ite_congr (propext hhit) (fun _ ↦ rfl) (fun _ ↦ rfl)
 
 /-- `hittingBtwn` only depends on the hitting predicate. -/
 lemma hittingBtwn_congr {s : Set ℝ}

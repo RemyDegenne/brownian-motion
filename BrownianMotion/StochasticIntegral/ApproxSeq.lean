@@ -354,17 +354,12 @@ lemma tendsto_eLpNorm_stoppedValue_of_discreteApproxSequence
     (hτ_le : ∀ ω, τ ω ≤ i) (τn : DiscreteApproxSequence 𝓕 τ μ) :
     Tendsto (fun i ↦
       eLpNorm (stoppedValue X (discreteApproxSequence_of 𝓕 hτ_le τn i) - stoppedValue X τ) 1 μ)
-      atTop (𝓝 0) :=
-  tendsto_Lp_finite_of_tendstoInMeasure le_rfl ENNReal.one_ne_top
-    (fun m ↦ (integrable_stoppedValue_of_discreteApproxSequence h hτ_le τn m).1)
-    ((uniformIntegrable_stoppedValue_discreteApproxSequence h hτ_le
-    τn).memLp_of_tendstoInMeasure (tendstoInMeasure_of_tendsto_ae
-      (fun m ↦ (integrable_stoppedValue_of_discreteApproxSequence h hτ_le τn m).1) <|
-      tendsto_stoppedValue_discreteApproxSequence _ hRC))
-    (uniformIntegrable_stoppedValue_discreteApproxSequence h hτ_le τn).1
-    (tendstoInMeasure_of_tendsto_ae
-      (fun m ↦ (integrable_stoppedValue_of_discreteApproxSequence h hτ_le τn m).1) <|
-      tendsto_stoppedValue_discreteApproxSequence _ hRC)
+      atTop (𝓝 0) := by
+  have hUI := uniformIntegrable_stoppedValue_discreteApproxSequence h hτ_le τn
+  have hconv := tendstoInMeasure_of_tendsto_ae hUI.aestronglyMeasurable
+    (tendsto_stoppedValue_discreteApproxSequence (discreteApproxSequence_of 𝓕 hτ_le τn) hRC)
+  exact tendsto_Lp_finite_of_tendstoInMeasure le_rfl ENNReal.one_ne_top hUI.aestronglyMeasurable
+    (hUI.memLp_of_tendstoInMeasure hconv one_ne_zero) hUI.unifIntegrable hconv
 
 lemma integrable_stoppedValue_of_discreteApproxSequence'
     (h : Martingale X 𝓕 μ) (hRC : ∀ ω, IsRightContinuous (X · ω))

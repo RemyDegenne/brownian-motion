@@ -70,7 +70,7 @@ lemma MeasureTheory.UniformIntegrable.tendsto_setIntegral [IsFiniteMeasure μ]
     {f : ℕ → Ω → E} {g : Ω → E} (hUI : UniformIntegrable f 1 μ)
     (hfg : ∀ᵐ ω ∂μ, Tendsto (fun n ↦ f n ω) atTop (𝓝 (g ω))) (A : Set Ω) :
     Tendsto (fun n ↦ ∫ ω in A, f n ω ∂μ) atTop (𝓝 (∫ ω in A, g ω ∂μ)) := by
-  have hg : MemLp g 1 μ := hUI.memLp_of_ae_tendsto hfg
+  have hg : MemLp g 1 μ := hUI.memLp_of_ae_tendsto hfg one_ne_zero
   refine tendsto_setIntegral_of_L1' g
     (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp one_ne_zero n)) ?_ A
   exact tendsto_Lp_finite_of_tendsto_ae le_rfl ENNReal.one_ne_top hUI.aestronglyMeasurable hg

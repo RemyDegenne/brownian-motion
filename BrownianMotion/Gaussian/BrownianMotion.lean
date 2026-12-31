@@ -72,13 +72,12 @@ lemma IsPreBrownianReal.isAEKolmogorovProcess {n : ℕ} (hn : 0 < n) (h : IsPreB
   simp_rw [edist_dist, Real.dist_eq]
   change ∫⁻ ω, (fun x ↦ (ENNReal.ofReal |x|) ^ (2 * n))
     ((Y s - Y t) ω) ∂_ = _
-  rw [(hY.hasLaw_sub s t).lintegral_comp (f := fun x ↦ (ENNReal.ofReal |x|) ^ (2 * n))
-    (by fun_prop)]
+  have hLaw : HasLaw (Y s - Y t) (gaussianReal 0 (nnDist s t)) P := hY.hasLaw_sub s t
+  rw [hLaw.lintegral_comp (f := fun x ↦ (ENNReal.ofReal |x|) ^ (2 * n)) (by fun_prop)]
   simp_rw [← fun x ↦ ENNReal.ofReal_pow (abs_nonneg x)]
   rw [← ofReal_integral_eq_lintegral_ofReal]
   · simp_rw [pow_abs_two_mul]
-    rw [← centralMoment_of_integral_id_eq_zero _ (by simp),
-      ← NNReal.sq_sqrt (nnDist (s : ℝ) (t : ℝ)),
+    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nnDist s t),
       centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
     norm_cast
     congr
