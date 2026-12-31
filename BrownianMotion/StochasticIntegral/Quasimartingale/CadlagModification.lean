@@ -1124,7 +1124,7 @@ theorem _root_.MeasureTheory.Martingale.rightContModifOf_ae_eq [NormedSpace ℝ 
   -- the sequence `X (w n)` is uniformly integrable, hence converges in `L¹`
   have hUI : UniformIntegrable (fun n ↦ X (w n)) 1 μ := by
     rw [uniformIntegrable_congr_ae (g := fun n ↦ μ[X u | 𝓕 (w n)])
-      fun n ↦ (hX.2 (w n) u (hwu n)).symm]
+      fun n ↦ (hX.condExp_ae_eq (hwu n)).symm]
     exact (hX.integrable u).uniformIntegrable_condExp' fun n ↦ 𝓕.le (w n)
   have hY_int : Integrable (rightContModifOf R X t) μ := hUI.integrable_of_ae_tendsto h_tendsto
   -- `rightContModifOf R X t` and `X t` are `𝓕 t`-measurable, with the same integrals on `𝓕 t`
@@ -1423,8 +1423,7 @@ lemma _root_.MeasureTheory.Martingale.integral_eq [SigmaFiniteFiltration μ 𝓕
   wlog hij : i ≤ j
   · exact (this hX j i (by grind)).symm
   conv_rhs => rw [← integral_condExp (𝓕.le i)]
-  refine integral_congr_ae ?_
-  filter_upwards [hX.2 i j hij] with _ heq using heq.symm
+  exact integral_congr_ae (hX.condExp_ae_eq hij).symm
 
 section Modification
 
@@ -1472,7 +1471,8 @@ theorem _root_.MeasureTheory.Submartingale.rightContModifReal_ae_eq [𝓕.IsRigh
   set Y := rightContModifReal X t
   -- `Y` is integrable, by Fatou's lemma
   have hY_int : Integrable Y μ := by
-    refine memLp_one_iff_integrable.1 ?_
+    apply memLp_one_iff_integrable.1
+    rw [memLp_iff_eLpNorm_of_ne_zero (p := 1) one_ne_zero]
     refine (Lp.eLpNorm_lim_le_liminf_eLpNorm
       (fun n ↦ (hX.integrable (w n)).aestronglyMeasurable) Y
       (measurable_rightContModifReal hXq t).aestronglyMeasurable h_tendsto).trans_lt ?_
@@ -1489,7 +1489,7 @@ theorem _root_.MeasureTheory.Submartingale.rightContModifReal_ae_eq [𝓕.IsRigh
   have hZ_UI (c : ℝ) : UniformIntegrable (fun n ω ↦ X (w n) ω ⊔ c) 1 μ :=
     uniformIntegrable_of_le_condExp (fun n ↦ 𝓕.le (w n)) ((hZ c).integrable u)
       (fun n ↦ ((hZ c).integrable (w n)).aestronglyMeasurable)
-      (fun n ↦ .of_forall fun ω ↦ le_sup_right) (fun n ↦ (hZ c).2.1 (w n) u (hwu n))
+      (fun n ↦ .of_forall fun ω ↦ le_sup_right) (fun n ↦ (hZ c).condExp_ae_ge (hwu n))
   have hZ_lim (c : ℝ) (A : Set Ω) : Tendsto (fun n ↦ ∫ ω in A, X (w n) ω ⊔ c ∂μ) atTop
       (𝓝 (∫ ω in A, Y ω ⊔ c ∂μ)) := by
     refine (hZ_UI c).tendsto_setIntegral ?_ A

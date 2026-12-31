@@ -280,11 +280,12 @@ variable [PseudoMetrizableSpace ι] [BorelSpace ι] [Lattice E]
 lemma _root_.MeasureTheory.Submartingale.classDL
     (hX1 : Submartingale X 𝓕 P) (hX2 : ∀ ω, IsRightContinuous (X · ω))
     (hX3 : 0 ≤ X) : ClassDL X 𝓕 P := by
-  refine ⟨StronglyAdapted.isStronglyProgressive_of_rightContinuous hX1.1 hX2, fun t => ?_⟩
-  have := (hX1.2.2 t).uniformIntegrable_condExp' (fun T :
+  refine ⟨hX1.stronglyAdapted.isStronglyProgressive_of_rightContinuous hX2, fun t ↦ ?_⟩
+  have := (hX1.integrable t).uniformIntegrable_condExp' (fun T :
     {T | IsStoppingTime 𝓕 T ∧ ∀ (ω : Ω), T ω ≤ t} => IsStoppingTime.measurableSpace_le T.2.1)
   refine uniformIntegrable_of_dominated this (fun T => ?_) (fun T => ⟨T, ?_⟩)
-  · exact ((stronglyMeasurable_stoppedValue_of_le (hX1.1.isStronglyProgressive_of_rightContinuous
+  · exact ((stronglyMeasurable_stoppedValue_of_le
+      (hX1.stronglyAdapted.isStronglyProgressive_of_rightContinuous
       hX2) T.2.1 T.2.2).mono (𝓕.le' t)).aestronglyMeasurable
   · have : stoppedValue X T.1 ≤ᵐ[P] P[stoppedValue X (fun ω => t)|T.2.1.measurableSpace] := by
       suffices lem : stoppedValue X ((fun ω => t) ⊓ T.1) ≤ᵐ[P]
