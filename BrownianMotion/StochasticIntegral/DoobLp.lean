@@ -312,7 +312,6 @@ theorem maximal_ineq_countable (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ 
     · finiteness
   have : {ω | ε ≤ ⨆ i : Set.Iic n, Y i ω} =ᵐ[P] {ω | ε ≤ ⨆ i ≤ n, ENNReal.ofReal (Y i ω)} := by
     filter_upwards [hsub.iSup_ofReal_ne_top hnonneg n] with ω htop
-    ext
     rw [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_iff_le_toReal htop, this]
   rw [measureReal_congr this, setIntegral_congr_set this]
   exact maximal_ineq_countable_ennreal hsub hnonneg ε n
@@ -479,7 +478,6 @@ lemma maximal_ineq_nonneg (hsub : Submartingale Y 𝓕 P) (hnonneg : 0 ≤ Y) (�
   have : {ω | ε ≤ ⨆ i : Set.Iic n, Y i ω} =ᵐ[P]
     {ω | ε ≤ ⨆ i : Set.Iic n, ENNReal.ofReal (Y i ω)} := by
     filter_upwards [hsub.rightCont_iSup_ofReal_ne_top hnonneg n hY_cont] with ω htop
-    ext
     rw [← ENNReal.ofReal_coe_nnreal, ENNReal.ofReal_le_iff_le_toReal htop, this]
   rw [measureReal_congr this, setIntegral_congr_set this]
   exact maximal_ineq_ennreal hsub hnonneg ε n hY_cont

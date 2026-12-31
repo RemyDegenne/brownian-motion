@@ -12,10 +12,7 @@
  ["docBlame", "ContinuousBilinForm.ofMatrix"],
  ["docBlame", "ProbabilityTheory.Cp"],
  ["docBlame", "ProbabilityTheory.brownian"],
- ["docBlame", "ProbabilityTheory.brownianCovMatrix"],
  ["docBlame", "ProbabilityTheory.constL"],
- ["docBlame", "ProbabilityTheory.gaussianLimit"],
- ["docBlame", "ProbabilityTheory.gaussianProjectiveFamily"],
  ["docBlame", "ProbabilityTheory.preBrownian"],
  ["docBlame", "ProbabilityTheory.wienerMeasure"],
  ["docBlame", "ProbabilityTheory.wienerMeasureAux"]]

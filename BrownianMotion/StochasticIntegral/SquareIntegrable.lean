@@ -112,7 +112,7 @@ lemma isAESquareIntegrable_congr {X Y : ι → Ω → E} (hXY : X ≡ᵐ[P] Y) :
 
 lemma IsSquareIntegrable.memLp_two (hX : IsSquareIntegrable X 𝓕 P) (i : ι) :
     MemLp (X i) 2 P := by
-  rw [memLp_iff]
+  rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp)]
   grw [le_iSup (fun t ↦ eLpNorm (X t) 2 P)]
   exact hX.bounded
 
@@ -261,10 +261,10 @@ lemma IsAESquareIntegrable.indist_toContinuous (hX1 : ∀ᵐ ω ∂P, Continuous
 lemma IsSquareIntegrable.submartingale_sq_norm [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) :
     Submartingale (fun i ω ↦ ‖X i ω‖ ^ 2) 𝓕 P := by
-  refine hX.1.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_ (by fun_prop) fun i ↦ ?_
+  refine hX.martingale.submartingale_convex_comp (φ := fun x ↦ ‖x‖ ^ 2) ?_
+    (by fun_prop) fun i ↦ ?_
   · exact ConvexOn.pow convexOn_univ_norm (fun _ _ ↦ by positivity) 2
-  · exact MemLp.integrable_norm_pow
-      (lt_of_le_of_lt (le_iSup (fun i ↦ eLpNorm (X i) 2 P) i) hX.3) (by linarith)
+  · exact (hX.memLp_two i).integrable_norm_pow (by linarith)
 
 lemma IsSquareIntegrable.eLpNorm_mono [SigmaFiniteFiltration P 𝓕] [CompleteSpace E]
     (hX : IsSquareIntegrable X 𝓕 P) {i j : ι} (hij : i ≤ j) :
@@ -366,7 +366,7 @@ lemma isSquareIntegrable_of_limitProcess [CompleteSpace E]
   cadlag := hX3
   bounded := by
     grw [iSup_eLpNorm_le_eLpNorm_limitProcess hX1 hX2 (fun ω ↦ (hX3 ω).isRightContinuous) (by simp)]
-    exact hX4
+    exact hX4.eLpNorm_lt_top
 
 lemma IsSquareIntegrable.iSup_eLpNorm_eq_eLpNorm_limitProcess (hX : IsSquareIntegrable X 𝓕 P) :
     ⨆ i, eLpNorm (X i) 2 P = eLpNorm (𝓕.limitProcess X P) 2 P := by
@@ -393,7 +393,7 @@ lemma IsAESquareIntegrable.iSup_eLpNorm_eq_eLpNorm_limitProcess (hX : IsAESquare
 
 lemma IsSquareIntegrable.memLp_limitProcess (hX : IsSquareIntegrable X 𝓕 P) :
     MemLp (𝓕.limitProcess X P) 2 P := by
-  rw [memLp_iff, ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
+  rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp), ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
   exact hX.bounded
 
 lemma IsAESquareIntegrable.memLp_limitProcess (hX : IsAESquareIntegrable X 𝓕 P) :
@@ -455,8 +455,9 @@ protected lemma IsSquareIntegrable.stoppedProcess
     exact this.uniformIntegrable.comp (fun t : ι ↦ ⟨fun ω ↦ min t (τ ω),
       (isStoppingTime_const 𝓕 t).min hτ, by simp⟩)
   · exact fun ω ↦ (hX.cadlag ω).stoppedProcess τ
-  · rw [memLp_iff, eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
-      𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
+  · rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp),
+      eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+        𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
     calc
     ∫⁻ ω, ‖𝓕.limitProcess (MeasureTheory.stoppedProcess X τ) P ω‖ₑ ^ (ENNReal.toReal 2) ∂P
       = ∫⁻ ω, ‖𝓕.stoppedValue' X τ P ω‖ₑ ^ (ENNReal.toReal 2) ∂P := by
@@ -481,9 +482,9 @@ protected lemma IsSquareIntegrable.stoppedProcess
       norm_num
     _ < ∞ := by
       apply ENNReal.mul_lt_top (by simp)
-      rw [← eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+      rw [← eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top (by simp) (by simp)
         𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
-      exact hX.memLp_limitProcess
+      exact hX.memLp_limitProcess.eLpNorm_lt_top
 
 protected lemma IsAESquareIntegrable.stoppedProcess
     [Approximable 𝓕 P] (hX : IsAESquareIntegrable X 𝓕 P) (hτ : IsStoppingTime 𝓕 τ) :
@@ -786,7 +787,7 @@ lemma isSquareIntegrable_cadlagModif_condExp {X : Ω → E} (hX : MemLp X 2 P) :
   martingale := (martingale_condExp X 𝓕 P).martingale_cadlagModif
   cadlag := isCadlag_cadlagModif
   bounded := by
-    refine (iSup_le fun i ↦ ?_).trans_lt hX
+    refine (iSup_le fun i ↦ ?_).trans_lt hX.eLpNorm_lt_top
     grw [eLpNorm_congr_ae ((martingale_condExp X 𝓕 P).cadlagModif_ae_eq i),
       eLpNorm_condExp_le_eLpNorm _ (by simp)]
 
@@ -904,10 +905,9 @@ lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_jump_le
   refine ⟨τ, isLocalizingSequence_leastGE 𝓕 hX.stronglyAdapted.norm (fun ω ↦ (h_cadlag ω).norm),
     fun n ↦ ?_⟩
   let Y := (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))
-  have hX_lt {t : ι} {ω : Ω} (ht : t < τ n ω) : ‖X t ω‖ < n := by
-    unfold τ leastGE at ht -- todo: missing lemma about lt_leastGE?
-    have := notMem_of_lt_hittingAfter ht (by simp)
-    grind
+  have hX_lt {t : ι} {ω : Ω} (ht : t < τ n ω) : ‖X t ω‖ < n :=
+    lt_of_not_ge (Function.notMem_of_lt_hittingAfter
+      (f := fun i ↦ ‖X i ω‖) (A := Set.Ici (n : ℝ)) bot_le ht)
   have hY_le t ω : ‖Y t ω‖ ≤ (n : ℝ) + ‖Δ (X · ω) (τ n ω).untopA‖ :=
     stoppedAtNorm_le_add_jump h_cadlag t ω (by simp)
   borelize ι E

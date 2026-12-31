@@ -97,7 +97,7 @@ By definition of the inner product in $L^2(\mathbb{R})$,
 
 \begin{lemma}\label{lem:posSemidef_brownianCov}
   \leanok
-  \lean{ProbabilityTheory.posSemidef_brownianCovMatrix}
+  \lean{ProbabilityTheory.BrownianReal.posSemidef_covMatrix}
 For $I = \{t_1, \ldots, t_n\}$ a finite subset of $\mathbb{R}_+$, let $C \in \mathbb{R}^{n \times n}$ be the matrix $C_{ij} = \min(t_i, t_j)$ for $1 \leq i,j \leq n$.
 Then $C$ is positive semidefinite.
 \end{lemma}
@@ -114,16 +114,17 @@ By Lemma~\ref{lem:posSemidef_gramMatrix}, it is positive semidefinite.
 \begin{definition}[Projective family of the Brownian motion]\label{def:gaussianProjectiveFamily}
   \uses{def:multivariateGaussian, lem:posSemidef_brownianCov}
   \leanok
-  \lean{ProbabilityTheory.gaussianProjectiveFamily}
-For $I = \{t_1, \ldots, t_n\}$ a finite subset of $\mathbb{R}_+$, let $P^B_I$ be the multivariate Gaussian measure on $\mathbb{R}^n$ with mean $0$ and covariance matrix $C_{ij} = \min(t_i, t_j)$ for $1 \leq i,j \leq n$.
-We call the family of measures $P^B_I$ the \emph{projective family of the Brownian motion}.
+  \lean{ProbabilityTheory.BrownianReal.projectiveFamily}
+For a finite set $I \subseteq \mathbb{R}_+$, let $P^B_I$ be the multivariate Gaussian measure on
+$\mathbb{R}^I$ with mean $0$ and covariance matrix $C_{st} = \min(s,t)$ for $s,t \in I$.
+We use this family from Mathlib as the \emph{projective family of the Brownian motion}.
 \end{definition}
 
 
 \begin{lemma}\label{lem:isProjectiveMeasureFamily_gaussianProjectiveFamily}
   \uses{def:gaussianProjectiveFamily, def:IsProjectiveMeasureFamily}
   \leanok
-  \lean{ProbabilityTheory.isProjectiveMeasureFamily_gaussianProjectiveFamily}
+  \lean{ProbabilityTheory.BrownianReal.isProjectiveMeasureFamily_projectiveFamily}
 The projective family of the Brownian motion is a projective family of measures.
 \end{lemma}
 
@@ -139,7 +140,9 @@ It thus suffices to show that the mean and covariance matrix of the map are equa
 
 The mean of the map is $0$, since the mean of $P^B_I$ is $0$ and the map is linear.
 
-Let us turn to the covariance matrix. For any $i \in J$, the map $x : \mathbb{R}^I \mapsto \pi_{IJ}(x) i$ is equal to $x : \mathbb{R}^I \mapsto x i$. Let $i, j \in J$. The covariance of $x : \mathbb{R}^J \mapsto x i$ and $x : \mathbb{R}^J \mapsto x j$ with respect to ${\pi_{IJ}}_*P^B_J$ is equal to the covariance of $x : \mathbb{R}^I \mapsto \pi_{IJ}(x) i$ and $x : \mathbb{R}^I \mapsto \pi_{IJ}(x) j$ with respect to $P^B_I$, which is equal to the covariance of $x : \mathbb{R}^I \mapsto x i$ and $x : \mathbb{R}^I \mapsto x i$ with respect to $P^B_I$, which is equal to $t_i \land t_j$. But this is also the covariance of $x : \mathbb{R}^J \mapsto x i$ and $x : \mathbb{R}^J \mapsto x j$ with respect to $P^B_J$, so we are done.
+For $s,t \in J$, restriction preserves coordinates $s$ and $t$. Their covariance under
+${\pi_{IJ}}_*P^B_I$ is therefore their covariance under $P^B_I$, namely $\min(s,t)$.
+This is the corresponding covariance of $P^B_J$.
 \end{proof}
 
 

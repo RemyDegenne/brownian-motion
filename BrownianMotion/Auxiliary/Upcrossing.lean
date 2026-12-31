@@ -23,34 +23,42 @@ lemma hittingBtwn_self [ConditionallyCompletePartialOrderInf ι]
   intro h
   simp [h]
 
+private lemma hittingBtwn_congr_path {s : Set ℝ}
+    (h : ∀ i, f i ω ∈ s ↔ g i ω ∈ s) (n m : ℕ) :
+    (f · ω).hittingBtwn s n m = (g · ω).hittingBtwn s n m := by
+  have hhit : (∃ i ∈ Set.Icc n m, f i ω ∈ s) ↔ ∃ i ∈ Set.Icc n m, g i ω ∈ s :=
+    exists_congr fun i ↦ and_congr_right fun _ ↦ h i
+  have hpreimage : (f · ω) ⁻¹' s = (g · ω) ⁻¹' s := Set.ext h
+  classical
+  simp only [Function.hittingBtwn_def, hpreimage]
+  exact ite_congr (propext hhit) (fun _ ↦ rfl) (fun _ ↦ rfl)
+
 /-- `hittingBtwn` only depends on the hitting predicate. -/
 lemma hittingBtwn_congr {s : Set ℝ}
     (h : ∀ i ω, f i ω ∈ s ↔ g i ω ∈ s) (n m : ℕ) :
-    hittingBtwn f s n m = hittingBtwn g s n m := by
-  ext
-  unfold hittingBtwn
-  congr <;> ext <;> simp [h]
+    hittingBtwn f s n m = hittingBtwn g s n m :=
+  funext fun ω ↦ hittingBtwn_congr_path (fun i ↦ h i ω) n m
 
 /-- Upper crossing times only depend on the position of the process relative to `a` and `b`. -/
 lemma upperCrossingTime_congr
     (hIic : ∀ i ω, f i ω ≤ a ↔ g i ω ≤ a) (hIci : ∀ i ω, b ≤ f i ω ↔ b ≤ g i ω) (n : ℕ) :
     upperCrossingTime a b f N n = upperCrossingTime a b g N n := by
-  have hIic' : ∀ i ω, f i ω ∈ Set.Iic a ↔ g i ω ∈ Set.Iic a := hIic
-  have hIci' : ∀ i ω, f i ω ∈ Set.Ici b ↔ g i ω ∈ Set.Ici b := hIci
   induction n with
   | zero => rfl
   | succ n ih =>
     ext ω
+    have hIic' : ∀ i, f i ω ∈ Set.Iic a ↔ g i ω ∈ Set.Iic a := fun i ↦ hIic i ω
+    have hIci' : ∀ i, f i ω ∈ Set.Ici b ↔ g i ω ∈ Set.Ici b := fun i ↦ hIci i ω
     rw [upperCrossingTime_succ_eq, upperCrossingTime_succ_eq, lowerCrossingTime,
-      lowerCrossingTime, ih, hittingBtwn_congr hIic', hittingBtwn_congr hIci']
+      lowerCrossingTime, ih, hittingBtwn_congr_path hIic', hittingBtwn_congr_path hIci']
 
 /-- Lower crossing times only depend on the position of the process relative to `a` and `b`. -/
 lemma lowerCrossingTime_congr
     (hIic : ∀ i ω, f i ω ≤ a ↔ g i ω ≤ a) (hIci : ∀ i ω, b ≤ f i ω ↔ b ≤ g i ω) (n : ℕ) :
     lowerCrossingTime a b f N n = lowerCrossingTime a b g N n := by
   ext ω
-  rw [lowerCrossingTime, lowerCrossingTime, upperCrossingTime_congr hIic hIci,
-    hittingBtwn_congr hIic]
+  rw [lowerCrossingTime, lowerCrossingTime, upperCrossingTime_congr hIic hIci]
+  exact hittingBtwn_congr_path (fun i ↦ hIic i ω) _ _
 
 lemma upcrossingStrat_congr
     (hIic : ∀ i ω, f i ω ≤ a ↔ g i ω ≤ a) (hIci : ∀ i ω, b ≤ f i ω ↔ b ≤ g i ω) (n : ℕ) :
@@ -129,9 +137,9 @@ lemma upcrossingsBefore_lt_of_exists_upcrossing' (hab : a < b) {N₁ N₂ : ℕ}
     (hN₁' : f N₁ ω ≤ a) (hN₂ : N₁ ≤ N₂) (hN₂' : b ≤ f N₂ ω) :
     upcrossingsBefore a b f N ω < upcrossingsBefore a b f (N₂ + 1) ω := by
   refine lt_of_lt_of_le (Nat.lt_succ_self _) (le_csSup (upperCrossingTime_lt_bddAbove hab) ?_)
-  rw [Set.mem_ofPred_eq, upperCrossingTime_succ_eq, hittingBtwn_lt_iff _ le_rfl]
+  rw [Set.mem_ofPred_eq, upperCrossingTime_succ_eq, Function.hittingBtwn_lt_iff le_rfl]
   refine ⟨N₂, ⟨?_, Nat.lt_succ_self _⟩, hN₂'⟩
-  rw [lowerCrossingTime, hittingBtwn_le_iff_of_lt _ (Nat.lt_succ_self _)]
+  rw [lowerCrossingTime, Function.hittingBtwn_le_iff_of_lt (Nat.lt_succ_self _)]
   refine ⟨N₁, ⟨le_trans ?_ hN₁, hN₂⟩, hN₁'⟩
   by_cases! hN : 0 < N
   · have : upperCrossingTime a b f N (upcrossingsBefore a b f N ω) ω < N :=

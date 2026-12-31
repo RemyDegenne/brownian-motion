@@ -110,7 +110,7 @@ private lemma Martingale.comp_minIcc {E : Type*} [NormedAddCommGroup E] [NormedS
     Martingale (fun t ↦ M (minIcc hcb t)) 𝓕 P := by
   have h_adapted (t : ι) : StronglyMeasurable[𝓕 t] (M (minIcc hcb t)) :=
     (hM.stronglyAdapted (minIcc hcb t)).mono (𝓕.mono (min_le_left t c))
-  refine ⟨h_adapted, fun s t hst ↦ ?_⟩
+  refine ⟨h_adapted, fun {s t} hst ↦ ?_⟩
   obtain hsc | hcs := le_or_gt s c
   · have h : P[M (minIcc hcb t) | 𝓕 (min s c)] =ᵐ[P] M (minIcc hcb s) :=
       hM.condExp_ae_eq (monotone_minIcc hcb hst)
@@ -380,7 +380,7 @@ theorem ClassDL.doob_meyer (hd : ClassDL S 𝓕 P) (hs : Submartingale S 𝓕 P)
       exact (add_sub_cancel _ _).symm
     conv_lhs => rw [h_S]
     rw [← add_assoc, add_sub_cancel_right]
-  refine ⟨S - A, A, (sub_add_cancel S A).symm, ⟨?_, fun s t hst ↦ ?_⟩,
+  refine ⟨S - A, A, (sub_add_cancel S A).symm, ⟨?_, fun {s t} hst ↦ ?_⟩,
     fun ω ↦ (hc ω).sub (hA_cadlag ω), hA_pred, hA_cadlag, hA_mono, ?_⟩
   · exact fun t ↦ (hs.stronglyAdapted t).sub (hA_pred.stronglyAdapted t)
   · obtain ⟨k, hk⟩ : ∃ k, t ≤ U k := ⟨κ t, hκ t⟩

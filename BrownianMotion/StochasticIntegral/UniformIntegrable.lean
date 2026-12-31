@@ -136,16 +136,15 @@ lemma uniformIntegrable_iff_tendsto_nnReal_iSup_setIntegral_of_nonneg [IsFiniteM
 lemma UniformIntegrable.add [NormedAddCommGroup E] {X Y : ι → Ω → E} {p : ℝ≥0∞} (hp : 1 ≤ p)
     (hX : UniformIntegrable X p μ) (hY : UniformIntegrable Y p μ) :
     UniformIntegrable (X + Y) p μ := by
-  obtain ⟨hX₁, C_X, hC_X⟩ := hX
-  obtain ⟨hY₁, C_Y, hC_Y⟩ := hY
-  exact ⟨hX₁.add hY₁, C_X + C_Y,
-    fun i ↦ (eLpNorm_add_le hp).trans (add_le_add (hC_X i) (hC_Y i))⟩
+  refine ⟨hX.unifIntegrable.add hY.unifIntegrable, lt_of_le_of_lt (iSup_le fun i ↦
+    (eLpNorm_add_le hp).trans (add_le_add (le_iSup (fun j ↦ eLpNorm (X j) p μ) i)
+      (le_iSup (fun j ↦ eLpNorm (Y j) p μ) i))) ?_⟩
+  exact ENNReal.add_lt_top.2 ⟨hX.iSup_eLpNorm_lt, hY.iSup_eLpNorm_lt⟩
 
 lemma UniformIntegrable.neg [NormedAddCommGroup E] {X : ι → Ω → E} {p : ℝ≥0∞}
     (hX : UniformIntegrable X p μ) :
-    UniformIntegrable (-X) p μ := by
-  obtain ⟨hX₁, C, hC⟩ := hX
-  exact ⟨hX₁.neg, C, by simp [hC]⟩
+    UniformIntegrable (-X) p μ :=
+  ⟨hX.unifIntegrable.neg, by simpa using hX.iSup_eLpNorm_lt⟩
 
 lemma UniformIntegrable.sub [NormedAddCommGroup E] {X Y : ι → Ω → E} {p : ℝ≥0∞}
     (hp : 1 ≤ p) (hX : UniformIntegrable X p μ) (hY : UniformIntegrable Y p μ) :
@@ -158,10 +157,10 @@ lemma uniformIntegrable_of_dominated [NormedAddCommGroup E] [NormedAddCommGroup 
     (hX : ∀ i, ∃ j, ∀ᵐ ω ∂μ, ‖X i ω‖ ≤ ‖Y j ω‖) :
     UniformIntegrable X p μ := by
   choose j hj using hX
-  obtain ⟨hY₁, C, hC⟩ := hY
-  refine ⟨unifIntegrable_iff.2 fun ε hε ↦ ?_,
-    C, fun i ↦ (eLpNorm_mono_ae (mX i) (hj i)).trans (hC (j i))⟩
-  obtain ⟨δ, hδ, h⟩ := unifIntegrable_iff.1 hY₁ ε hε
+  refine ⟨unifIntegrable_iff.2 fun ε hε ↦ ?_, hY.iSup_eLpNorm_lt.trans_le'
+    (iSup_le fun i ↦ (eLpNorm_mono_ae (mX i) (hj i)).trans
+      (le_iSup (fun k ↦ eLpNorm (Y k) p μ) (j i)))⟩
+  obtain ⟨δ, hδ, h⟩ := unifIntegrable_iff.1 hY.unifIntegrable ε hε
   exact ⟨δ, hδ, fun i s hs ↦
     (eLpNorm_mono_ae (mX i).restrict (ae_restrict_of_ae (hj i))).trans (h (j i) s hs)⟩
 
@@ -229,18 +228,18 @@ lemma UniformIntegrable.condExp' {X : ι → Ω → E} [NormedAddCommGroup E] [N
     [CompleteSpace E] (hX : UniformIntegrable X 1 μ)
     {𝓕 : κ → MeasurableSpace Ω} (h𝓕 : ∀ i, 𝓕 i ≤ mΩ) :
     UniformIntegrable (fun (p : ι × κ) ↦ μ[X p.1 | 𝓕 p.2]) 1 μ := by
-  have hX' := hX
-  obtain ⟨hX2, C, hC⟩ := hX
-  refine ⟨?_, ⟨C, fun p ↦ (eLpNorm_condExp_le_eLpNorm (X p.1) le_rfl).trans (hC p.1)⟩⟩
+  refine ⟨?_, hX.iSup_eLpNorm_lt.trans_le'
+    (iSup_le fun p ↦ (eLpNorm_condExp_le_eLpNorm (X p.1) le_rfl).trans
+      (le_iSup (fun i ↦ eLpNorm (X i) 1 μ) p.1))⟩
   refine unifIntegrable_of le_rfl (by simp)
     (fun p ↦ (stronglyMeasurable_condExp.mono (h𝓕 p.2)).aestronglyMeasurable) fun ε hε ↦ ?_
-  obtain ⟨δ', δ'_pos, hδ⟩ := unifIntegrable_iff.1 hX2 ε hε
+  obtain ⟨δ', δ'_pos, hδ⟩ := unifIntegrable_iff.1 hX.unifIntegrable ε hε
   obtain ⟨δ, δ_pos, hδδ'⟩ := ENNReal.lt_iff_exists_nnreal_btwn.1 δ'_pos
   have hδ' : δ ≠ 0 := by simpa using δ_pos.ne'
   refine ⟨(⨆ i, eLpNorm (X i) 1 μ).toNNReal / δ + 1, fun p ↦ ?_⟩
   rw [eLpNorm_congr_ae (condExp_indicator ?_ ?_).symm]
   rotate_left
-  · exact memLp_one_iff_integrable.1 (hX'.memLp p.1)
+  · exact memLp_one_iff_integrable.1 (hX.memLp one_ne_zero p.1)
   · exact stronglyMeasurable_const.measurableSet_le stronglyMeasurable_condExp.nnnorm
   have hs : MeasurableSet
       {x | (⨆ i, eLpNorm (X i) 1 μ).toNNReal / δ + 1 ≤ ‖μ[X p.1 | 𝓕 p.2] x‖₊} :=
@@ -257,7 +256,7 @@ lemma UniformIntegrable.condExp' {X : ι → Ω → E} [NormedAddCommGroup E] [N
         (stronglyMeasurable_condExp.mono (h𝓕 p.2)).aestronglyMeasurable]
     norm_cast
   _ ≤ eLpNorm μ[X p.1 | 𝓕 p.2] 1 μ / ((⨆ i, eLpNorm (X i) 1 μ) / δ) := by
-    grw [ENNReal.coe_toNNReal (ne_top_of_le_ne_top (by simp) <| iSup_le hC),
+    grw [ENNReal.coe_toNNReal hX.iSup_eLpNorm_lt.ne,
       ENNReal.div_le_div_left (a := (⨆ i, eLpNorm (X i) 1 μ) / δ)]
     simp
   _ = eLpNorm μ[X p.1 | 𝓕 p.2] 1 μ / (⨆ i, eLpNorm (X i) 1 μ) * δ := by
@@ -270,9 +269,9 @@ lemma UniformIntegrable.condExp' {X : ι → Ω → E} [NormedAddCommGroup E] [N
 
 lemma UniformIntegrable.comp {κ : Type*} [NormedAddCommGroup E]
     {X : ι → Ω → E} {p : ℝ≥0∞} (hX : UniformIntegrable X p μ) (f : κ → ι) :
-    UniformIntegrable (X ∘ f) p μ := by
-  obtain ⟨hX2, C, hC⟩ := hX
-  exact ⟨hX2.comp f, C, fun i ↦ hC (f i)⟩
+    UniformIntegrable (X ∘ f) p μ :=
+  ⟨hX.unifIntegrable.comp f,
+    hX.iSup_eLpNorm_lt.trans_le' (iSup_comp_le (fun i ↦ eLpNorm (X i) p μ) f)⟩
 
 lemma UniformIntegrable.condExp {X : ι → Ω → E} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [CompleteSpace E] (hX : UniformIntegrable X 1 μ) {𝓕 : ι → MeasurableSpace Ω}
@@ -335,8 +334,8 @@ lemma uniformIntegrable_of_eLpNorm_le {X : ι → Ω → E} [NormedAddCommGroup 
       · exact hp.le
       · exact ENNReal.toReal_pos (zero_le.trans_lt hp |>.ne') hp'
       · exact ENNReal.toReal_pos (zero_lt_one.trans_le hq |>.ne') hq'
-    lift D to ℝ≥0 using hD with E
-    refine ⟨E * C, fun t ↦ ?_⟩
+    refine lt_of_le_of_lt (iSup_le fun t ↦ ?_)
+      (ENNReal.mul_lt_top hD.lt_top (ENNReal.coe_lt_top (r := C)))
     grw [eLpNorm_le_eLpNorm_mul_rpow_measure_univ hp.le (hX1 t), hX2]
     simp [D_def, mul_comm]
 
@@ -383,7 +382,7 @@ lemma Martingale.integrable_stoppedValue_of_countable_range
     Integrable (stoppedValue X τ) μ := by
   rw [← memLp_one_iff_integrable]
   exact (hX.uniformIntegrable_stoppedValue_of_countable_range (fun _ ↦ τ)
-    (fun _ ↦ hτ) (fun _ _ ↦ hτ_le _) (fun _ ↦ hτ_countable)).memLp 0
+    (fun _ ↦ hτ) (fun _ _ ↦ hτ_le _) (fun _ ↦ hτ_countable)).memLp one_ne_zero 0
 
 lemma seq_tendsto_ae_bounded
     {α β : Type*} {m : MeasurableSpace α} {μ : Measure α} [NormedAddCommGroup β]

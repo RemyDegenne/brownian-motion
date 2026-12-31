@@ -61,9 +61,9 @@ lemma ofReal_condExp_norm_ae_le_eLpNormEssSup (hf : AEStronglyMeasurable f μ) :
   swap; · simp [condExp_of_not_le hm]
   by_cases h : eLpNormEssSup f μ = ∞
   · simp [h]
-  have hf' : MemLp f ∞ μ := memLp_iff.2 ((eLpNorm_exponent_top hf).trans_lt (Ne.lt_top h))
+  have hf' : MemLp f ∞ μ := (memLp_exponent_top hf).2 (Ne.lt_top h)
   have : (‖f ·‖) ≤ᵐ[μ] fun _ ↦ (eLpNormEssSup f μ).toReal := by
-    filter_upwards [enorm_ae_le_eLpNormEssSup f μ] with ω hω
+    filter_upwards [eNorm_ae_le_eLpNormEssSup f μ] with ω hω
     exact (ofReal_le_iff_le_toReal h).1 (by simpa)
   filter_upwards [condExp_mono (m := m) (hf'.integrable (by simp)).norm
     (integrable_const _) this] with ω hω
@@ -94,7 +94,7 @@ lemma Integrable.uniformIntegrable_condExp' {ι : Type*} {g : Ω → E}
     exact (eLpNorm_condExp_le_eLpNorm g le_rfl).trans h
   set C : ℝ≥0 := δ⁻¹.toNNReal * (eLpNorm g 1 μ).toNNReal with hC
   have hCpos : 0 < C := mul_pos (toNNReal_pos (ENNReal.inv_ne_zero.2 hδ_top.ne)
-    (inv_ne_top.2 hδ.ne')) (toNNReal_pos hne hg.ne)
+    (inv_ne_top.2 hδ.ne')) (toNNReal_pos hne hg.eLpNorm_ne_top)
   have : ∀ n, μ {x : Ω | C ≤ ‖(μ[g|ℱ n]) x‖₊} ≤ δ := by
     intro n
     have : C ^ ENNReal.toReal 1 * μ {x | ENNReal.ofNNReal C ≤ ‖μ[g|ℱ n] x‖₊} ≤
@@ -109,7 +109,7 @@ lemma Integrable.uniformIntegrable_condExp' {ι : Type*} {g : Ω → E}
     refine this.trans ?_
     rw [ENNReal.div_le_iff_le_mul (Or.inl (ENNReal.coe_ne_zero.2 hCpos.ne'))
         (Or.inl ENNReal.coe_lt_top.ne), hC, ← toNNReal_mul,
-      coe_toNNReal (mul_ne_top (inv_ne_top.2 hδ.ne') hg.ne), ← mul_assoc,
+      coe_toNNReal (mul_ne_top (inv_ne_top.2 hδ.ne') hg.eLpNorm_ne_top), ← mul_assoc,
       ENNReal.mul_inv_cancel hδ.ne' hδ_top.ne, one_mul, rpow_one]
     exact eLpNorm_condExp_le_eLpNorm _ le_rfl
   refine ⟨C, fun n => le_trans ?_

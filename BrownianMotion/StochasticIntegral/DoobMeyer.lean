@@ -357,7 +357,7 @@ lemma martingale_martingalePart {ι Ω E : Type*} [LinearOrder ι] [LocallyFinit
     (hS_adapted t).sub (stronglyAdapted_predictablePart S 𝓕 P t)
   have hM_int : ∀ t, Integrable (martingalePart S 𝓕 P t) P := fun t ↦
     (hS_int t).sub (integrable_predictablePart S 𝓕 P t)
-  refine ⟨hM_meas, fun i j hij ↦ ?_⟩
+  refine ⟨hM_meas, fun {i j} hij ↦ ?_⟩
   induction hij using Succ.rec with
   | rfl => rw [condExp_of_stronglyMeasurable (𝓕.le i) (hM_meas i) (hM_int i)]
   | succ j hij ih =>
@@ -787,7 +787,7 @@ lemma second_estimate {ι Ω : Type*} [TopologicalSpace ι]
           hs.indexComap (Subtype.mono_coe (· ∈ (mesh ι n)))
         filter_upwards [ae_restrict_le hs_mesh.monotone_predictablePart_ae] with ω hmono
         simpa [predictableSeqTop, stoppedValue] using hmono le_top
-      · exact (tauMesh_lt_top_subset_of_lt S 𝓕 P n (by linarith)).eventuallyLE
+      · exact (tauMesh_lt_top_subset_of_lt S 𝓕 P n (half_le_self hc)).eventuallySubset
     _ = ∫ ω in {ω | tauMesh S 𝓕 P n (c / 2) ω < (⊤ : mesh ι n)}, predictableSeqTop S 𝓕 P n ω ∂P -
           ∫ ω in {ω | tauMesh S 𝓕 P n (c / 2) ω < (⊤ : mesh ι n)},
             stoppedValue (predictablePart (S ∘ Subtype.val) (meshFiltration 𝓕 n) P)
@@ -969,7 +969,7 @@ lemma MeasureTheory.Submartingale.ae_le_zero_of_top_ae_eq_zero {ι Ω : Type*} [
     (hs : Submartingale S 𝓕 P) (hstop : S ⊤ =ᵐ[P] 0) (t : ι) :
     S t ≤ᵐ[P] 0 := by
   have h0 : P[S ⊤ | 𝓕 t] =ᵐ[P] 0 := (condExp_congr_ae hstop).trans (by rw [condExp_zero])
-  filter_upwards [hs.ae_le_condExp (i := t) le_top, h0] with ω h1 h2
+  filter_upwards [hs.condExp_ae_ge (i := t) le_top, h0] with ω h1 h2
   simpa [h2] using h1
 
 /-- For a non-positive constant `a` and a level `b c → ∞`, the supremum over the meshes of the
@@ -1542,7 +1542,7 @@ lemma stronglyAdapted_martingalePartLim [𝓕.IsRightContinuous] [𝓕.IsComplet
 lemma martingale_martingalePartLim [𝓕.IsRightContinuous] [𝓕.IsComplete P]
     (hd : ClassD S 𝓕 P) (hs : Submartingale S 𝓕 P) :
     Martingale (martingalePartLim hd hs) 𝓕 P := by
-  refine ⟨stronglyAdapted_martingalePartLim hd hs, fun i j hij ↦ ?_⟩
+  refine ⟨stronglyAdapted_martingalePartLim hd hs, fun {i j} hij ↦ ?_⟩
   calc P[martingalePartLim hd hs j | 𝓕 i]
       =ᵐ[P] P[P[martingaleLim hd hs | 𝓕 j] | 𝓕 i] :=
         condExp_congr_ae (martingalePartLim_ae_eq hd hs j)
@@ -1815,7 +1815,7 @@ lemma integral_stoppedValue_predictableSeqStep [MeasurableSpace ι]
   have hσ_le (ω) : meshCeil n τ ω ≤ ((⊤ : ι) : WithTop ι) := WithTop.le_coe_top.2 (hσ_ne ω)
   have hN : Martingale (martingaleSeqStep P S 𝓕 n) 𝓕 P := martingale_condExp _ _ _
   have hint_S : Integrable (stoppedValue S (meshCeil n τ)) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
   have hint_N : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 n) (meshCeil n τ)) P :=
     hN.integrable_stoppedValue_of_countable_range _ hσ hσ_le (countable_range_meshCeil n τ)
   rw [stoppedValue_predictableSeqStep_meshCeil hτ_ne,
@@ -1842,7 +1842,8 @@ lemma tendsto_integral_stoppedValue_meshCeil
   have hUI : UniformIntegrable (fun n ↦ stoppedValue S (meshCeil n τ)) 1 P :=
     hd.uniformIntegrable.comp fun n ↦ ⟨meshCeil n τ, isStoppingTime_meshCeil hτ n,
       fun ω ↦ meshCeil_ne_top n (hτ_ne ω)⟩
-  have hmem : MemLp (stoppedValue S τ) 1 P := hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩
+  have hmem : MemLp (stoppedValue S τ) 1 P :=
+    hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩
   have hae : ∀ᵐ ω ∂P, Tendsto (fun n ↦ stoppedValue S (meshCeil n τ) ω) atTop
       (𝓝 (stoppedValue S τ ω)) := by
     filter_upwards [hc] with ω hcad
@@ -1853,7 +1854,7 @@ lemma tendsto_integral_stoppedValue_meshCeil
     tendsto_Lp_finite_of_tendstoInMeasure le_rfl ENNReal.one_ne_top hUI.aestronglyMeasurable hmem
       hUI.unifIntegrable (tendstoInMeasure_of_tendsto_ae hUI.aestronglyMeasurable hae)
   exact tendsto_integral_of_L1' _
-    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp n)) hL1
+    (.of_forall fun n ↦ memLp_one_iff_integrable.1 (hUI.memLp one_ne_zero n)) hL1
 
 end MeshCeil
 
@@ -2388,7 +2389,7 @@ lemma integral_stoppedValue_predictableConvexStep_tendsto_stoppedValue_predictab
     have hσ : IsStoppingTime 𝓕 (meshCeil m τ) := isStoppingTime_meshCeil hτ m
     have hσ_ne (ω) : meshCeil m τ ω ≠ ⊤ := meshCeil_ne_top m (hτ_ne ω)
     have hS : Integrable (stoppedValue S (meshCeil m τ)) P :=
-      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
     have hN : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 m) (meshCeil m τ)) P :=
       (martingale_condExp _ _ _).integrable_stoppedValue_of_countable_range _ hσ
         (fun ω ↦ WithTop.le_coe_top.2 (hσ_ne ω)) (countable_range_meshCeil m τ)
@@ -2418,7 +2419,7 @@ lemma integral_stoppedValue_predictableConvexStep_tendsto_stoppedValue_predictab
   have h2 : ∫ ω, stoppedValue (predictablePartLim hd hs) τ ω ∂P
       = ∫ ω, stoppedValue S τ ω ∂P - ∫ ω, S ⊥ ω ∂P := by
     have hint_S : Integrable (stoppedValue S τ) P :=
-      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩)
+      memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩)
     have hint_M : Integrable (stoppedValue (martingalePartLim hd hs) τ) P :=
       hMPL.integrable_stoppedValue_top hRC hτ hτ_ne
     rw [predictablePartLim, stoppedValue.sub]
@@ -2665,7 +2666,7 @@ lemma integrable_stoppedValue_predictableSeqStep (hd : ClassD S 𝓕 P) (hs : Su
   have hσ : IsStoppingTime 𝓕 (meshCeil m τ) := isStoppingTime_meshCeil hτ m
   have hσ_ne (ω) : meshCeil m τ ω ≠ ⊤ := meshCeil_ne_top m (hτ_ne ω)
   have hS : Integrable (stoppedValue S (meshCeil m τ)) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨_, hσ, hσ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨_, hσ, hσ_ne⟩)
   have hN : Integrable (stoppedValue (martingaleSeqStep P S 𝓕 m) (meshCeil m τ)) P :=
     (martingale_condExp _ _ _).integrable_stoppedValue_of_countable_range _ hσ
       (fun ω ↦ WithTop.le_coe_top.2 (hσ_ne ω)) (countable_range_meshCeil m τ)
@@ -2694,7 +2695,7 @@ lemma integrable_stoppedValue_predictablePartLim [𝓕.IsRightContinuous]
     (hτ_ne : ∀ ω, τ ω ≠ ⊤) :
     Integrable (stoppedValue (predictablePartLim hd hs) τ) P := by
   have hint_S : Integrable (stoppedValue S τ) P :=
-    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp ⟨τ, hτ, hτ_ne⟩)
+    memLp_one_iff_integrable.1 (hd.uniformIntegrable.memLp one_ne_zero ⟨τ, hτ, hτ_ne⟩)
   have hint_M : Integrable (stoppedValue (martingalePartLim hd hs) τ) P :=
     (martingale_martingalePartLim hd hs).integrable_stoppedValue_top
       (fun ω ↦ (isCadlag_martingalePartLim hd hs ω).isRightContinuous) hτ hτ_ne

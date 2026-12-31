@@ -37,19 +37,23 @@ def StieltjesFunction.restrict (f : StieltjesFunction ι) (s : Set ι) : Stieltj
     (f.right_continuous x).comp continuousAt_subtype_val.continuousWithinAt fun i => by simp
 
 lemma StieltjesFunction.bddAbove_restrict_Ioc (f : StieltjesFunction ι) :
-    BddAbove (range (f.restrict (Ioc a b))) :=
-  ⟨f b, fun y ⟨c, hc⟩ => hc ▸ by simp [restrict, f.mono c.2.2]⟩
+    BddAbove (range (f.restrict (Ioc a b))) := by
+  refine ⟨f b, ?_⟩
+  rintro _ ⟨c, rfl⟩
+  exact f.mono c.property.2
 
 lemma StieltjesFunction.bddBelow_restrict_Ioc (f : StieltjesFunction ι) :
-    BddBelow (range (f.restrict (Ioc a b))) :=
-  ⟨f a, fun y ⟨c, hc⟩ => hc ▸ by simp [restrict, f.mono c.2.1.le]⟩
+    BddBelow (range (f.restrict (Ioc a b))) := by
+  refine ⟨f a, ?_⟩
+  rintro _ ⟨c, rfl⟩
+  exact f.mono c.property.1.le
 
 lemma StieltjesFunction.iSup_restrict_Ioc (f : StieltjesFunction ι) (hab : a < b) :
     ⨆ i, (f.restrict (Ioc a b)) i = f b := by
   have := nonempty_Ioc_subtype hab
-  refine le_antisymm (ciSup_le fun i => by simp [restrict, f.mono i.2.2]) ?_
-  have : f b = (f.restrict (Ioc a b)) (⟨b, ⟨hab, refl b⟩⟩ : Ioc a b) := by simp [restrict]
-  grw [this, le_ciSup f.bddAbove_restrict_Ioc]
+  refine le_antisymm (ciSup_le fun i => ?_) ?_
+  · exact f.mono i.property.2
+  · exact le_ciSup f.bddAbove_restrict_Ioc (⟨b, hab, le_rfl⟩ : Ioc a b)
 
 variable [OrderTopology ι] [DenselyOrdered ι]
 
@@ -126,10 +130,11 @@ lemma StieltjesFunction.measure_restrict_eq_comap (f : StieltjesFunction ι) (a 
     (f.restrict (Ioc a b)).measure = f.measure.comap Subtype.val := by
   apply ext_of_generate_finite _ _ (isPiSystem_Ioc id id)
   · rintro t ⟨i, j, hl, rfl⟩
-    simp [measure_Ioc, (MeasurableEmbedding.subtype_coe measurableSet_Ioc).comap_apply, restrict]
+    simp only [id_eq, (MeasurableEmbedding.subtypeVal measurableSet_Ioc).comap_apply,
+      image_subtypeVal_Ioc, measure_Ioc] <;> rfl
   · by_cases! hab : a < b
     · simp [-mem_Ioc, f.measure_restrict_Ioc hab,
-        (MeasurableEmbedding.subtype_coe measurableSet_Ioc).comap_apply]
+        (MeasurableEmbedding.subtypeVal measurableSet_Ioc).comap_apply]
     · have : (univ : Set (Ioc a b)) = ∅ := by grind
       simp [this, measure_empty]
   · exact (Subtype.borelSpace (· ∈ Ioc a b)).measurable_eq ▸ borel_eq_generateFrom_Ioc ↑(Ioc a b)
@@ -201,7 +206,9 @@ noncomputable def StieltjesFunction.kernelOfRightContAdaptedMono
   toFun ω := (rightContMono hcont hmono ω).measure
   measurable' := by
     apply measurable_measure'
-    simp_all [rightContMono, fun i => ha.measurable (i := i)]
+    intro i
+    change Measurable (X i)
+    exact ha.measurable
 
 end StieltjesKernel
 
