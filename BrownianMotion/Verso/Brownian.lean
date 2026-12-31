@@ -21,18 +21,20 @@ variable {I : Finset ℝ≥0} {s t : ℝ≥0} {ω : Ω}
 /- Projective family and limit -/
 
 -- ANCHOR: Measures
-example (I : Finset ℝ≥0) :
-  brownianCovMatrix I = Matrix.of fun s t ↦ min s.1 t.1 := rfl
+example (I : Finset ℝ≥0) (s t : I) :
+    BrownianReal.covMatrix I s t = min s.val t.val :=
+  BrownianReal.covMatrix_apply s t
 
 example (I : Finset ℝ≥0) :
-    gaussianProjectiveFamily I =
-      (multivariateGaussian 0 (brownianCovMatrix I)).map
-      (MeasurableEquiv.toLp 2 (I → ℝ)).symm :=
+    BrownianReal.projectiveFamily I =
+      (multivariateGaussian 0 (BrownianReal.covMatrix I)).map
+        (MeasurableEquiv.toLp 2 (I → ℝ)).symm :=
   rfl
 
 example : (gaussianLimit : Measure Ω) =
-  projectiveLimit gaussianProjectiveFamily
-    isProjectiveMeasureFamily_gaussianProjectiveFamily := rfl
+    projectiveLimit BrownianReal.projectiveFamily
+      BrownianReal.isProjectiveMeasureFamily_projectiveFamily :=
+  rfl
 -- ANCHOR_END: Measures
 
 instance : MeasureSpace Ω := ⟨gaussianLimit⟩
@@ -49,11 +51,11 @@ example (s t : ℝ≥0) : cov[B s, B t] = min s t :=
   covariance_brownian s t
 
 example (s t : ℝ≥0) :
-    HasLaw (B s - B t) (gaussianReal 0 (nndist s t)) :=
+    HasLaw (B s - B t) (gaussianReal 0 (nnDist s t)) :=
   hasLaw_brownian_sub
 
 example (I : Finset ℝ≥0) :
-    HasLaw (fun ω ↦ I.restrict (B · ω)) (gaussianProjectiveFamily I) :=
+    HasLaw (fun ω ↦ I.restrict (B · ω)) (BrownianReal.projectiveFamily I) :=
   hasLaw_restrict_brownian
 -- ANCHOR_END: Brownian
 

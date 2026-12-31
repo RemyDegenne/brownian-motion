@@ -32,25 +32,27 @@ Besides the main authors, contributions were made by Markus Himmel, Jonas Bayer,
 
 A stochastic process `ℝ≥0 → Ω → ℝ` is called *Brownian* if its finite-dimensional law for points $`t_1, ..., t_n` is a multivariate Gaussian with mean zero and covariance matrix given by $`min(t_i, t_j)`, and if it has almost-sure continuous paths.
 
-We formalize the finite dimensional laws and the law of Brownian motion by constructing a projective family of finite-dimensional Gaussian measures with the correct covariance structure, and then taking its projective limit.
-
-For a finite set `(I : Finset ℝ≥0)`, we define the covariance matrix {anchorTerm Measures}`brownianCovMatrix I` with entries `min s t` for `(s t : I)`.
-Then, we define a family of multivaliate Gaussian measures, with mean zero and that covariance matrix.
-Finally, we take the projective limit of this family, `gaussianLimit`.
+We use Mathlib's projective family of finite-dimensional Brownian distributions.
+For a finite set `(I : Finset ℝ≥0)`, Mathlib's covariance matrix
+{anchorTerm Measures}`BrownianReal.covMatrix I` has entries `min s t` for `(s t : I)`.
+The corresponding centered Gaussian measure is {anchorTerm Measures}`BrownianReal.projectiveFamily I`.
+We take the projective limit of this family to obtain `gaussianLimit`.
 
 ```anchor Measures
-example (I : Finset ℝ≥0) :
-  brownianCovMatrix I = Matrix.of fun s t ↦ min s.1 t.1 := rfl
+example (I : Finset ℝ≥0) (s t : I) :
+    BrownianReal.covMatrix I s t = min s.val t.val :=
+  BrownianReal.covMatrix_apply s t
 
 example (I : Finset ℝ≥0) :
-    gaussianProjectiveFamily I =
-      (multivariateGaussian 0 (brownianCovMatrix I)).map
-      (MeasurableEquiv.toLp 2 (I → ℝ)).symm :=
+    BrownianReal.projectiveFamily I =
+      (multivariateGaussian 0 (BrownianReal.covMatrix I)).map
+        (MeasurableEquiv.toLp 2 (I → ℝ)).symm :=
   rfl
 
 example : (gaussianLimit : Measure Ω) =
-  projectiveLimit gaussianProjectiveFamily
-    isProjectiveMeasureFamily_gaussianProjectiveFamily := rfl
+    projectiveLimit BrownianReal.projectiveFamily
+      BrownianReal.isProjectiveMeasureFamily_projectiveFamily :=
+  rfl
 ```
 
 The main result of the Brownian motion project is the construction of a process with that law and continuous paths.
@@ -67,16 +69,16 @@ example (s t : ℝ≥0) : cov[B s, B t] = min s t :=
   covariance_brownian s t
 
 example (s t : ℝ≥0) :
-    HasLaw (B s - B t) (gaussianReal 0 (nndist s t)) :=
+    HasLaw (B s - B t) (gaussianReal 0 (nnDist s t)) :=
   hasLaw_brownian_sub
 
 example (I : Finset ℝ≥0) :
-    HasLaw (fun ω ↦ I.restrict (B · ω)) (gaussianProjectiveFamily I) :=
+    HasLaw (fun ω ↦ I.restrict (B · ω)) (BrownianReal.projectiveFamily I) :=
   hasLaw_restrict_brownian
 ```
 
 The stochastic process {anchorTerm Brownian}`B` is such that {anchorTerm Brownian}`B t` has law {anchorTerm Brownian}`gaussianReal 0 t` for every `t : ℝ≥0`, with covariance structure given by {anchorTerm Brownian}`cov[B s, B t] = min s t`.
-We also derived the law of its increments, and importantly to check that it has the right law, we checked that its finite-dimensional distributions match the projective family we constructed before.
+Its increments also have the stated Gaussian law, and its finite-dimensional distributions match Mathlib's projective family.
 
 Finally, we can check that {anchorTerm Brownian}`B` has continuous paths.
 It even satisfies a stronger regularity property: local Hölder continuity.

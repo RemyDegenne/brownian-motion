@@ -379,7 +379,7 @@ lemma isGaussianProcess_preBrownian : IsGaussianProcess preBrownian gaussianLimi
   isPreBrownianReal_preBrownian.isGaussianProcess
 
 lemma hasLaw_restrict_preBrownian (I : Finset ℝ≥0) :
-    HasLaw (fun ω ↦ I.restrict (preBrownian · ω)) (gaussianProjectiveFamily I) gaussianLimit :=
+    HasLaw (fun ω ↦ I.restrict (preBrownian · ω)) (BrownianReal.projectiveFamily I) gaussianLimit :=
   isPreBrownianReal_preBrownian.hasLaw I
 
 lemma hasLaw_preBrownian_eval (t : ℝ≥0) :
@@ -448,7 +448,7 @@ lemma isGaussianProcess_brownian : IsGaussianProcess brownian gaussianLimit :=
   isBrownianReal_brownian.toIsPreBrownianReal.isGaussianProcess
 
 lemma hasLaw_restrict_brownian {I : Finset ℝ≥0} :
-    HasLaw (fun ω ↦ I.restrict (brownian · ω)) (gaussianProjectiveFamily I) gaussianLimit :=
+    HasLaw (fun ω ↦ I.restrict (brownian · ω)) (BrownianReal.projectiveFamily I) gaussianLimit :=
   isBrownianReal_brownian.hasLaw I
 
 lemma hasLaw_brownian : HasLaw (fun ω ↦ (brownian · ω)) gaussianLimit gaussianLimit :=
