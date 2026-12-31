@@ -61,7 +61,7 @@ lemma ofReal_condExp_norm_ae_le_eLpNormEssSup (hf : AEStronglyMeasurable f μ) :
   swap; · simp [condExp_of_not_le hm]
   by_cases h : eLpNormEssSup f μ = ∞
   · simp [h]
-  have hf' : MemLp f ∞ μ := (memLp_exponent_top hf).2 h.lt_top
+  have hf' : MemLp f ∞ μ := (memLp_exponent_top hf).2 (Ne.lt_top h)
   have : (‖f ·‖) ≤ᵐ[μ] fun _ ↦ (eLpNormEssSup f μ).toReal := by
     filter_upwards [eNorm_ae_le_eLpNormEssSup f μ] with ω hω
     exact (ofReal_le_iff_le_toReal h).1 (by simpa)

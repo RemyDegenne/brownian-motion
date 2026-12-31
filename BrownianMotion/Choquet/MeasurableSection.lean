@@ -483,7 +483,7 @@ lemma _root_.MeasurableSet.exists_measurable_section_right_nnreal
 lemma exists_measurableEmbedding_nnreal (𝓨 : Type*) [MeasurableSpace 𝓨] [StandardBorelSpace 𝓨] :
     ∃ e : 𝓨 → ℝ≥0, MeasurableEmbedding e := by
   let g : ℝ → ℝ≥0 := fun x ↦ ⟨Real.exp x, (Real.exp_pos x).le⟩
-  have hg : MeasurableEmbedding g := (Real.continuous_exp.subtype_mk _).measurableEmbedding
+  have hg : MeasurableEmbedding g := (Real.continuous_exp.nnRealMk _).measurableEmbedding
     fun x y h ↦ Real.exp_injective (congrArg Subtype.val h)
   exact ⟨g ∘ embeddingReal 𝓨, hg.comp (measurableEmbedding_embeddingReal 𝓨)⟩
 

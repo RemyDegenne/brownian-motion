@@ -905,10 +905,9 @@ lemma _root_.MeasureTheory.Martingale.isLocallySquareIntegrable_of_jump_le
   refine ⟨τ, isLocalizingSequence_leastGE 𝓕 hX.stronglyAdapted.norm (fun ω ↦ (h_cadlag ω).norm),
     fun n ↦ ?_⟩
   let Y := (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))
-  have hX_lt {t : ι} {ω : Ω} (ht : t < τ n ω) : ‖X t ω‖ < n := by
-    unfold τ leastGE at ht -- todo: missing lemma about lt_leastGE?
-    have := notMem_of_lt_hittingAfter ht (by simp)
-    grind
+  have hX_lt {t : ι} {ω : Ω} (ht : t < τ n ω) : ‖X t ω‖ < n :=
+    lt_of_not_ge (Function.notMem_of_lt_hittingAfter
+      (f := fun i ↦ ‖X i ω‖) (A := Set.Ici (n : ℝ)) bot_le ht)
   have hY_le t ω : ‖Y t ω‖ ≤ (n : ℝ) + ‖Δ (X · ω) (τ n ω).untopA‖ :=
     stoppedAtNorm_le_add_jump h_cadlag t ω (by simp)
   borelize ι E

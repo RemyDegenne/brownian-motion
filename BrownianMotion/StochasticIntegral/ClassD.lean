@@ -646,13 +646,9 @@ lemma sup_stoppedProcess_leastGE_le
       K + Set.indicator {ω | leastGE (fun t ω ↦ ‖X t ω‖) K ω ≤ t}
         (fun ω ↦ ‖stoppedValue X (leastGE (fun t ω ↦ ‖X t ω‖) K) ω‖) ω := by
   let τ := leastGE (fun t ω ↦ ‖X t ω‖) K
-  have bound1 (i : ι) (hi : i < τ ω) : ‖X i ω‖ ≤ K := by
-    by_contra! h
-    have := Exists.intro i (p := fun j => ⊥ ≤ j ∧ ‖X j ω‖ ∈ Set.Ici K) ⟨by simp, by grind⟩
-    simp_all only [leastGE, hittingAfter, bot_le, Set.mem_Ici, true_and, ↓reduceIte,
-      WithTop.coe_lt_coe, τ]
-    have := csInf_le (OrderBot.bddBelow {j | K ≤ ‖X j ω‖}) h.le
-    grind
+  have bound1 (i : ι) (hi : i < τ ω) : ‖X i ω‖ ≤ K :=
+    (lt_of_not_ge (Function.notMem_of_lt_hittingAfter
+      (f := fun j ↦ ‖X j ω‖) (A := Set.Ici K) bot_le hi)).le
   by_cases ht : ¬ τ ω ≤ t
   · calc
     _ ≤ K := by
@@ -716,7 +712,7 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
     · exact (hX1 ω).1.continuous_comp continuous_norm
     · obtain ⟨l, hl⟩ := (hX1 ω).2 i
       exact ⟨‖l‖, (continuous_norm.tendsto l).comp hl⟩
-  let τ : ℕ → Ω → WithTop ι := (fun n ↦ hittingAfter Y (Set.Ici n) ⊥)
+  let τ : ℕ → Ω → WithTop ι := fun n ↦ leastGE Y n
   have hτ : IsLocalizingSequence 𝓕 τ P := isLocalizingSequence_leastGE 𝓕 hY1 hY2
   refine ⟨τ, hτ, fun n ↦ ?_⟩
   have hX4 := fun (t : ι) (ω : Ω) ↦ sup_stoppedProcess_leastGE_le (X := X) t n (by simp) ω
@@ -724,8 +720,7 @@ lemma hasLocallyIntegrableSup_of_integrable_stoppedValue {ι : Type*} [Nonempty 
   let Xs : ι → Ω → E := (stoppedProcess (fun i ↦ {ω | ⊥ < τ n ω}.indicator (X i)) (τ n))
   have hX1s : ∀ ω,  IsCadlag fun t ↦ Xs t ω := isStable_isCadlag X (hX1) (τ n) (hτ.isStoppingTime n)
   let rhs := fun (t : ι) (ω : Ω) ↦
-    ↑n + {ω | hittingAfter (fun t ω ↦ ‖X t ω‖) (Set.Ici ↑n) ⊥ ω ≤ ↑t}.indicator
-    (fun ω ↦ ‖stoppedValue X (hittingAfter (fun t ω ↦ ‖X t ω‖) (Set.Ici ↑n) ⊥) ω‖) ω
+    ↑n + {ω | τ n ω ≤ ↑t}.indicator (fun ω ↦ ‖stoppedValue X (τ n) ω‖) ω
   constructor
   · refine IsStronglyProgressive.hasStronglyMeasurableSupProcess (𝓕 := 𝓕) P ?_
     exact isStable_isStronglyProgressive (ι := ι) (E := E) X hX2 (τ n) (hτ.isStoppingTime n)

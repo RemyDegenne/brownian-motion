@@ -77,13 +77,13 @@ lemma IsPreBrownianReal.isAEKolmogorovProcess {n : ℕ} (hn : 0 < n) (h : IsPreB
   simp_rw [← fun x ↦ ENNReal.ofReal_pow (abs_nonneg x)]
   rw [← ofReal_integral_eq_lintegral_ofReal]
   · simp_rw [pow_abs_two_mul]
-    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nndist _ _),
-    centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
+    rw [← centralMoment_of_integral_id_eq_zero _ (by simp),
+      ← NNReal.sq_sqrt (nnDist (s : ℝ) (t : ℝ)),
+      centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
     norm_cast
     congr
     rw [pow_mul, NNReal.sq_sqrt]
-    simp only [val_eq_coe, NNReal.coe_pow, coe_nndist, dist_nonneg, ENNReal.ofReal_pow]
-    congr
+    simp only [val_eq_coe, NNReal.coe_pow, coe_nnDist, dist_nonneg, ENNReal.ofReal_pow]
   · simp_rw [← Real.norm_eq_abs]
     apply MemLp.integrable_norm_pow'
     exact IsGaussian.memLp_id _ _ (ENNReal.natCast_ne_top (2 * n))
@@ -168,7 +168,7 @@ lemma IsPreBrownianReal.isFilteredPreBrownian (h : IsPreBrownianReal X P)
 
 lemma IsPreBrownianReal.isMartingale (X : ℝ≥0 → Ω → ℝ) (𝓕 : Filtration ℝ≥0 mΩ) (P : Measure Ω)
     [IsProbabilityMeasure P] [hX : IsFilteredPreBrownian X 𝓕 P] : Martingale X 𝓕 P := by
-  refine ⟨hX.stronglyAdapted, fun s t hst => ?_⟩
+  refine ⟨hX.stronglyAdapted, fun {s t} hst ↦ ?_⟩
   have hM := fun t ↦ ((hX.stronglyAdapted t).mono (𝓕.le t)).measurable
   have h_no_cond : P[X t - X s | 𝓕 s] =ᵐ[P] fun _ ↦ P[X t - X s] := by
     refine condExp_indep_eq ?_ (𝓕.le s) ?_ (hX.indep s t hst)
@@ -388,7 +388,7 @@ lemma hasLaw_preBrownian_eval (t : ℝ≥0) :
   isPreBrownianReal_preBrownian.hasLaw_eval t
 
 lemma hasLaw_preBrownian_sub (s t : ℝ≥0) :
-    HasLaw (preBrownian s - preBrownian t) (gaussianReal 0 (nndist s t)) gaussianLimit :=
+    HasLaw (preBrownian s - preBrownian t) (gaussianReal 0 (nnDist s t)) gaussianLimit :=
   isPreBrownianReal_preBrownian.hasLaw_sub s t
 
 lemma isKolmogorovProcess_preBrownian {n : ℕ} (hn : 0 < n) :
@@ -411,12 +411,12 @@ lemma isKolmogorovProcess_preBrownian {n : ℕ} (hn : 0 < n) :
   simp_rw [← fun x ↦ ENNReal.ofReal_pow (abs_nonneg x)]
   rw [← ofReal_integral_eq_lintegral_ofReal]
   · simp_rw [pow_abs_two_mul]
-    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nndist _ _),
-    centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
+    rw [← centralMoment_of_integral_id_eq_zero _ (by simp), ← NNReal.sq_sqrt (nnDist s t),
+      centralMoment_fun_two_mul_gaussianReal, ENNReal.ofReal_mul (by positivity), mul_comm]
     norm_cast
     congr
-    rw [pow_mul, NNReal.sq_sqrt, ← ENNReal.ofReal_pow dist_nonneg]
-    simp only [NNReal.coe_pow, coe_nndist, dist_nonneg, ENNReal.ofReal_pow]
+    rw [pow_mul, NNReal.sq_sqrt]
+    simp only [val_eq_coe, NNReal.coe_pow, coe_nnDist, dist_nonneg, ENNReal.ofReal_pow]
   · simp_rw [← Real.norm_eq_abs]
     apply MemLp.integrable_norm_pow'
     exact IsGaussian.memLp_id _ _ (ENNReal.natCast_ne_top (2 * n))

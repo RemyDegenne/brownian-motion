@@ -26,7 +26,10 @@ lemma hittingBtwn_self [ConditionallyCompletePartialOrderInf ι]
 private lemma hittingBtwn_congr_path {s : Set ℝ}
     (h : ∀ i, f i ω ∈ s ↔ g i ω ∈ s) (n m : ℕ) :
     (f · ω).hittingBtwn s n m = (g · ω).hittingBtwn s n m := by
-  simp only [Function.hittingBtwn_def, Set.preimage, h]
+  have hhit : (∃ i ∈ Set.Icc n m, f i ω ∈ s) ↔ ∃ i ∈ Set.Icc n m, g i ω ∈ s :=
+    exists_congr fun i ↦ and_congr_right fun _ ↦ h i
+  have hpreimage : (f · ω) ⁻¹' s = (g · ω) ⁻¹' s := Set.ext h
+  simp only [Function.hittingBtwn_def, hhit, hpreimage]
 
 /-- `hittingBtwn` only depends on the hitting predicate. -/
 lemma hittingBtwn_congr {s : Set ℝ}
