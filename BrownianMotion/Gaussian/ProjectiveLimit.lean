@@ -25,8 +25,7 @@ open scoped ENNReal NNReal
 
 namespace L2
 
-variable {ι : Type*} [Finite ι]
-variable {α : Type*} {mα : MeasurableSpace α} {μ : Measure α}
+variable {ι α : Type*} {mα : MeasurableSpace α}
 
 /- In an `L2` space, the matrix of intersections of pairs of sets is positive semi-definite. -/
 lemma posSemidef_interMatrix {μ : Measure α} {v : ι → (Set α)}

@@ -586,15 +586,6 @@ lemma map₂_swap (B : E →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕) (W 
   · simp
   · simp [W.value.sum_comm, min_comm, max_comm, and_comm]
 
--- Analogous to LinearMap.finsupp_sum_apply and AddMonoidHom.finsuppSum_apply:
-@[simp]
-lemma _root_.ContinuousLinearMap.finsuppSum_apply {R₁ R₂ : Type*} [Semiring R₁] [Semiring R₂]
-    {σ₁₂ : R₁ →+* R₂} {M₁ : Type*} [TopologicalSpace M₁] [AddCommMonoid M₁] {M₂ : Type*}
-    [TopologicalSpace M₂] [AddCommMonoid M₂] [Module R₁ M₁] [Module R₂ M₂] [ContinuousAdd M₂]
-    {ι A : Type*} [Zero A] (g : ι →₀ A) (f : ι → A → M₁ →SL[σ₁₂] M₂) (b : M₁) :
-    g.sum f b = g.sum fun i a ↦ f i a b :=
-  sum_apply _ _ _
-
 /-- Interpreted as functions, `map₂` is just applying `B` pointwise. -/
 @[simp] lemma coe_map₂ (B : E →L[ℝ] F →L[ℝ] G) (V : SimpleProcess E 𝓕)
     (W : SimpleProcess F 𝓕) : ⇑(map₂ B V W) = fun i ω ↦ B (⇑V i ω) (⇑W i ω) := by
