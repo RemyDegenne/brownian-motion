@@ -239,7 +239,7 @@ lemma UniformIntegrable.condExp' {X : ι → Ω → E} [NormedAddCommGroup E] [N
   refine ⟨(⨆ i, eLpNorm (X i) 1 μ).toNNReal / δ + 1, fun p ↦ ?_⟩
   rw [eLpNorm_congr_ae (condExp_indicator ?_ ?_).symm]
   rotate_left
-  · exact memLp_one_iff_integrable.1 (hX.memLp p.1)
+  · exact memLp_one_iff_integrable.1 (hX.memLp one_ne_zero p.1)
   · exact stronglyMeasurable_const.measurableSet_le stronglyMeasurable_condExp.nnnorm
   have hs : MeasurableSet
       {x | (⨆ i, eLpNorm (X i) 1 μ).toNNReal / δ + 1 ≤ ‖μ[X p.1 | 𝓕 p.2] x‖₊} :=
@@ -382,7 +382,7 @@ lemma Martingale.integrable_stoppedValue_of_countable_range
     Integrable (stoppedValue X τ) μ := by
   rw [← memLp_one_iff_integrable]
   exact (hX.uniformIntegrable_stoppedValue_of_countable_range (fun _ ↦ τ)
-    (fun _ ↦ hτ) (fun _ _ ↦ hτ_le _) (fun _ ↦ hτ_countable)).memLp 0
+    (fun _ ↦ hτ) (fun _ _ ↦ hτ_le _) (fun _ ↦ hτ_countable)).memLp one_ne_zero 0
 
 lemma seq_tendsto_ae_bounded
     {α β : Type*} {m : MeasurableSpace α} {μ : Measure α} [NormedAddCommGroup β]

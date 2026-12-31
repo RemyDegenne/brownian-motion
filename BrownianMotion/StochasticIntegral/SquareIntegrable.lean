@@ -112,7 +112,7 @@ lemma isAESquareIntegrable_congr {X Y : ι → Ω → E} (hXY : X ≡ᵐ[P] Y) :
 
 lemma IsSquareIntegrable.memLp_two (hX : IsSquareIntegrable X 𝓕 P) (i : ι) :
     MemLp (X i) 2 P := by
-  rw [memLp_iff]
+  rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp)]
   grw [le_iSup (fun t ↦ eLpNorm (X t) 2 P)]
   exact hX.bounded
 
@@ -393,7 +393,7 @@ lemma IsAESquareIntegrable.iSup_eLpNorm_eq_eLpNorm_limitProcess (hX : IsAESquare
 
 lemma IsSquareIntegrable.memLp_limitProcess (hX : IsSquareIntegrable X 𝓕 P) :
     MemLp (𝓕.limitProcess X P) 2 P := by
-  rw [memLp_iff, ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
+  rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp), ← hX.iSup_eLpNorm_eq_eLpNorm_limitProcess]
   exact hX.bounded
 
 lemma IsAESquareIntegrable.memLp_limitProcess (hX : IsAESquareIntegrable X 𝓕 P) :
@@ -455,8 +455,9 @@ protected lemma IsSquareIntegrable.stoppedProcess
     exact this.uniformIntegrable.comp (fun t : ι ↦ ⟨fun ω ↦ min t (τ ω),
       (isStoppingTime_const 𝓕 t).min hτ, by simp⟩)
   · exact fun ω ↦ (hX.cadlag ω).stoppedProcess τ
-  · rw [memLp_iff, eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
-      𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
+  · rw [memLp_iff_eLpNorm_of_ne_zero (p := 2) (by simp),
+      eLpNorm_lt_top_iff_lintegral_rpow_enorm_lt_top (by simp) (by simp)
+        𝓕.stronglyMeasurable_limit_process'.aestronglyMeasurable]
     calc
     ∫⁻ ω, ‖𝓕.limitProcess (MeasureTheory.stoppedProcess X τ) P ω‖ₑ ^ (ENNReal.toReal 2) ∂P
       = ∫⁻ ω, ‖𝓕.stoppedValue' X τ P ω‖ₑ ^ (ENNReal.toReal 2) ∂P := by

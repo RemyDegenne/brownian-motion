@@ -28,8 +28,6 @@ analytic sets with respect to a paving and to prove Choquet's capacitability the
 * `isCompactSystem_finite`: the finite sets form a compact system.
 * `IsCompactSystem.univ_sigma`: compact systems on the fibers of a sigma type over a finite index
   type give a compact system on the sigma type.
-* `IsCompactSystem.image`: the image of a compact system by a map `f` is a compact system if its
-  sets are saturated for `f`.
 * `IsCompactSystem.fst_image_iInter`: if `q` is a compact system, the projection on the first
   coordinate commutes with the intersection of a decreasing sequence of finite unions of products
   `A ×ˢ K` with `K ∈ q`.
@@ -116,9 +114,6 @@ lemma biUnion_finset_mem_supClosure {s : Finset ι} (hs_nonempty : s.Nonempty) {
 
 end Aux
 
-lemma isCompactSystem_singleton_empty {α : Type*} : IsCompactSystem {(∅ : Set α)} :=
-  fun C hC _ ↦ ⟨0, by simpa using hC 0⟩
-
 lemma isCompactSystem_Icc (α : Type*) [TopologicalSpace α] [T2Space α] [Preorder α]
     [CompactIccSpace α] :
     IsCompactSystem {t | ∃ a b : α, Set.Icc a b = t} :=
@@ -161,25 +156,6 @@ lemma IsCompactSystem.preimage_of_surjective {f : 𝓚' → 𝓚} (hf : Function
   obtain ⟨N, hN⟩ := hS (fun i ↦ f ⁻¹' D i) hD (by rw [← Set.preimage_iInter, hD_empty]; rfl)
   refine ⟨N, hf.preimage_injective.eq_iff.1 ?_⟩
   simpa [Set.dissipate, Set.preimage_iInter] using hN
-
-/-- The image of a compact system by a map `f` is a compact system if each of its sets is the
-preimage by `f` of its image. -/
-lemma IsCompactSystem.image {α β : Type*} {f : α → β} {S : Set (Set α)} (hS : IsCompactSystem S)
-    (hf : ∀ K ∈ S, f ⁻¹' (f '' K) = K) :
-    IsCompactSystem ((f '' ·) '' S) := by
-  intro C hC h_empty
-  choose K hK hKC using hC
-  obtain rfl : C = fun i ↦ f '' K i := funext fun i ↦ (hKC i).symm
-  have h_eq : ⋂ i, K i = f ⁻¹' ⋂ i, f '' K i := by
-    rw [Set.preimage_iInter]
-    exact Set.iInter_congr fun i ↦ (hf _ (hK i)).symm
-  obtain ⟨n, hn⟩ := hS K hK (by rw [h_eq, h_empty, Set.preimage_empty])
-  refine ⟨n, Set.eq_empty_of_forall_notMem fun y hy ↦ ?_⟩
-  obtain ⟨k, -, rfl⟩ := Set.mem_dissipate.mp hy 0 (Nat.zero_le n)
-  have hk : k ∈ Set.dissipate K n := Set.mem_dissipate.mpr fun i hi ↦ by
-    rw [← hf _ (hK i)]
-    exact Set.mem_dissipate.mp hy i hi
-  simp [hn] at hk
 
 lemma Set.iInter_sigma_eq_empty_iff {𝓚 : ι → Type*} {β : Type*} (s : β → Set ι)
     (f : β → (i : ι) → Set (𝓚 i)) :

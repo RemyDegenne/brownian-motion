@@ -821,7 +821,7 @@ lemma ClassDL.hasLocallyIntegrableSup {ι : Type*} [Nonempty ι]
     [IsFiniteMeasure P] :
     HasLocallyIntegrableSup X 𝓕 P :=
   hasLocallyIntegrableSup_of_integrable_stoppedValue hX1 hX2.1 fun σ t hσ hσt ↦
-    memLp_one_iff_integrable.mp ((hX2.2 t).memLp ⟨σ, hσ, hσt⟩)
+    memLp_one_iff_integrable.mp ((hX2.2 t).memLp one_ne_zero ⟨σ, hσ, hσt⟩)
 
 end LinearOrder
 

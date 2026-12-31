@@ -513,7 +513,8 @@ theorem komlos_L1 {f : ℕ → Ω → E} {P : Measure Ω}
     refine Convex.sum_mem (convex_convexHull ℝ _) (fun m _ ↦ (η n).nonneg m) (η n).total
       fun m hm ↦ subset_convexHull ℝ _ ⟨m - n, ?_⟩
     grind
-  have hgmem1 n : MemLp (g n) 1 P := memLp_finsetSum' _ fun m _ ↦ (hf.memLp m).const_smul _
+  have hgmem1 n : MemLp (g n) 1 P :=
+    memLp_finsetSum' _ fun m _ ↦ (hf.memLp one_ne_zero m).const_smul _
   have hTmem2 i n : MemLp (T i n) 2 P :=
     memLp_finsetSum' _ fun m _ ↦ (komlosTrunc_memLp i (hfm m)).const_smul _
   have hL2 i : Tendsto (fun n ↦ eLpNorm (T i n - ⇑(G i)) 2 P) atTop (𝓝 0) :=

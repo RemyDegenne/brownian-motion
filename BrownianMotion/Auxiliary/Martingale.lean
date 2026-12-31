@@ -45,9 +45,11 @@ lemma Martingale.stronglyMeasurable' (hX : Martingale X 𝓕 P) {t : ι} :
 /-- The indicator of a `𝓕 ⊥`-measurable set times a martingale is a martingale. -/
 lemma Martingale.indicator [CompleteSpace E] [OrderBot ι] {s : Set Ω}
     (hX : Martingale X 𝓕 P) (hs : MeasurableSet[𝓕 ⊥] s) :
-    Martingale (fun t ↦ s.indicator (X t)) 𝓕 P :=
-  ⟨fun i ↦ (hX.stronglyAdapted i).indicator (𝓕.mono bot_le _ hs), fun i j hij ↦
-    (condExp_indicator (hX.integrable _) (𝓕.mono bot_le _ hs)).trans (hX.2 i j hij).indicator⟩
+    Martingale (fun t ↦ s.indicator (X t)) 𝓕 P where
+  stronglyAdapted i := (hX.stronglyAdapted i).indicator (𝓕.mono bot_le _ hs)
+  condExp_ae_eq {i j} hij :=
+    (condExp_indicator (hX.integrable j) (𝓕.mono (bot_le : ⊥ ≤ i) _ hs)).trans
+      (hX.condExp_ae_eq hij).indicator
 
 end Basic
 
@@ -57,14 +59,16 @@ variable {ι' : Type*} [Preorder ι'] {f : ι' → ι}
 
 /-- A martingale reindexed by a monotone map is a martingale for the reindexed filtration. -/
 lemma Martingale.indexComap (hX : Martingale X 𝓕 P) (hf : Monotone f) :
-    Martingale (X ∘ f) (𝓕.indexComap hf) P :=
-  ⟨hX.stronglyAdapted.indexComap hf, fun _ _ hij ↦ hX.condExp_ae_eq (hf hij)⟩
+    Martingale (X ∘ f) (𝓕.indexComap hf) P where
+  stronglyAdapted := hX.stronglyAdapted.indexComap hf
+  condExp_ae_eq hij := hX.condExp_ae_eq (hf hij)
 
 /-- A submartingale reindexed by a monotone map is a submartingale for the reindexed filtration. -/
 lemma Submartingale.indexComap [LE E] (hX : Submartingale X 𝓕 P) (hf : Monotone f) :
-    Submartingale (X ∘ f) (𝓕.indexComap hf) P :=
-  ⟨hX.stronglyAdapted.indexComap hf, fun _ _ hij ↦ hX.ae_le_condExp (hf hij),
-    fun _ ↦ hX.integrable _⟩
+    Submartingale (X ∘ f) (𝓕.indexComap hf) P where
+  stronglyAdapted := hX.stronglyAdapted.indexComap hf
+  condExp_ae_ge hij := hX.condExp_ae_ge (hf hij)
+  integrable i := hX.integrable (f i)
 
 end IndexComap
 
@@ -77,7 +81,8 @@ lemma Martingale.submartingale_convex_comp (hX : Martingale X 𝓕 P)
     (hφ_cvx : ConvexOn ℝ Set.univ φ) (hφ_cont : Continuous φ)
     (hφ_int : ∀ t, Integrable (fun ω ↦ φ (X t ω)) P) :
     Submartingale (fun t ω ↦ φ (X t ω)) 𝓕 P := by
-  refine ⟨fun i ↦ hφ_cont.comp_stronglyMeasurable (hX.stronglyAdapted i), fun i j hij ↦ ?_, hφ_int⟩
+  refine ⟨fun i ↦ hφ_cont.comp_stronglyMeasurable (hX.stronglyAdapted i), fun {i j} hij ↦ ?_,
+    hφ_int⟩
   calc
     _ =ᵐ[P] fun ω ↦ φ (P[X j | 𝓕 i] ω) := hX.condExp_ae_eq hij |>.fun_comp φ |>.symm
     _ ≤ᵐ[P] P[fun ω ↦ φ (X j ω) | 𝓕 i] :=
@@ -94,7 +99,8 @@ lemma Submartingale.monotone_convex_comp [Preorder E] (hX : Submartingale X 𝓕
     (hφ_mono : Monotone φ) (hφ_cvx : ConvexOn ℝ Set.univ φ) (hφ_cont : Continuous φ)
     (hφ_int : ∀ t, Integrable (fun ω ↦ φ (X t ω)) P) :
     Submartingale (fun t ω ↦ φ (X t ω)) 𝓕 P := by
-  refine ⟨fun i ↦ hφ_cont.comp_stronglyMeasurable (hX.stronglyAdapted i), fun i j hij ↦ ?_, hφ_int⟩
+  refine ⟨fun i ↦ hφ_cont.comp_stronglyMeasurable (hX.stronglyAdapted i), fun {i j} hij ↦ ?_,
+    hφ_int⟩
   calc
     _ ≤ᵐ[P] fun ω ↦ φ (P[X j | 𝓕 i] ω) := (hX.ae_le_condExp hij).mono fun ω hω ↦ hφ_mono hω
     _ ≤ᵐ[P] P[fun ω ↦ φ (X j ω) | 𝓕 i] :=
