@@ -74,8 +74,7 @@ lemma IsAESquareIntegrable.isSquareIntegrable_toContinuous [h𝓕 : 𝓕.IsCompl
     · simp [s, hω, toContinuous]
   · filter_upwards [obv] with ω h
     simp [toContinuous, h]
-  · refine (le_of_eq ?_).trans_lt hX2.choose_spec.1.memLp_limitProcess
-    rw [← hX2.choose_spec.1.iSup_eLpNorm_eq_eLpNorm_limitProcess]
+  · refine (le_of_eq ?_).trans_lt hX2.choose_spec.1.bounded
     congr with i
     rw [← eLpNorm_congr_ae ((hX2.indist_toContinuous hX1).ae_eq_eval i),
       eLpNorm_congr_ae (hX2.choose_spec.2.ae_eq_eval i)]
